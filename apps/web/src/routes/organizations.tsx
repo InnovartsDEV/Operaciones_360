@@ -7,7 +7,6 @@ import { apiClient } from '../lib/api-client';
 import { authClient } from '../lib/auth-client';
 import { switchOrganization } from '../lib/organization';
 import {
-    FLEET_OPTIONS,
     MODULE_OPTIONS,
     organizationConfigQueryOptions,
     type OrganizationConfig,
@@ -41,13 +40,9 @@ export const Route = createFileRoute('/organizations')({
 
 type ConfigState = { config?: OrganizationConfig; failed: boolean };
 
-function ConfigSummary({ config, failed, kind }: ConfigState & { kind: 'modules' | 'fleet' }) {
+function ConfigSummary({ config, failed }: ConfigState) {
     if (failed) return <span className="text-sm text-destructive">No se pudo cargar</span>;
     if (!config) return <Skeleton className="h-5 w-32" />;
-    if (kind === 'fleet') {
-        const required = FLEET_OPTIONS.filter(({ key }) => config.fleet[key]).map(({ label }) => label);
-        return <span className="text-muted-foreground">{required.length ? required.join(', ') : 'Ninguno'}</span>;
-    }
     const active = MODULE_OPTIONS.filter(({ code }) => config.modules.includes(code));
     if (!active.length) return <span className="text-muted-foreground">Ninguno</span>;
     return (
@@ -292,11 +287,7 @@ function OrganizationsPage() {
                                         ? [
                                               {
                                                   label: 'Módulos',
-                                                  value: <ConfigSummary {...configOf(org.id)} kind="modules" />,
-                                              },
-                                              {
-                                                  label: 'Obligatorio',
-                                                  value: <ConfigSummary {...configOf(org.id)} kind="fleet" />,
+                                                  value: <ConfigSummary {...configOf(org.id)} />,
                                               },
                                           ]
                                         : undefined
@@ -324,7 +315,6 @@ function OrganizationsPage() {
                                 <TableHead>NIT</TableHead>
                                 <TableHead>Estado</TableHead>
                                 {isSuperAdmin && <TableHead>Módulos</TableHead>}
-                                {isSuperAdmin && <TableHead>Datos obligatorios del vehículo</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
@@ -352,12 +342,7 @@ function OrganizationsPage() {
                                         </TableCell>
                                         {isSuperAdmin && (
                                             <TableCell>
-                                                <ConfigSummary {...configOf(org.id)} kind="modules" />
-                                            </TableCell>
-                                        )}
-                                        {isSuperAdmin && (
-                                            <TableCell>
-                                                <ConfigSummary {...configOf(org.id)} kind="fleet" />
+                                                <ConfigSummary {...configOf(org.id)} />
                                             </TableCell>
                                         )}
                                     </MotionTableRow>

@@ -330,6 +330,11 @@ export type SetWasteRequestAxleConfiguration = z.infer<
     typeof setWasteRequestAxleConfigurationSchema
 >;
 
+export const setWasteRequestTripsSchema = z.object({
+    trips: z.number().int().positive('La cantidad de viajes debe ser mayor que 0.'),
+});
+export type SetWasteRequestTrips = z.infer<typeof setWasteRequestTripsSchema>;
+
 export const RUT_REQUIRED_MESSAGE =
     'El RUT es obligatorio cuando el tipo de documento es NIT.';
 

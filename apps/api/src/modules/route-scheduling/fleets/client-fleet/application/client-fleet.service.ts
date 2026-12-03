@@ -19,6 +19,7 @@ import {
   type UpdateStaffClientVehicle,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { isModuleEnabled } from '../../../../../lib/organization-modules';
 import { isUniqueViolation } from '../../../domain/unique-violation';
 
 const UUID_PATTERN =
@@ -195,6 +196,20 @@ export class ClientFleetService {
     }
   }
 
+  private async withoutWeighingData<T extends UpdateStaffClientVehicle>(
+    organizationId: string,
+    input: T,
+  ): Promise<T> {
+    if (await isModuleEnabled(this.prisma, organizationId, 'WEIGHING')) {
+      return input;
+    }
+    const dto = { ...input };
+    delete dto.axleConfigurationId;
+    delete dto.tareWeight;
+    delete dto.requiresExitWeighing;
+    return dto;
+  }
+
   private async resolveTypeAndAxle(
     organizationId: string,
     vehicleTypeId: string | null | undefined,
@@ -241,8 +256,9 @@ export class ClientFleetService {
   async createVehicle(
     organizationId: string,
     clientId: string,
-    dto: CreateStaffClientVehicle,
+    input: CreateStaffClientVehicle,
   ): Promise<ClientFleetVehicle> {
+    const dto = await this.withoutWeighingData(organizationId, input);
     const plate = this.requirePlate(dto.plate);
     await this.assertPlateFree(organizationId, plate);
     const { vehicleTypeId, axleConfigurationId } =
@@ -284,8 +300,9 @@ export class ClientFleetService {
     organizationId: string,
     clientId: string,
     vehicleId: string,
-    dto: UpdateStaffClientVehicle,
+    input: UpdateStaffClientVehicle,
   ): Promise<ClientFleetVehicle> {
+    const dto = await this.withoutWeighingData(organizationId, input);
     const current = await this.requireVehicle(
       organizationId,
       clientId,

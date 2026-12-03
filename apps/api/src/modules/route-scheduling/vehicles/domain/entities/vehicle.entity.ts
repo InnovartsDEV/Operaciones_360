@@ -1,4 +1,4 @@
-import type { UsageUnit } from '@repo/shared';
+import type { ResourceKind, UsageUnit } from '@repo/shared';
 import type { StoredVehicleDocuments } from '../vehicle-documents';
 
 export interface VehicleAxleConfiguration {
@@ -13,6 +13,7 @@ export interface Vehicle {
   id: string;
   organizationId: string;
   clientId: string | null;
+  kind: ResourceKind;
   plate: string | null;
   internalCode: string | null;
   usageUnit: UsageUnit;

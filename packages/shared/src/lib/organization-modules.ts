@@ -27,7 +27,7 @@ export const RESOURCE_MODULE: Readonly<Record<string, OrganizationModuleCode>> =
     driver: 'TMS_CORE',
     transportationCompany: 'TMS_CORE',
     vehicleAssignment: 'TMS_CORE',
-    axleConfiguration: 'TMS_CORE',
+    axleConfiguration: 'WEIGHING',
     fixedRoute: 'TMS_CORE',
     scheduledService: 'TMS_CORE',
     wasteType: 'TMS_CORE',

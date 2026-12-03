@@ -7,7 +7,7 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { DEFAULT_FLEET_SETTINGS, ORGANIZATION_MODULES } from '@repo/shared';
+import { ORGANIZATION_MODULES } from '@repo/shared';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Observable, from, switchMap, tap } from 'rxjs';
 import { AuditContext } from '../../../../common/middleware/request-context.types';
@@ -79,10 +79,6 @@ const ORGANIZATION_SNAPSHOTS: Record<
     organizationId: string,
   ) => Promise<Record<string, unknown>>
 > = {
-  organizationFleetSettings: async (prisma, organizationId) =>
-    (await prisma.organizationFleetSettings.findUnique({
-      where: { organizationId },
-    })) ?? { ...DEFAULT_FLEET_SETTINGS },
   organizationModules: async (prisma, organizationId) => {
     const rows = await prisma.organizationModule.findMany({
       where: { organizationId, enabled: true },

@@ -1,7 +1,6 @@
 import type {
   CreateVehicle,
   FleetOwnerFilter,
-  FleetSettings,
   UpdateVehicle,
   VehicleDocumentType,
 } from '@repo/shared';
@@ -29,7 +28,7 @@ export interface VehicleRepositoryPort {
   findAll(organizationId: string, owner?: FleetOwnerFilter): Promise<Vehicle[]>;
   findById(id: string): Promise<Vehicle | null>;
   findByPlate(organizationId: string, plate: string): Promise<Vehicle | null>;
-  findFleetSettings(organizationId: string): Promise<FleetSettings>;
+  isWeighingEnabled(organizationId: string): Promise<boolean>;
   update(id: string, dto: UpdateVehicle): Promise<Vehicle>;
   setActive(id: string, isActive: boolean): Promise<Vehicle>;
   remove(id: string): Promise<Vehicle>;

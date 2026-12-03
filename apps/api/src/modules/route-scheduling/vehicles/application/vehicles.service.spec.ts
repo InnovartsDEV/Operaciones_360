@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import type { CreateVehicle, FleetSettings } from '@repo/shared';
+import type { CreateVehicle, ResourceKind } from '@repo/shared';
 import type { VehicleRepositoryPort } from '../domain/ports/vehicle.repository.port';
 import { VehiclesService } from './vehicles.service';
 
@@ -7,24 +7,14 @@ const ORG = 'org-1';
 const VEHICLE_ID = 'vehicle-1';
 
 interface BuildOptions {
-  currentPlate?: string;
+  currentPlate?: string | null;
+  currentKind?: ResourceKind;
   existing?: { id: string; isActive: boolean } | null;
   createError?: unknown;
   updateError?: unknown;
-  settings?: FleetSettings;
+  weighingEnabled?: boolean;
   currentInternalCode?: string | null;
 }
-
-const STRICT: FleetSettings = {
-  requiresPlate: true,
-  requiresAxleConfiguration: true,
-  requiresTareWeight: true,
-};
-const FLEXIBLE: FleetSettings = {
-  requiresPlate: false,
-  requiresAxleConfiguration: false,
-  requiresTareWeight: false,
-};
 
 function build(options: BuildOptions = {}) {
   const { currentPlate = 'ABC123', existing = null } = options;
@@ -46,13 +36,16 @@ function build(options: BuildOptions = {}) {
     findById: jest.fn().mockResolvedValue({
       id: VEHICLE_ID,
       organizationId: ORG,
+      kind: options.currentKind ?? 'VEHICLE',
       plate: currentPlate,
       internalCode: options.currentInternalCode ?? null,
       isActive: true,
       tareWeight: 12340,
       vehicleTypeId: 'type-1',
     }),
-    findFleetSettings: jest.fn().mockResolvedValue(options.settings ?? STRICT),
+    isWeighingEnabled: jest
+      .fn()
+      .mockResolvedValue(options.weighingEnabled ?? true),
     findByPlate: jest.fn().mockResolvedValue(existing),
     findAxleConfiguration: jest
       .fn()
@@ -230,8 +223,8 @@ describe('VehiclesService plate uniqueness', () => {
     });
   });
 
-  describe('fleet settings', () => {
-    it('keeps requiring tare and axle configuration where the company asks for them', async () => {
+  describe('weighing module', () => {
+    it('keeps requiring tare and axle configuration when the module is on', async () => {
       const { service } = build();
 
       await expect(
@@ -242,11 +235,12 @@ describe('VehiclesService plate uniqueness', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('creates equipment without plate, axle configuration or tare when the company does not require them', async () => {
-      const { service, repository } = build({ settings: FLEXIBLE });
+    it('creates machinery without plate, axle configuration or tare when the module is off', async () => {
+      const { service, repository } = build({ weighingEnabled: false });
 
       await service.create(ORG, {
-        internalCode: ' EQ-01 ',
+        kind: 'MACHINERY',
+        internalCode: ' eq-01 ',
         vehicleTypeId: 'type-9',
         usageUnit: 'HOURS',
         requiresExitWeighing: false,
@@ -257,6 +251,7 @@ describe('VehiclesService plate uniqueness', () => {
       expect(repository.create).toHaveBeenCalledWith(
         ORG,
         expect.objectContaining({
+          kind: 'MACHINERY',
           plate: null,
           internalCode: 'EQ-01',
           vehicleTypeId: 'type-9',
@@ -265,38 +260,49 @@ describe('VehiclesService plate uniqueness', () => {
       );
     });
 
-    it('requires a plate or an internal code', async () => {
-      const { service, repository } = build({ settings: FLEXIBLE });
+    it.each([
+      ['a vehicle without plate', { plate: ' ' }],
+      ['a vehicle with only an internal code', { internalCode: 'EQ-01' }],
+      [
+        'a vehicle with plate and internal code',
+        { plate: 'ABC123', internalCode: 'EQ-01' },
+      ],
+      [
+        'machinery without internal code',
+        { kind: 'MACHINERY' as const, plate: 'ABC123' },
+      ],
+      [
+        'machinery with symbols in the internal code',
+        { kind: 'MACHINERY' as const, internalCode: 'EQ#01' },
+      ],
+    ])('rejects %s', async (_name, dto) => {
+      const { service, repository } = build({ weighingEnabled: false });
 
       await expect(
-        service.create(ORG, { plate: ' ', requiresExitWeighing: false }),
+        service.create(ORG, { ...dto, requiresExitWeighing: false }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repository.create).not.toHaveBeenCalled();
     });
 
-    it('requires the plate when the company asks for it, even with an internal code', async () => {
-      const { service } = build();
-
-      await expect(
-        service.create(ORG, { ...baseDto, plate: null, internalCode: 'EQ-01' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-    });
-
-    it('lets a flexible company remove the plate when the equipment has an internal code', async () => {
+    it('lets machinery drop its plate but not its internal code', async () => {
       const { service, repository } = build({
-        settings: FLEXIBLE,
+        weighingEnabled: false,
+        currentKind: 'MACHINERY',
         currentInternalCode: 'EQ-01',
       });
 
       await service.update(VEHICLE_ID, ORG, { plate: null });
-
       expect(repository.update).toHaveBeenCalledWith(VEHICLE_ID, {
         plate: null,
       });
+
+      await expect(
+        service.update(VEHICLE_ID, ORG, { internalCode: null }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('does not leave equipment without plate and internal code', async () => {
-      const { service, repository } = build({ settings: FLEXIBLE });
+    it('does not leave a vehicle without plate', async () => {
+      const { service, repository } = build({ weighingEnabled: false });
 
       await expect(
         service.update(VEHICLE_ID, ORG, { plate: null }),
@@ -304,8 +310,77 @@ describe('VehiclesService plate uniqueness', () => {
       expect(repository.update).not.toHaveBeenCalled();
     });
 
-    it('drops the axle configuration of the old type when a flexible company changes the type', async () => {
-      const { service, repository } = build({ settings: FLEXIBLE });
+    it('clears the internal code when machinery becomes a vehicle', async () => {
+      const { service, repository } = build({
+        weighingEnabled: false,
+        currentKind: 'MACHINERY',
+        currentPlate: null,
+        currentInternalCode: 'EQ-01',
+      });
+
+      await service.update(VEHICLE_ID, ORG, {
+        kind: 'VEHICLE',
+        plate: 'abc-123',
+      });
+
+      expect(repository.update).toHaveBeenCalledWith(VEHICLE_ID, {
+        kind: 'VEHICLE',
+        plate: 'ABC123',
+        internalCode: null,
+      });
+    });
+
+    it('lets machinery skip axle configuration and tare with the module on', async () => {
+      const { service, repository } = build();
+
+      await service.create(ORG, {
+        kind: 'MACHINERY',
+        internalCode: 'EQ-01',
+        requiresExitWeighing: false,
+      });
+
+      expect(repository.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for an axle configuration when machinery becomes a vehicle', async () => {
+      const { service, repository } = build({
+        currentKind: 'MACHINERY',
+        currentInternalCode: 'EQ-01',
+      });
+
+      await expect(
+        service.update(VEHICLE_ID, ORG, { kind: 'VEHICLE', plate: 'ABC123' }),
+      ).rejects.toThrow('Selecciona una configuración de ejes.');
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('ignores axle configuration and tare when the module is off', async () => {
+      const { service, repository } = build({ weighingEnabled: false });
+
+      await service.create(ORG, { ...baseDto, capacityKg: 8000 });
+      expect(repository.findAxleConfiguration).not.toHaveBeenCalled();
+      expect(repository.create).toHaveBeenCalledWith(
+        ORG,
+        expect.objectContaining({
+          axleConfigurationId: null,
+          tareWeight: null,
+          capacityKg: 8000,
+        }),
+      );
+
+      await service.update(VEHICLE_ID, ORG, {
+        name: 'Camion',
+        axleConfigurationId: null,
+        tareWeight: null,
+        requiresExitWeighing: false,
+      });
+      expect(repository.update).toHaveBeenCalledWith(VEHICLE_ID, {
+        name: 'Camion',
+      });
+    });
+
+    it('drops the axle configuration of the old type when the type changes with the module off', async () => {
+      const { service, repository } = build({ weighingEnabled: false });
 
       await service.update(VEHICLE_ID, ORG, { vehicleTypeId: 'type-2' });
 

@@ -57,7 +57,7 @@ import {
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
-import { usePermissions } from '../lib/permissions';
+import { useHasModule, usePermissions } from '../lib/permissions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import { useAxleConfigurations } from '../lib/axle-configurations';
@@ -1549,7 +1549,8 @@ function WasteRequestDetail({
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType, { includeInactive: true });
-    const axleConfigurations = useAxleConfigurations();
+    const weighingEnabled = useHasModule('WEIGHING');
+    const axleConfigurations = useAxleConfigurations({ enabled: weighingEnabled });
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
 
     const nameById = (list: { id: string; name: string }[] | undefined, id: string | null) =>
@@ -1965,14 +1966,14 @@ function WasteRequestDetail({
                                         {wasteRequest.vehicleTypeId && (
                                             <DetailRow label="Tipo de vehículo" value={nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)} />
                                         )}
-                                        {wasteRequest.axleConfigurationId ? (
+                                        {weighingEnabled && (wasteRequest.axleConfigurationId ? (
                                             <DetailRow label="Configuración de ejes" value={axleConfigurations.data?.items.find((c) => c.id === wasteRequest.axleConfigurationId)?.designacion ?? '—'} />
                                         ) : (
                                             wasteRequest.requiresTransport &&
                                             wasteRequest.tripsCount === null && (
                                                 <DetailRow label="Configuración de ejes" value="Pendiente: se elige al cotizar" />
                                             )
-                                        )}
+                                        ))}
                                         {wasteRequest.requiresTransport && (
                                             <DetailRow
                                                 label="Tarifa de transporte"

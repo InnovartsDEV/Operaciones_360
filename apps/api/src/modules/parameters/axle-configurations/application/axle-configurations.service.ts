@@ -10,6 +10,8 @@ import {
   type CreateAxleConfiguration,
   type UpdateAxleConfiguration,
 } from '@repo/shared';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
+import { PrismaService } from '../../../prisma/prisma.service';
 import {
   AXLE_CONFIGURATION_REPOSITORY,
   type AxleConfigurationListFilters,
@@ -27,6 +29,7 @@ export class AxleConfigurationsService {
   constructor(
     @Inject(AXLE_CONFIGURATION_REPOSITORY)
     private readonly repository: AxleConfigurationRepositoryPort,
+    private readonly prisma: PrismaService,
   ) {}
 
   async create(organizationId: string, dto: CreateAxleConfiguration) {
@@ -52,12 +55,15 @@ export class AxleConfigurationsService {
     return this.repository.findByIds(organizationId, ids);
   }
 
-  findActive(organizationId: string) {
-    return this.repository.findActive(organizationId);
+  async findActive(organizationId: string, vehicleTypeId?: string) {
+    if (!(await isModuleEnabled(this.prisma, organizationId, 'WEIGHING'))) {
+      return [];
+    }
+    return this.repository.findActive(organizationId, vehicleTypeId);
   }
 
   findActiveByVehicleType(organizationId: string, vehicleTypeId: string) {
-    return this.repository.findActive(organizationId, vehicleTypeId);
+    return this.findActive(organizationId, vehicleTypeId);
   }
 
   async update(

@@ -15,6 +15,7 @@ import {
   rescheduleClientDeliverySchema,
   scheduleWasteRequestSchema,
   setWasteRequestAxleConfigurationSchema,
+  setWasteRequestTripsSchema,
   updateWasteRequestSchema,
   updateWasteRequestStatusSchema,
   wasteRequestPrecheckSchema,
@@ -51,6 +52,10 @@ export class AssignWasteRequestMemberDto extends createZodDto(
 ) {}
 
 export class GenerateQuoteDto extends createZodDto(generateQuoteSchema) {}
+
+export class SetWasteRequestTripsDto extends createZodDto(
+  setWasteRequestTripsSchema,
+) {}
 
 export class SetWasteRequestAxleConfigurationDto extends createZodDto(
   setWasteRequestAxleConfigurationSchema,

@@ -1,3 +1,4 @@
+import { vehicleCapacityKg } from '@repo/shared';
 import { vehicleLabel } from '@repo/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
@@ -15,7 +16,7 @@ import { AlertCircle, AlertTriangle, ChevronLeft, ChevronRight, Plus, WifiOff } 
 import { toast } from 'sonner';
 import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
-import { usePermissions } from '../lib/permissions';
+import { useHasModule, usePermissions } from '../lib/permissions';
 import { cn } from '../lib/utils';
 import { formatDateOnly } from '../lib/date-only';
 import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
@@ -216,8 +217,11 @@ function RouteSchedulePage() {
         () => new Map((vehicleTypesQuery.data ?? []).map((vehicleType) => [vehicleType.id, vehicleType])),
         [vehicleTypesQuery.data],
     );
-    const capacityOfVehicle = (vehicleId: string) =>
-        (vehicles ?? []).find((vehicle) => vehicle.id === vehicleId)?.axleConfiguration?.pesoMaximoKg ?? null;
+    const weighingEnabled = useHasModule('WEIGHING');
+    const capacityOfVehicle = (vehicleId: string) => {
+        const vehicle = (vehicles ?? []).find((candidate) => candidate.id === vehicleId);
+        return vehicle ? vehicleCapacityKg(vehicle, weighingEnabled) : null;
+    };
 
     const activeVehicles = useMemo(
         () => (vehicles ?? []).filter((vehicle) => vehicle.isActive).sort((a, b) => vehicleLabel(a).localeCompare(vehicleLabel(b))),

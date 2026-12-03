@@ -2,6 +2,7 @@ import { vehicleLabel } from '@repo/shared';
 import { vehicleNeedsTare, type Vehicle, type VehicleDocumentStatus } from '@repo/shared';
 import { AlertCircle, FileText, IdCard, Loader2 } from 'lucide-react';
 import type { ApiError } from '@/lib/api-client';
+import { useHasModule } from '@/lib/permissions';
 import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '@/lib/vehicle-documents';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -32,6 +33,7 @@ export function VehicleDetailDialog({
     onClose: () => void;
 }) {
     const { data: vehicle = initial, error, isFetching } = useVehicle(initial.id, initial);
+    const weighingEnabled = useHasModule('WEIGHING');
     const documents = vehicle.documents ?? [];
     const summary = summarizeVehicleDocuments(documents);
     const isCompanyVehicle = vehicle.clientId === null;
@@ -55,8 +57,8 @@ export function VehicleDetailDialog({
                         <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
                             {vehicle.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
-                        {!vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
-                        {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
+                        {weighingEnabled && !vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
+                        {weighingEnabled && vehicle.kind === 'VEHICLE' && vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
                     </DialogTitle>
                     <DialogDescription>
                         {[

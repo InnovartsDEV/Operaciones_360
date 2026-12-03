@@ -105,6 +105,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   catalogsByWasteType,
   isCatalogLoading,
   showPricing = true,
+  weighingEnabled = true,
   wasteTypePortalOrgId,
   catalogSource,
   fleet,
@@ -115,6 +116,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   catalogsByWasteType: Record<string, WasteTypeCatalog>;
   isCatalogLoading: boolean;
   showPricing?: boolean;
+  weighingEnabled?: boolean;
   wasteTypePortalOrgId?: string;
   catalogSource?: {
     subjectKey: string;
@@ -691,7 +693,27 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 </SelectContent>
               </Select>
             </div>
-            {showPricing && form.vehicleTypeId && (
+            {showPricing && !weighingEnabled && (
+              <div className="grid gap-2 sm:col-span-2">
+                <Label htmlFor="wrw-trips">Cantidad de viajes</Label>
+                <Input
+                  id="wrw-trips"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={form.manualTrips ?? ""}
+                  onChange={(event) => {
+                    const trips = Number(event.target.value);
+                    setForm({
+                      ...form,
+                      manualTrips:
+                        Number.isInteger(trips) && trips > 0 ? trips : null,
+                    });
+                  }}
+                />
+              </div>
+            )}
+            {showPricing && weighingEnabled && form.vehicleTypeId && (
               <div className="grid gap-2 sm:col-span-2">
                 <Label htmlFor="wrw-axle-configuration">
                   Configuración de ejes

@@ -17,6 +17,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useHasModule } from '../../lib/permissions';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { OnlineButton } from '@/components/OnlineButton';
 
@@ -101,6 +102,7 @@ export function ClientForm({
     members?: Member[];
     onDone: () => void;
 }) {
+    const weighingEnabled = useHasModule('WEIGHING');
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateClient>(client ? toForm(client) : emptyForm);
@@ -432,7 +434,7 @@ export function ClientForm({
                                 ['client-exit-weighing', 'Pesar sus vehículos también al salir (si no, se usa la tara)', 'requiresExitWeighing'],
                                 ['client-is-active', 'Activo', 'isActive'],
                             ] as const
-                        ).map(([id, label, key]) => (
+                        ).filter(([, , key]) => weighingEnabled || key !== 'requiresExitWeighing').map(([id, label, key]) => (
                             <div key={id} className="flex items-center gap-2">
                                 <Checkbox
                                     id={id}

@@ -46,6 +46,7 @@ import {
   withDerivedDisposalSites,
 } from "../waste-request-wizard/apply-catalog-defaults";
 import { useOnlineStatus } from "../../hooks/use-online-status";
+import { useHasModule } from "../../lib/permissions";
 
 type EditStepId = "requester" | "documents" | "wasteDetail" | "authorizations";
 
@@ -163,6 +164,7 @@ export function WasteRequestEditForm({
   chrome?: "standalone" | "dialog";
 }) {
   const isOnline = useOnlineStatus();
+  const weighingEnabled = useHasModule("WEIGHING");
   const queryClient = useQueryClient();
   const [stepIndex, setStepIndex] = useState(0);
   const [form, setForm] = useState<WasteRequestWizardForm>(() =>
@@ -281,7 +283,7 @@ export function WasteRequestEditForm({
   const missing =
     stepId === "documents"
       ? []
-      : getWasteRequestStepErrors(stepId, form, catalogs);
+      : getWasteRequestStepErrors(stepId, form, catalogs, { weighingEnabled });
   const canAdvance = missing.length === 0;
   const isLastStep = stepIndex === stepIds.length - 1;
 
@@ -289,7 +291,7 @@ export function WasteRequestEditForm({
     .filter((id) => id !== "documents")
     .map((id) => ({
       id,
-      errors: getWasteRequestStepErrors(id, form, catalogs),
+      errors: getWasteRequestStepErrors(id, form, catalogs, { weighingEnabled }),
     }))
     .filter((entry) => entry.errors.length > 0);
 
@@ -390,6 +392,7 @@ export function WasteRequestEditForm({
             setForm={setForm}
             catalogs={catalogs}
             tariffs={[]}
+            weighingEnabled={weighingEnabled}
             vehicleTariffs={vehicleTariffsQuery.data ?? []}
             catalogsByWasteType={catalogsByWasteType}
             isCatalogLoading={catalogQueries.some((q) => q.isPending)}

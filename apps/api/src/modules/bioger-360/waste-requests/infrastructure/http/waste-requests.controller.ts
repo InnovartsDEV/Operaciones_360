@@ -45,6 +45,7 @@ import {
   RescheduleClientDeliveryDto,
   ScheduleWasteRequestDto,
   SetWasteRequestAxleConfigurationDto,
+  SetWasteRequestTripsDto,
   UpdateWasteRequestDto,
   UpdateWasteRequestStatusDto,
   WasteRequestPrecheckDto,
@@ -503,6 +504,21 @@ export class WasteRequestsController {
     return this.wasteRequestsService.refreshCartera(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/trips')
+  setTrips(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: SetWasteRequestTripsDto,
+  ) {
+    return this.wasteRequestsService.setQuoteTrips(
+      id,
+      session.session.activeOrganizationId!,
+      dto.trips,
     );
   }
 

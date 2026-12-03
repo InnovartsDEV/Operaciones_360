@@ -107,6 +107,7 @@ model Account {
   userId                String    @db.Uuid
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@map("account")
 }
 
@@ -201,7 +202,6 @@ model Organization {
   drivers                          Driver[]
   driverCrewMembers                CrewMember[]
   resourceDocuments                ResourceDocument[]
-  fleetSettings                    OrganizationFleetSettings?
   orderStatusChanges               OrderStatusChange[]
   transportationCompanies          Carrier[]
   vehicleAssigneds                 VehicleAssignment[]
@@ -488,6 +488,7 @@ model ItemType {
 
   @@unique([organizationId, code], where: { deletedAt: null })
   @@index([organizationId])
+  @@index([defaultMeasurementUnitId])
   @@map("item_types")
 }
 
@@ -704,10 +705,15 @@ model Client {
   tariffVersions       ClientTariffVersion[]
   generadores          ClientParty[]
 
-  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  routeTemplateStops RouteTemplateStop[] @relation("RouteTemplateStopClient")
-  tripStops          TripStop[]          @relation("TripStopClient")
-  weighingEntries    WeighingEntry[]     @relation("WeighingEntryClient")
+  organization        Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  routeTemplateStops  RouteTemplateStop[]        @relation("RouteTemplateStopClient")
+  tripStops           TripStop[]                 @relation("TripStopClient")
+  weighingEntries     WeighingEntry[]            @relation("WeighingEntryClient")
+  vehicles            Vehicle[]                  @relation("VehicleClient")
+  drivers             Driver[]                   @relation("DriverClient")
+  routeTemplates      RouteTemplate[]            @relation("RouteTemplateClient")
+  receivingWindows    ReceivingWindow[]          @relation("ReceivingWindowClient")
+  portalNotifications ClientPortalNotification[] @relation("ClientPortalNotificationClient")
 
   @@unique([organizationId, document])
   @@unique([organizationId, documentNumber], where: { deletedAt: null })
@@ -969,6 +975,7 @@ model Order {
 
   deliveryVehicleIds         String[]  @default([]) @map("delivery_vehicle_ids")
   deliveryPrincipalVehicleId String?   @map("delivery_principal_vehicle_id") @db.Uuid
+  deliveryPrincipalVehicle   Vehicle?  @relation("OrderDeliveryPrincipalVehicle", fields: [deliveryPrincipalVehicleId], references: [id], onDelete: Restrict)
   deliveryDate               DateTime? @map("delivery_date") @db.Date
 
   statusReason    String?   @map("status_reason") @db.Text
@@ -1002,6 +1009,9 @@ model Order {
   @@index([requesterDocumentTypeId])
   @@index([pickupFrequencyId])
   @@index([pickupLocationId])
+  @@index([deliveryPrincipalVehicleId])
+  @@index([tarifaVehiculoId])
+  @@index([vehicleTypeId])
   @@map("orders")
 }
 
@@ -1034,6 +1044,7 @@ model OrderLine {
   @@index([wasteRequestId])
   @@index([wasteTypeId])
   @@index([measurementUnitId])
+  @@index([tarifaResiduoId])
   @@map("order_lines")
 }
 
@@ -1057,6 +1068,7 @@ model ReceivingWindow {
   order             Order                @relation("ReceivingWindowOrder", fields: [externalRequestId], references: [id], onDelete: Restrict)
   label             String?              @map("label")
   clientId          String               @map("client_id") @db.Uuid
+  client            Client               @relation("ReceivingWindowClient", fields: [clientId], references: [id], onDelete: Restrict)
   vehicleId         String               @map("vehicle_id") @db.Uuid
   vehicle           Vehicle              @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   driverId          String               @map("driver_id") @db.Uuid
@@ -1082,6 +1094,9 @@ model ReceivingWindow {
 
   @@index([organizationId, vehicleId, status])
   @@index([externalRequestId, status])
+  @@index([clientId])
+  @@index([vehicleId])
+  @@index([driverId])
   @@map("receiving_windows")
 }
 
@@ -1097,6 +1112,7 @@ model ReceivingWindowLine {
 
   @@unique([windowId, wasteTypeId])
   @@index([measurementUnitId])
+  @@index([wasteTypeId])
   @@map("receiving_window_lines")
 }
 
@@ -1210,6 +1226,7 @@ model ScheduleProposalItemLine {
 
   @@unique([tripId, wasteTypeId])
   @@index([measurementUnitId])
+  @@index([wasteTypeId])
   @@map("schedule_proposal_item_lines")
 }
 
@@ -1233,6 +1250,7 @@ model OrderDraft {
   @@index([organizationId])
   @@index([userId])
   @@index([expiresAt])
+  @@index([clientId])
   @@map("order_drafts")
 }
 
@@ -1301,6 +1319,7 @@ model ClientPortalNotification {
   id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId     String    @map("organization_id") @db.Uuid
   clientId           String    @map("client_id") @db.Uuid
+  client             Client    @relation("ClientPortalNotificationClient", fields: [clientId], references: [id], onDelete: Restrict)
   userId             String    @map("user_id") @db.Uuid
   type               String
   title              String
@@ -1315,6 +1334,7 @@ model ClientPortalNotification {
   @@index([organizationId])
   @@index([userId, createdAt])
   @@index([userId, readAt])
+  @@index([clientId])
   @@map("client_portal_notifications")
 }
 
@@ -1362,6 +1382,9 @@ model ClientTariffGeneration {
 
   @@index([organizationId, status])
   @@index([clientId])
+  @@index([contractDocumentId])
+  @@index([quoteDocumentId])
+  @@index([signedContractDocumentId])
   @@map("client_tariff_generations")
 }
 
@@ -1400,6 +1423,7 @@ model ClientTariffVersion {
   @@index([clientId, tariffId])
   @@index([clientTariffId])
   @@index([supersededById])
+  @@index([tariffId])
   @@map("client_tariff_versions")
 }
 
@@ -1458,7 +1482,9 @@ model WasteTreatmentRule {
 model Vehicle {
   id                   String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId       String             @map("organization_id") @db.Uuid
+  kind                 ResourceKind       @default(VEHICLE)
   clientId             String?            @map("client_id") @db.Uuid
+  client               Client?            @relation("VehicleClient", fields: [clientId], references: [id], onDelete: Restrict)
   plate                String?            @map("plate")
   internalCode         String?            @map("internal_code")
   usageUnit            UsageUnit          @default(KILOMETERS) @map("usage_unit")
@@ -1489,9 +1515,10 @@ model Vehicle {
   deliveryWindows       ReceivingWindow[]
   technicalSheet        VehicleTechnicalSheet?
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  tripStops    TripStop[]   @relation("TripStopVehicle")
-  trips        Trip[]
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tripStops          TripStop[]   @relation("TripStopVehicle")
+  trips              Trip[]
+  principalForOrders Order[]      @relation("OrderDeliveryPrincipalVehicle")
 
   @@unique([organizationId, plate], where: { deletedAt: null }, map: "vehicles_organization_id_plate_key")
   @@unique([organizationId, internalCode], where: { deletedAt: null, internalCode: { not: null } }, map: "vehicles_organization_id_internal_code_key")
@@ -1500,6 +1527,7 @@ model Vehicle {
   @@index([vehicleTypeId])
   @@index([axleConfigurationId])
   @@index([organizationId, clientId])
+  @@index([clientId])
   @@map("vehicles")
 }
 
@@ -1559,6 +1587,7 @@ model RouteTemplate {
   zone                    Zone?     @relation(fields: [zoneId], references: [id], onDelete: Restrict)
   name                    String?   @map("name")
   clientId                String?   @map("client_id") @db.Uuid
+  client                  Client?   @relation("RouteTemplateClient", fields: [clientId], references: [id], onDelete: Restrict)
   referenceWasteRequestId String?   @map("reference_order_id") @db.Uuid
   referenceOrder          Order?    @relation("RouteTemplateReferenceOrder", fields: [referenceWasteRequestId], references: [id], onDelete: SetNull)
   pickupTime              String?   @map("pickup_time")
@@ -1587,6 +1616,7 @@ model RouteTemplate {
   @@index([zoneId])
   @@index([organizationId, clientId])
   @@index([referenceWasteRequestId])
+  @@index([clientId])
   @@map("route_templates")
 }
 
@@ -1661,6 +1691,7 @@ model RouteTemplateRun {
   @@index([organizationId])
   @@index([driverId])
   @@index([tripId])
+  @@index([vehicleId])
   @@map("route_template_runs")
 }
 
@@ -1706,6 +1737,7 @@ model RouteTemplateStopLine {
   @@unique([fixedRouteStopId, wasteTypeId], map: "route_template_stop_lines_stop_id_item_type_id_key")
   @@index([organizationId])
   @@index([measurementUnitId])
+  @@index([wasteTypeId])
   @@map("route_template_stop_lines")
 }
 
@@ -1799,6 +1831,7 @@ model TripStop {
   arrivedAt           DateTime? @map("arrived_at") @db.Timestamptz(3)
   completedAt         DateTime? @map("completed_at") @db.Timestamptz(3)
   completedByDriverId String?   @map("completed_by_driver_id") @db.Uuid
+  completedByDriver   Driver?   @relation("TripStopCompletedByDriver", fields: [completedByDriverId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -1830,6 +1863,7 @@ model TripStop {
   @@index([clientId])
   @@index([fixedRouteId])
   @@index([tripId])
+  @@index([completedByDriverId])
   @@map("trip_stops")
 }
 
@@ -1868,6 +1902,7 @@ model TripStopLine {
   @@unique([scheduledServiceId, wasteTypeId])
   @@index([organizationId])
   @@index([measurementUnitId])
+  @@index([wasteTypeId])
   @@map("trip_stop_lines")
 }
 
@@ -1941,6 +1976,7 @@ model StopCollection {
   @@index([scheduledServiceResultId])
   @@index([measurementUnitId])
   @@index([tripStopLineId])
+  @@index([wasteTypeId])
   @@map("stop_collections")
 }
 
@@ -2018,6 +2054,9 @@ model Weighing {
   @@index([vehicleId])
   @@index([driverId])
   @@index([tripId])
+  @@index([entryScaleId])
+  @@index([exitScaleId])
+  @@index([unloadedByDriverId])
   @@map("weighings")
 }
 
@@ -2048,6 +2087,7 @@ model WeighingEntry {
   @@index([organizationId])
   @@index([clientId])
   @@index([tripStopLineId])
+  @@index([wasteTypeId])
   @@map("weighing_entries")
 }
 
@@ -2081,6 +2121,7 @@ model Party {
 
   @@unique([organizationId, role, documentTypeId, documentNumber], map: "parties_organization_id_role_document_key")
   @@index([organizationId])
+  @@index([documentTypeId])
   @@map("parties")
 }
 
@@ -2113,6 +2154,7 @@ model Driver {
   id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String    @map("organization_id") @db.Uuid
   clientId       String?   @map("client_id") @db.Uuid
+  client         Client?   @relation("DriverClient", fields: [clientId], references: [id], onDelete: Restrict)
   name           String
   email          String?
   phone          String?
@@ -2139,6 +2181,7 @@ model Driver {
   unloadedTrips         Weighing[]             @relation("DisposalTripUnloadDriver")
   deliveryProposalTrips ScheduleProposalItem[]
   deliveryWindows       ReceivingWindow[]
+  completedStops        TripStop[]             @relation("TripStopCompletedByDriver")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -2149,6 +2192,7 @@ model Driver {
   @@index([organizationId, clientId])
   @@index([companyId])
   @@index([userId])
+  @@index([clientId])
   @@map("drivers")
 }
 
@@ -2372,25 +2416,18 @@ model ResourceDocument {
   @@unique([driverId, type])
   @@unique([carrierId, type])
   @@index([organizationId])
+  @@index([uploadedByUserId])
   @@map("resource_documents")
+}
+
+enum ResourceKind {
+  VEHICLE
+  MACHINERY
 }
 
 enum UsageUnit {
   KILOMETERS
   HOURS
-}
-
-model OrganizationFleetSettings {
-  organizationId            String   @id @map("organization_id") @db.Uuid
-  requiresPlate             Boolean  @default(false) @map("requires_plate")
-  requiresAxleConfiguration Boolean  @default(false) @map("requires_axle_configuration")
-  requiresTareWeight        Boolean  @default(false) @map("requires_tare_weight")
-  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@map("organization_fleet_settings")
 }
 
 model OrderWaste {

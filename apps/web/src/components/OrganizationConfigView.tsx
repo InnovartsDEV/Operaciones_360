@@ -2,9 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ORGANIZATION_MODULE_LABELS } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import type { ApiError } from '../lib/api-client';
-import { FLEET_OPTIONS, MODULE_OPTIONS } from '../lib/organization-config';
+import { MODULE_OPTIONS } from '../lib/organization-config';
 import { organizationModulesQueryOptions } from '../lib/permissions';
-import { useFleetSettings } from '../features/scheduling/api/hooks';
 import { Alert, AlertDescription } from './ui/alert';
 import { Badge } from './ui/badge';
 import { DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
@@ -56,8 +55,6 @@ function StatusList({
 
 export function OrganizationConfigView({ organization }: { organization: { id: string; name: string } }) {
     const modules = useQuery(organizationModulesQueryOptions(organization.id));
-    const fleet = useFleetSettings();
-    const fleetData = fleet.data;
 
     return (
         <>
@@ -78,13 +75,6 @@ export function OrganizationConfigView({ organization }: { organization: { id: s
                 error={modules.error}
                 onLabel="Activo"
                 offLabel="Inactivo"
-            />
-            <StatusList
-                title="Datos obligatorios del vehículo"
-                items={fleetData && FLEET_OPTIONS.map((option) => ({ ...option, on: fleetData[option.key] }))}
-                error={fleet.error}
-                onLabel="Obligatorio"
-                offLabel="Opcional"
             />
         </>
     );

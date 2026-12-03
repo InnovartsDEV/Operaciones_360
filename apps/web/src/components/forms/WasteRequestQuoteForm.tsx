@@ -59,7 +59,9 @@ export function WasteRequestQuoteForm({
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const { can } = usePermissions();
+    const { can, hasModule } = usePermissions();
+    const weighingEnabled = hasModule('WEIGHING');
+    const [tripsInput, setTripsInput] = useState('');
     const canNegotiate = can('wasteRequest', 'negotiateTariff');
     const canCreateTariff = can('tariff', 'create');
     const createTariffSearch = (item: WasteRequest['items'][number]) => ({
@@ -158,6 +160,18 @@ export function WasteRequestQuoteForm({
     const axleOptions = (catalogs?.axleConfiguration ?? []).filter(
         (config) => config.vehicleTypeId === wasteRequest.vehicleTypeId,
     );
+    const trips = Number(tripsInput);
+    const validTrips = Number.isInteger(trips) && trips > 0;
+    const setTrips = useMutation({
+        mutationFn: () =>
+            apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/trips`, { trips }),
+        onSuccess: async (result) => {
+            queryClient.setQueryData(['waste-request', wasteRequest.id], result);
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+        },
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo guardar la cantidad de viajes.'),
+    });
     const setAxleConfiguration = useMutation({
         mutationFn: (axleConfigurationId: string) =>
             apiClient.patch<WasteRequest>(
@@ -333,7 +347,33 @@ export function WasteRequestQuoteForm({
                             </AlertDescription>
                         </Alert>
                     )}
-                    {missingTrips && (
+                    {missingTrips && !weighingEnabled && (
+                        <Alert>
+                            <AlertCircle />
+                            <AlertDescription className="flex flex-col gap-3">
+                                <span>Ingresa la cantidad de viajes para calcular el valor del transporte.</span>
+                                <div className="flex gap-2">
+                                    <Input
+                                        type="number"
+                                        min={1}
+                                        step={1}
+                                        aria-label="Cantidad de viajes"
+                                        className="bg-background"
+                                        value={tripsInput}
+                                        onChange={(event) => setTripsInput(event.target.value)}
+                                    />
+                                    <Button
+                                        type="button"
+                                        disabled={!validTrips || setTrips.isPending || !isOnline}
+                                        onClick={() => setTrips.mutate()}
+                                    >
+                                        {setTrips.isPending ? 'Guardando…' : 'Guardar'}
+                                    </Button>
+                                </div>
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    {missingTrips && weighingEnabled && (
                         <Alert>
                             <AlertCircle />
                             <AlertDescription className="flex flex-col gap-3">

@@ -129,10 +129,10 @@ if (crew.ok) {
 
 // --- Equipos sin placa (Gan Dynamic) ----------------------------------------------
 const code = `EQ-${stamp}`;
-const machineId = sql(`insert into vehicles (organization_id, internal_code, name, usage_unit, capacity_m3, updated_at) values ('${ORG}', '${code}', 'Retroexcavadora prueba D3', 'HOURS', 1.2, now()) returning id`)[0][0];
+const machineId = sql(`insert into vehicles (organization_id, kind, internal_code, name, usage_unit, capacity_m3, updated_at) values ('${ORG}', 'MACHINERY', '${code}', 'Retroexcavadora prueba D3', 'HOURS', 1.2, now()) returning id`)[0][0];
 check('La base acepta un equipo sin placa con código interno, medido en horas', !!machineId, machineId);
 check('Sin placa ni código interno, la base lo rechaza (CHECK)', sqlFails(`insert into vehicles (organization_id, name, updated_at) values ('${ORG}', 'Sin identificación', now())`));
-check('El código interno no se repite en la misma empresa', sqlFails(`insert into vehicles (organization_id, internal_code, updated_at) values ('${ORG}', '${code}', now())`));
+check('El código interno no se repite en la misma empresa', sqlFails(`insert into vehicles (organization_id, kind, internal_code, updated_at) values ('${ORG}', 'MACHINERY', '${code}', now())`));
 const list = await call(bioger, 'GET', 'vehicles');
 const machine = list.data?.find?.((v) => v.id === machineId);
 check('La lista de vehículos sigue respondiendo con un equipo sin placa', list.ok && !!machine && machine.plate === null, `${list.status} ${machine?.plate}`);
@@ -179,13 +179,8 @@ if (org.ok) {
   check('Y sigue sin acceso a los catálogos de residuos', nw.status === 403, String(nw.status));
 
   // --- F3.7 · qué exige cada empresa al registrar un equipo ---------------------
-  const fs = await call(nueva, 'GET', 'organization/fleet-settings');
-  check(
-    'Una empresa nueva no exige placa, ejes ni tara',
-    fs.ok && fs.data.requiresPlate === false && fs.data.requiresAxleConfiguration === false && fs.data.requiresTareWeight === false,
-    JSON.stringify(fs.data),
-  );
   const machine = await call(nueva, 'POST', 'vehicles', {
+    kind: 'MACHINERY',
     internalCode: `RET-${stamp}`,
     name: 'Retroexcavadora',
     usageUnit: 'HOURS',
@@ -199,7 +194,7 @@ if (org.ok) {
   );
   const nothing = await call(nueva, 'POST', 'vehicles', { name: 'Sin identificación', requiresExitWeighing: false });
   check('Sin placa ni código interno la API responde 400', nothing.status === 400, String(nothing.status));
-  const repeated = await call(nueva, 'POST', 'vehicles', { internalCode: `RET-${stamp}`, requiresExitWeighing: false });
+  const repeated = await call(nueva, 'POST', 'vehicles', { kind: 'MACHINERY', internalCode: `RET-${stamp}`, requiresExitWeighing: false });
   check('El código interno repetido responde 409', repeated.status === 409, `${repeated.status} ${JSON.stringify(repeated.body?.message ?? '')}`);
   const truck = await call(nueva, 'POST', 'vehicles', { plate: `gd${stamp.slice(-4)}`, name: 'Tractocamión', requiresExitWeighing: false });
   check('También registra un tractocamión con placa y sin tara', truck.ok && truck.data.usageUnit === 'KILOMETERS', truck.ok ? truck.data.plate : JSON.stringify(truck.body).slice(0, 200));
@@ -208,24 +203,19 @@ if (org.ok) {
     check('No deja una máquina sin placa y sin código', noPlate.status === 400, String(noPlate.status));
   }
 
-  const forbidden = await call(nueva, 'PATCH', `admin/organizations/${org.body.id}/fleet-settings`, { requiresTareWeight: true });
-  const changed = await call(bioger, 'PATCH', `admin/organizations/${org.body.id}/fleet-settings`, { requiresTareWeight: true });
-  check('El superadmin activa la tara para esa empresa', changed.ok && changed.data.requiresTareWeight === true && changed.data.requiresPlate === false, `${forbidden.status} ${JSON.stringify(changed.data)}`);
-  const noTare = await call(nueva, 'POST', 'vehicles', { internalCode: `VOL-${stamp}`, requiresExitWeighing: false });
-  check('Con la tara activada, la empresa ya no registra un equipo sin tara', noTare.status === 400, `${noTare.status} ${JSON.stringify(noTare.body?.message ?? '')}`);
-  const withTare = await call(nueva, 'POST', 'vehicles', { internalCode: `VOL-${stamp}`, tareWeight: 9000, requiresExitWeighing: false });
-  check('Con tara sí lo registra', withTare.ok, String(withTare.status));
+  const changed = await call(bioger, 'PUT', `admin/organizations/${org.body.id}/modules`, { modules: ['TMS_CORE', 'WEIGHING'] });
+  check('El superadmin activa la báscula para esa empresa', changed.ok, String(changed.status));
+  const noTare = await call(nueva, 'POST', 'vehicles', { plate: `VT${stamp.slice(-4)}`, requiresExitWeighing: false });
+  check('Con la báscula activa, la empresa ya no registra un vehículo sin tara', noTare.status === 400, `${noTare.status} ${JSON.stringify(noTare.body?.message ?? '')}`);
+  const noAxle = await call(nueva, 'POST', 'vehicles', { plate: `VT${stamp.slice(-4)}`, tareWeight: 9000, requiresExitWeighing: false });
+  check('Con la báscula activa también exige ejes', noAxle.status === 400, `${noAxle.status} ${JSON.stringify(noAxle.body?.message ?? '')}`);
+  const bare = await call(nueva, 'POST', 'vehicles', { kind: 'MACHINERY', internalCode: `VOL-${stamp}`, requiresExitWeighing: false });
+  check('La maquinaria no necesita ejes ni tara con la báscula activa', bare.ok, `${bare.status} ${JSON.stringify(bare.body?.message ?? '')}`);
 } else {
   check('Crear organización nueva', false, JSON.stringify(org.body).slice(0, 200));
 }
 
 // --- F3.7 · Bioger sigue exigiendo todo ----------------------------------------------
-const bfs = await call(bioger, 'GET', 'organization/fleet-settings');
-check(
-  'BIOGER exige placa, configuración de ejes y tara, como antes',
-  bfs.ok && bfs.data.requiresPlate && bfs.data.requiresAxleConfiguration && bfs.data.requiresTareWeight,
-  JSON.stringify(bfs.data),
-);
 const bNoTare = await call(bioger, 'POST', 'vehicles', { plate: `BT${stamp.slice(-4)}`, axleConfigurationId: axleId });
 check('BIOGER no registra un vehículo sin tara', bNoTare.status === 400, `${bNoTare.status} ${JSON.stringify(bNoTare.body?.message ?? '')}`);
 const bNoAxle = await call(bioger, 'POST', 'vehicles', { plate: `BA${stamp.slice(-4)}`, tareWeight: 5000 });

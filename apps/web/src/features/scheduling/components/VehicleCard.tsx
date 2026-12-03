@@ -13,6 +13,7 @@ type VehicleCardProps = {
     vehicle: Vehicle;
     routes: readonly FixedRoute[];
     typeName: string;
+    weighingEnabled: boolean;
     canToggleActive: boolean;
     canUpdate: boolean;
     canDelete: boolean;
@@ -29,6 +30,7 @@ function VehicleCardComponent({
     vehicle,
     routes,
     typeName,
+    weighingEnabled,
     canToggleActive,
     canUpdate,
     canDelete,
@@ -84,8 +86,8 @@ function VehicleCardComponent({
                         {docSummary.label}
                     </button>
                 </Badge>
-                {!vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
-                {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
+                {weighingEnabled && !vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
+                {weighingEnabled && vehicle.kind === 'VEHICLE' && vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
             </div>
 
             <div className="flex flex-col gap-1">

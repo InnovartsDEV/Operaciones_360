@@ -626,6 +626,13 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     });
   }
 
+  async setManualTrips(id: string, trips: number): Promise<void> {
+    await this.prisma.order.update({
+      where: { id },
+      data: { manualTrips: trips, tripsCount: trips },
+    });
+  }
+
   async setAxleConfiguration(
     id: string,
     axleConfigurationId: string,

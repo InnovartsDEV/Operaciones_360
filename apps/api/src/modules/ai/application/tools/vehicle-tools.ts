@@ -22,7 +22,10 @@ export class VehicleTools implements AiToolCollection {
     organizationId: string,
     tipoVehiculoId?: string,
     configuracionEjesId?: string,
-  ): Promise<string> {
+  ): Promise<string | null> {
+    if (!(await this.vehiclesService.isWeighingEnabled(organizationId))) {
+      return null;
+    }
     if (configuracionEjesId) return configuracionEjesId;
     if (!tipoVehiculoId) {
       throw new BadRequestException(
@@ -180,10 +183,10 @@ export class VehicleTools implements AiToolCollection {
           taraKg: {
             type: 'number',
             description:
-              'Tara (peso vacío) del vehículo en kg, mayor que 0 y máximo 2 decimales. Obligatoria: pídesela al usuario si no la indicó.',
+              'Tara (peso vacío) del vehículo en kg, mayor que 0 y máximo 2 decimales. Obligatoria si la organización tiene el módulo Báscula: pídesela al usuario si no la indicó.',
           },
         },
-        required: ['placa', 'taraKg'],
+        required: ['placa'],
         additionalProperties: false,
       },
       execute: async (
@@ -193,7 +196,7 @@ export class VehicleTools implements AiToolCollection {
           tipoVehiculoId?: string;
           configuracionEjesId?: string;
           codigoRunt?: string;
-          taraKg: number;
+          taraKg?: number;
         },
         ctx,
       ) => {
@@ -210,7 +213,7 @@ export class VehicleTools implements AiToolCollection {
           axleConfigurationId,
           codigoRunt: args.codigoRunt ?? null,
           requiresExitWeighing: true,
-          tareWeight: args.taraKg,
+          tareWeight: args.taraKg ?? null,
         });
       },
     },

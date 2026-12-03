@@ -83,7 +83,7 @@ export async function step(name, session, method, path, body, { allowFail = fals
 export function sql(query) {
   const out = execFileSync(
     'docker',
-    ['compose', 'exec', '-T', 'postgres-estandar', 'psql', '-U', 'estandar', '-d', 'estandar', '-tA', '-F', '|', '-c', query],
+    ['compose', 'exec', '-T', 'postgres-estandar', 'psql', '-U', 'estandar', '-d', process.env.CASOS_DB ?? 'estandar', '-tA', '-F', '|', '-c', query],
     { cwd: ROOT, encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
   );
   return out.trim().split('\n').filter(Boolean).map((l) => l.split('|'));

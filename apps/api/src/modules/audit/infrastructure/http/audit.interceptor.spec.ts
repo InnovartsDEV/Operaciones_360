@@ -7,9 +7,6 @@ import { AuditInterceptor } from './audit.interceptor';
 import { Audited } from './audited.decorator';
 
 class Handlers {
-  @Audited('OrganizationFleetSettings', { organizationParam: 'id' })
-  fleet() {}
-
   @Audited('OrganizationModules', { organizationParam: 'id' })
   modules() {}
 
@@ -17,17 +14,9 @@ class Handlers {
   other() {}
 }
 
-async function run(
-  handler: keyof Handlers,
-  method: string,
-  response: unknown,
-  fleetRow: Record<string, unknown> | null = null,
-) {
+async function run(handler: keyof Handlers, method: string, response: unknown) {
   const record = jest.fn().mockResolvedValue(undefined);
   const prisma = {
-    organizationFleetSettings: {
-      findUnique: jest.fn().mockResolvedValue(fleetRow),
-    },
     organizationModule: {
       findMany: jest
         .fn()
@@ -58,27 +47,6 @@ async function run(
 }
 
 describe('AuditInterceptor', () => {
-  it('records fleet settings under the configured organization with the previous value', async () => {
-    const [entry] = await run(
-      'fleet',
-      'PATCH',
-      { requiresPlate: true, requiresTareWeight: true },
-      { requiresPlate: false, requiresTareWeight: true },
-    );
-    expect(entry).toMatchObject({
-      organizationId: 'configured-org',
-      entityId: 'configured-org',
-      metadata: { changes: { requiresPlate: { from: false, to: true } } },
-    });
-  });
-
-  it('uses the defaults as previous value when there is no fleet settings row', async () => {
-    const [entry] = await run('fleet', 'PATCH', { requiresPlate: true });
-    expect(entry.metadata).toEqual({
-      changes: { requiresPlate: { from: false, to: true } },
-    });
-  });
-
   it('records the previous and new module lists', async () => {
     const [entry] = await run('modules', 'PUT', { modules: ['TMS_CORE'] });
     expect(entry).toMatchObject({

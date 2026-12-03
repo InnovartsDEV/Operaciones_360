@@ -99,7 +99,6 @@ export * from './schemas/disposal-trip';
 export * from './schemas/client-portal-report';
 export * from './schemas/organization-branding';
 export * from './schemas/organization-module';
-export * from './schemas/fleet-settings';
 export * from './schemas/organization-weighing';
 export * from './schemas/user-preferences';
 export * from './schemas/form';

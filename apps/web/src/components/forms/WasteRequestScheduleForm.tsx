@@ -1,3 +1,5 @@
+import { useHasModule } from '../../lib/permissions';
+import { vehicleCapacityKg } from '@repo/shared';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -147,9 +149,13 @@ export function WasteRequestScheduleForm({
         mode.kind !== 'reschedule' && progress && progress.deliveredKg > 0 && progress.shortfallKg !== null
             ? progress.shortfallKg
             : null;
+    const weighingEnabled = useHasModule('WEIGHING');
     const vehicleById = new Map((activeVehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
     const chosenCapacityKg = rows.reduce(
-        (sum, row) => sum + (vehicleById.get(row.vehicleId)?.axleConfiguration?.pesoMaximoKg ?? 0),
+        (sum, row) => {
+            const vehicle = vehicleById.get(row.vehicleId);
+            return sum + ((vehicle && vehicleCapacityKg(vehicle, weighingEnabled)) ?? 0);
+        },
         0,
     );
     const capacityShort = shortfallKg !== null && shortfallKg > 0 && chosenCapacityKg < shortfallKg;

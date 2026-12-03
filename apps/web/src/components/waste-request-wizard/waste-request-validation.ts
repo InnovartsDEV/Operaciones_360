@@ -17,6 +17,7 @@ type ValidationOptions = {
     isChecking?: boolean;
     documentsMissing?: string[];
     requireAxleConfiguration?: boolean;
+    weighingEnabled?: boolean;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -101,9 +102,13 @@ export function getWasteRequestStepErrors(
                 if (
                     (options.requireAxleConfiguration ?? true) &&
                     !form.manualTrips &&
-                    !form.axleConfigurationId
+                    !((options.weighingEnabled ?? true) && form.axleConfigurationId)
                 ) {
-                    errors.push('Selecciona la configuración de ejes.');
+                    errors.push(
+                        (options.weighingEnabled ?? true)
+                            ? 'Selecciona la configuración de ejes.'
+                            : 'Ingresa la cantidad de viajes.',
+                    );
                 }
                 if (!form.pickupDepartment) errors.push('Selecciona el departamento de recolección.');
                 if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');

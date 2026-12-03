@@ -6,13 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  normalizeInternalCode,
   normalizePlate,
   type CreateVehicle,
   type FleetOwnerFilter,
-  type FleetSettings,
   type UpdateVehicle,
-  VEHICLE_IDENTIFIER_REQUIRED_MESSAGE,
   VEHICLE_TARE_REQUIRED_MESSAGE,
+  vehicleIdentityError,
   vehicleNeedsTare,
 } from '@repo/shared';
 import { isUniqueViolation } from '../../domain/unique-violation';
@@ -32,12 +32,9 @@ export class VehiclesService {
     return `Ya existe un vehículo con la placa "${plate}".`;
   }
 
-  private requirePlate(rawPlate: string) {
-    const plate = normalizePlate(rawPlate);
-    if (!plate) {
-      throw new BadRequestException('La placa es obligatoria.');
-    }
-    return plate;
+  private assertIdentity(identity: Parameters<typeof vehicleIdentityError>[0]) {
+    const message = vehicleIdentityError(identity);
+    if (message) throw new BadRequestException(message);
   }
 
   private async assertUniquePlate(
@@ -87,17 +84,9 @@ export class VehiclesService {
       : this.duplicatePlateMessage(plate ?? '');
   }
 
-  private resolvePlate(
-    rawPlate: string | null | undefined,
-    settings: FleetSettings,
-  ) {
-    if (settings.requiresPlate) return this.requirePlate(rawPlate ?? '');
-    return normalizePlate(rawPlate ?? '') || null;
-  }
-
   private async resolveVehicleType(
     organizationId: string,
-    settings: FleetSettings,
+    required: boolean,
     axleConfigurationId: string | null | undefined,
     vehicleTypeId: string | null | undefined,
   ) {
@@ -109,33 +98,40 @@ export class VehiclesService {
       );
       return axle.vehicleTypeId;
     }
-    if (settings.requiresAxleConfiguration) {
+    if (required) {
       throw new BadRequestException('Selecciona una configuración de ejes.');
     }
     return vehicleTypeId ?? null;
   }
 
-  async create(organizationId: string, dto: CreateVehicle) {
-    const settings =
-      await this.vehicleRepository.findFleetSettings(organizationId);
-    if (settings.requiresTareWeight && vehicleNeedsTare(dto)) {
+  isWeighingEnabled(organizationId: string) {
+    return this.vehicleRepository.isWeighingEnabled(organizationId);
+  }
+
+  async create(organizationId: string, input: CreateVehicle) {
+    const weighingEnabled = await this.isWeighingEnabled(organizationId);
+    const dto: CreateVehicle = weighingEnabled
+      ? input
+      : { ...input, axleConfigurationId: null, tareWeight: null };
+    const kind = dto.kind ?? 'VEHICLE';
+    const weighingRequired = weighingEnabled && kind === 'VEHICLE';
+    if (weighingRequired && vehicleNeedsTare(dto)) {
       throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
     }
-    const plate = this.resolvePlate(dto.plate, settings);
-    const internalCode = dto.internalCode?.trim() || null;
-    if (!plate && !internalCode) {
-      throw new BadRequestException(VEHICLE_IDENTIFIER_REQUIRED_MESSAGE);
-    }
+    const plate = normalizePlate(dto.plate ?? '') || null;
+    const internalCode = normalizeInternalCode(dto.internalCode);
+    this.assertIdentity({ kind, plate, internalCode });
     if (plate) await this.assertUniquePlate(organizationId, plate);
     const vehicleTypeId = await this.resolveVehicleType(
       organizationId,
-      settings,
+      weighingRequired,
       dto.axleConfigurationId,
       dto.vehicleTypeId,
     );
     try {
       return await this.vehicleRepository.create(organizationId, {
         ...dto,
+        kind,
         plate,
         internalCode,
         vehicleTypeId,
@@ -166,12 +162,19 @@ export class VehiclesService {
     return this.findOwned(id, organizationId);
   }
 
-  async update(id: string, organizationId: string, dto: UpdateVehicle) {
+  async update(id: string, organizationId: string, input: UpdateVehicle) {
     const current = await this.findOwned(id, organizationId);
-    const settings =
-      await this.vehicleRepository.findFleetSettings(organizationId);
+    const weighingEnabled = await this.isWeighingEnabled(organizationId);
+    const dto: UpdateVehicle = { ...input };
+    if (!weighingEnabled) {
+      delete dto.axleConfigurationId;
+      delete dto.tareWeight;
+      delete dto.requiresExitWeighing;
+    }
+    const kind = dto.kind ?? current.kind;
+    const weighingRequired = weighingEnabled && kind === 'VEHICLE';
     if (
-      settings.requiresTareWeight &&
+      weighingRequired &&
       vehicleNeedsTare({
         tareWeight:
           dto.tareWeight !== undefined ? dto.tareWeight : current.tareWeight,
@@ -188,15 +191,16 @@ export class VehiclesService {
       );
       changes.vehicleTypeId = axle.vehicleTypeId;
     } else if (
-      dto.axleConfigurationId === null &&
-      settings.requiresAxleConfiguration
+      weighingRequired &&
+      (dto.axleConfigurationId === null ||
+        (kind !== current.kind && !current.axleConfigurationId))
     ) {
       throw new BadRequestException('Selecciona una configuración de ejes.');
     } else if (
       dto.vehicleTypeId !== undefined &&
       dto.vehicleTypeId !== current.vehicleTypeId
     ) {
-      if (settings.requiresAxleConfiguration) {
+      if (weighingRequired) {
         throw new BadRequestException(
           'Selecciona una configuración de ejes del nuevo tipo de vehículo.',
         );
@@ -204,22 +208,24 @@ export class VehiclesService {
       changes.axleConfigurationId = null;
     }
     if (dto.internalCode !== undefined) {
-      changes.internalCode = dto.internalCode?.trim() || null;
+      changes.internalCode = normalizeInternalCode(dto.internalCode);
+    } else if (kind === 'VEHICLE' && current.internalCode) {
+      changes.internalCode = null;
     }
-    let plate = current.plate;
-    if (dto.plate !== undefined) {
-      plate = this.resolvePlate(dto.plate, settings);
-      if (plate && plate !== normalizePlate(current.plate ?? '')) {
-        await this.assertUniquePlate(organizationId, plate, id);
-      }
-      changes.plate = plate;
-    }
+    const plate =
+      dto.plate !== undefined
+        ? normalizePlate(dto.plate ?? '') || null
+        : current.plate;
     const internalCode =
       changes.internalCode !== undefined
         ? changes.internalCode
         : current.internalCode;
-    if (!plate && !internalCode) {
-      throw new BadRequestException(VEHICLE_IDENTIFIER_REQUIRED_MESSAGE);
+    this.assertIdentity({ kind, plate, internalCode });
+    if (dto.plate !== undefined) {
+      if (plate && plate !== normalizePlate(current.plate ?? '')) {
+        await this.assertUniquePlate(organizationId, plate, id);
+      }
+      changes.plate = plate;
     }
     try {
       return await this.vehicleRepository.update(id, changes);

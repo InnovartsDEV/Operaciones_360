@@ -1,12 +1,13 @@
 import type { AxleConfiguration } from './axle-configuration';
 import type { VehicleDocumentView } from './vehicle-document';
-import type { UsageUnit } from '../schemas/vehicle';
+import type { ResourceKind, UsageUnit } from '../schemas/vehicle';
 
 export type Vehicle = {
     id: string;
     organizationId: string;
     clientId: string | null;
     clientName?: string | null;
+    kind: ResourceKind;
     plate: string | null;
     internalCode: string | null;
     usageUnit: UsageUnit;

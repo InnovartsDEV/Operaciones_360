@@ -9,9 +9,9 @@ const check = (name, ok, detail = '') => {
 };
 const stamp = Date.now().toString().slice(-6);
 
-const CORE = ['clients', 'vehicles', 'drivers', 'transportation-companies', 'fixed-routes', 'waste-types', 'disposal-sites', 'tarifas-residuo', 'tarifas-vehiculo', 'axle-configurations', 'members'];
+const CORE = ['clients', 'vehicles', 'drivers', 'transportation-companies', 'fixed-routes', 'waste-types', 'disposal-sites', 'tarifas-residuo', 'tarifas-vehiculo', 'members'];
 const WASTE = ['waste-requests', 'treatments', 'delivery-proposals', 'waste-requests/notification-settings'];
-const WEIGHING = ['scales', 'weighing/trips', 'organization/weighing-settings'];
+const WEIGHING = ['axle-configurations', 'scales', 'weighing/trips', 'organization/weighing-settings'];
 
 async function expectStatus(session, label, paths, expected) {
   for (const path of paths) {

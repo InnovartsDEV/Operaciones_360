@@ -1,6 +1,5 @@
 export const schedulingKeys = {
     vehicles: () => ['vehicles'] as const,
-    fleetSettings: () => ['organization', 'fleet-settings'] as const,
     vehiclesByOwner: (owner: string) =>
         (owner === 'bioger' ? ['vehicles'] : ['vehicles', 'owner', owner]) as readonly string[],
     driversByOwner: (owner: string) =>

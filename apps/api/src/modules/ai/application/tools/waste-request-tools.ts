@@ -394,10 +394,15 @@ export class WasteRequestTools implements AiToolCollection {
             description:
               'Id del tipo de vehículo (parámetro TIPO_VEHICULO, de listar_catalogos_solicitud); obligatorio si requiereTransporte',
           },
+          viajes: {
+            type: 'integer',
+            description:
+              'Cantidad de viajes; obligatoria si requiereTransporte y la organización no tiene el módulo Báscula',
+          },
           configuracionEjesId: {
             type: 'string',
             description:
-              'Id de la configuración de ejes del vehículo (de listar_tipos_vehiculo); obligatorio si requiereTransporte, debe pertenecer al tipo de vehículo y define el peso máximo por viaje',
+              'Id de la configuración de ejes del vehículo (de listar_tipos_vehiculo); obligatorio si requiereTransporte y la organización tiene el módulo Báscula, debe pertenecer al tipo de vehículo y define el peso máximo por viaje',
           },
           tarifaVehiculoId: {
             type: 'string',
@@ -459,6 +464,7 @@ export class WasteRequestTools implements AiToolCollection {
           fechaInicio?: string;
           diasRecoleccion?: string[];
           tipoVehiculoId?: string;
+          viajes?: number;
           configuracionEjesId?: string;
           tarifaVehiculoId?: string;
           observaciones?: string;
@@ -520,6 +526,7 @@ export class WasteRequestTools implements AiToolCollection {
             requiresTransport: args.requiereTransporte ?? false,
             vehicleTypeId: args.tipoVehiculoId ?? null,
             axleConfigurationId: args.configuracionEjesId ?? null,
+            manualTrips: args.viajes ?? null,
             tarifaVehiculoId: args.tarifaVehiculoId ?? null,
             pickupAddress: args.direccion ?? null,
             pickupDepartment: args.departamento ?? null,

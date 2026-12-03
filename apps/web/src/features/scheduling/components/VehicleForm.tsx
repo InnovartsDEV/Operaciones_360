@@ -2,13 +2,16 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     formatWeightInput,
+    normalizeInternalCode,
     parseWeightInput,
+    RESOURCE_KIND_LABELS,
+    RESOURCE_KINDS,
     USAGE_UNIT_LABELS,
     USAGE_UNITS,
-    VEHICLE_IDENTIFIER_REQUIRED_MESSAGE,
     VEHICLE_TARE_REQUIRED_MESSAGE,
+    vehicleIdentityError,
     type CreateVehicle,
-    type FleetSettings,
+    type ResourceKind,
     type UsageUnit,
     type Vehicle,
 } from '@repo/shared';
@@ -28,24 +31,20 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useFleetSettings } from '../api/hooks';
+import { useHasModule } from '@/lib/permissions';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 import { cn } from '@/lib/utils';
 
-type VehicleFormState = Omit<CreateVehicle, 'axleConfigurationId' | 'plate' | 'internalCode' | 'usageUnit'> & {
+type VehicleFormState = Omit<CreateVehicle, 'axleConfigurationId' | 'kind' | 'plate' | 'internalCode' | 'usageUnit'> & {
+    kind: ResourceKind;
     axleConfigurationId: string;
     plate: string;
     internalCode: string;
     usageUnit: UsageUnit;
 };
 
-const STRICT_SETTINGS: FleetSettings = {
-    requiresPlate: true,
-    requiresAxleConfiguration: true,
-    requiresTareWeight: true,
-};
-
 const emptyForm: VehicleFormState = {
+    kind: 'VEHICLE',
     plate: '',
     internalCode: '',
     usageUnit: 'KILOMETERS',
@@ -80,6 +79,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
     const [form, setForm] = useState<VehicleFormState>(
         vehicle
             ? {
+                  kind: vehicle.kind,
                   plate: vehicle.plate ?? '',
                   internalCode: vehicle.internalCode ?? '',
                   usageUnit: vehicle.usageUnit ?? 'KILOMETERS',
@@ -94,10 +94,11 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
     );
     const [tareInput, setTareInput] = useState(() => tareToInput(vehicle?.tareWeight));
     const [submitted, setSubmitted] = useState(false);
-    const settings = useFleetSettings().data ?? STRICT_SETTINGS;
+    const [capacityInput, setCapacityInput] = useState(() => tareToInput(vehicle?.capacityKg));
+    const weighingEnabled = useHasModule('WEIGHING');
     const typeList = useVehicleTypeParameters().data;
     const activeConfigs = useActiveAxleConfigurations(form.vehicleTypeId ?? undefined, {
-        enabled: !!form.vehicleTypeId,
+        enabled: weighingEnabled && !!form.vehicleTypeId,
     });
     const currentConfig =
         vehicle?.axleConfiguration && vehicle.axleConfiguration.id === form.axleConfigurationId
@@ -108,7 +109,9 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
         currentConfig && !baseOptions.some((axle) => axle.id === currentConfig.id)
             ? [...baseOptions, currentConfig]
             : baseOptions;
-    const axleError = !settings.requiresAxleConfiguration
+    const isMachinery = form.kind === 'MACHINERY';
+    const weighingRequired = weighingEnabled && !isMachinery;
+    const axleError = !weighingRequired
         ? null
         : !form.vehicleTypeId
           ? 'Selecciona un tipo de vehículo.'
@@ -116,28 +119,29 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
             ? 'Selecciona una configuración de ejes.'
             : null;
     const plate = form.plate.trim() || null;
-    const internalCode = form.internalCode.trim() || null;
-    const identifierError =
-        settings.requiresPlate && !plate
-            ? 'La placa es obligatoria.'
-            : !plate && !internalCode
-              ? VEHICLE_IDENTIFIER_REQUIRED_MESSAGE
-              : null;
+    const internalCode = isMachinery ? normalizeInternalCode(form.internalCode) : null;
+    const identifierError = vehicleIdentityError({ kind: form.kind, plate, internalCode });
 
     function selectType(value: string) {
         setForm({ ...form, vehicleTypeId: value, axleConfigurationId: '' });
     }
     const singleConfigId =
-        form.vehicleTypeId && !form.axleConfigurationId && axleOptions.length === 1 && activeConfigs.isSuccess
+        weighingEnabled && form.vehicleTypeId && !form.axleConfigurationId && axleOptions.length === 1 && activeConfigs.isSuccess
             ? axleOptions[0].id
             : null;
     if (singleConfigId) setForm({ ...form, axleConfigurationId: singleConfigId });
 
     const tareWeight = parseWeightInput(tareInput);
-    const tareError =
-        tareInput.trim() && (tareWeight === null || tareWeight <= 0)
+    const capacityKg = parseWeightInput(capacityInput);
+    const capacityError =
+        !weighingEnabled && capacityInput.trim() && (capacityKg === null || capacityKg <= 0)
+            ? 'Ingresa una capacidad válida mayor que 0.'
+            : null;
+    const tareError = !weighingEnabled
+        ? null
+        : tareInput.trim() && (tareWeight === null || tareWeight <= 0)
             ? 'Ingresa una tara válida mayor que 0.'
-            : tareWeight === null && settings.requiresTareWeight
+            : tareWeight === null && weighingRequired
               ? VEHICLE_TARE_REQUIRED_MESSAGE
               : null;
 
@@ -149,8 +153,14 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                 ...form,
                 plate,
                 internalCode,
-                axleConfigurationId: form.axleConfigurationId || null,
-                tareWeight,
+                ...(weighingEnabled
+                    ? { axleConfigurationId: form.axleConfigurationId || null, tareWeight }
+                    : {
+                          axleConfigurationId: undefined,
+                          tareWeight: undefined,
+                          requiresExitWeighing: undefined,
+                          capacityKg,
+                      }),
                 codigoRunt: runt,
             };
             if (vehicle) {
@@ -168,7 +178,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setSubmitted(true);
-        if (tareError || axleError || identifierError) return;
+        if (tareError || capacityError || axleError || identifierError) return;
         save.mutate();
     }
 
@@ -193,30 +203,63 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                         </Alert>
                     )}
                     <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="vehicle-kind">Clase</Label>
+                            <Select
+                                value={form.kind}
+                                onValueChange={(value) => setForm({ ...form, kind: value as ResourceKind })}
+                            >
+                                <SelectTrigger id="vehicle-kind" className="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {RESOURCE_KINDS.map((kind) => (
+                                        <SelectItem key={kind} value={kind}>
+                                            {RESOURCE_KIND_LABELS[kind]}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <div className="grid gap-2">
                             <Label htmlFor="vehicle-plate">
-                                Placa{settings.requiresPlate && <span className="text-destructive"> *</span>}
+                                Placa{!isMachinery && <span className="text-destructive"> *</span>}
                             </Label>
                             <Input
                                 id="vehicle-plate"
-                                required={settings.requiresPlate}
+                                required={!isMachinery}
                                 value={form.plate}
-                                aria-invalid={submitted && !!identifierError}
+                                aria-invalid={submitted && !isMachinery && !!identifierError}
                                 onChange={(e) => setForm({ ...form, plate: e.target.value })}
                             />
-                            {submitted && identifierError && (
+                            {submitted && !isMachinery && identifierError && (
                                 <p className="text-xs text-destructive">{identifierError}</p>
                             )}
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="vehicle-internal-code">Código interno</Label>
-                            <Input
-                                id="vehicle-internal-code"
-                                value={form.internalCode}
-                                placeholder={settings.requiresPlate ? undefined : 'Para equipos sin placa'}
-                                onChange={(e) => setForm({ ...form, internalCode: e.target.value })}
-                            />
-                        </div>
+                        {isMachinery && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="vehicle-internal-code">
+                                    Código interno<span className="text-destructive"> *</span>
+                                </Label>
+                                <Input
+                                    id="vehicle-internal-code"
+                                    required
+                                    maxLength={40}
+                                    value={form.internalCode}
+                                    aria-invalid={submitted && !!identifierError}
+                                    aria-describedby="vehicle-internal-code-hint"
+                                    onChange={(e) => setForm({ ...form, internalCode: e.target.value })}
+                                />
+                                <p
+                                    id="vehicle-internal-code-hint"
+                                    className={cn('text-xs', submitted && identifierError ? 'text-destructive' : 'text-muted-foreground')}
+                                >
+                                    {submitted && identifierError
+                                        ? identifierError
+                                        : 'Registro alfanumérico visible en el equipo. No se puede repetir.'}
+                                </p>
+                            </div>
+                        )}
                         <div className="grid gap-2">
                             <Label htmlFor="vehicle-usage-unit">Uso medido en</Label>
                             <Select
@@ -246,13 +289,13 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                         <div className="grid gap-2">
                             <Label htmlFor="vehicle-type">
                                 Tipo de vehículo
-                                {settings.requiresAxleConfiguration && <span className="text-destructive"> *</span>}
+                                {weighingRequired && <span className="text-destructive"> *</span>}
                             </Label>
                             <Select value={form.vehicleTypeId ?? ''} onValueChange={selectType}>
                                 <SelectTrigger
                                     id="vehicle-type"
                                     className="w-full"
-                                    aria-invalid={submitted && settings.requiresAxleConfiguration && !form.vehicleTypeId}
+                                    aria-invalid={submitted && weighingRequired && !form.vehicleTypeId}
                                 >
                                     <SelectValue placeholder="Selecciona un tipo" />
                                 </SelectTrigger>
@@ -265,10 +308,26 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                                 </SelectContent>
                             </Select>
                         </div>
+                        {!weighingEnabled && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="vehicle-capacity">Capacidad de carga (kg)</Label>
+                                <Input
+                                    id="vehicle-capacity"
+                                    inputMode="decimal"
+                                    placeholder="Ej. 8.000"
+                                    value={capacityInput}
+                                    aria-invalid={submitted && !!capacityError}
+                                    onChange={(e) => setCapacityInput(formatWeightInput(e.target.value))}
+                                />
+                                {submitted && capacityError && (
+                                    <p className="text-xs text-destructive">{capacityError}</p>
+                                )}
+                            </div>
+                        )}
+                        {weighingEnabled && (
                         <div className="grid gap-2">
                             <Label htmlFor="vehicle-axle">
-                                Configuración de ejes
-                                {settings.requiresAxleConfiguration && <span className="text-destructive"> *</span>}
+                                Configuración de ejes{weighingRequired && <span className="text-destructive"> *</span>}
                             </Label>
                             <Select
                                 value={form.axleConfigurationId}
@@ -290,6 +349,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                             </Select>
                             {submitted && axleError && <p className="text-xs text-destructive">{axleError}</p>}
                         </div>
+                        )}
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="vehicle-runt">Código RUNT</Label>
                             <Input
@@ -298,6 +358,8 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                                 onChange={(e) => setForm({ ...form, codigoRunt: e.target.value })}
                             />
                         </div>
+                        {weighingEnabled && (
+                        <>
                         <fieldset className="grid gap-2 sm:col-span-2">
                             <legend className="mb-2 text-sm font-medium">¿Requiere pesaje de salida en báscula?</legend>
                             <RadioGroup
@@ -329,7 +391,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                         </fieldset>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="vehicle-tare">
-                                Tara (kg){settings.requiresTareWeight && <span className="text-destructive"> *</span>}
+                                Tara (kg){weighingRequired && <span className="text-destructive"> *</span>}
                             </Label>
                             <Input
                                 id="vehicle-tare"
@@ -346,11 +408,15 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                             >
                                 {submitted && tareError
                                     ? tareError
-                                    : form.requiresExitWeighing
+                                    : isMachinery
+                                      ? 'Peso del equipo vacío. Opcional.'
+                                      : form.requiresExitWeighing
                                       ? 'Peso del vehículo vacío. Obligatoria; el peso neto se calcula con el pesaje de salida.'
                                       : 'Peso del vehículo vacío. Se usa para calcular el peso neto.'}
                             </p>
                         </div>
+                        </>
+                        )}
                     </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">

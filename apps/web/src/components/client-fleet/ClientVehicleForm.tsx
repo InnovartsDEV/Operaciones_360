@@ -9,6 +9,7 @@ import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatAxleConfigurationLabel } from '@/lib/axle-configurations';
+import { useHasModule } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,7 @@ export function ClientVehicleForm({
     const [tareInput, setTareInput] = useState(() => tareToInput(vehicle?.tareWeight));
     const [submitted, setSubmitted] = useState(false);
 
+    const weighingEnabled = useHasModule('WEIGHING', internal);
     const hasType = vehicleTypeId !== NO_TYPE;
     const axleOptions = hasType
         ? (catalogs?.axleConfiguration ?? []).filter(
@@ -87,6 +89,10 @@ export function ClientVehicleForm({
                 ...(internal
                     ? {
                           name: name.trim() || null,
+                      }
+                    : {}),
+                ...(weighingEnabled
+                    ? {
                           axleConfigurationId: hasType && axleConfigurationId ? axleConfigurationId : null,
                           requiresExitWeighing,
                           tareWeight,
@@ -108,7 +114,7 @@ export function ClientVehicleForm({
     function handleSubmit(event: FormEvent) {
         event.preventDefault();
         setSubmitted(true);
-        if (plateError || (internal && tareError)) return;
+        if (plateError || (weighingEnabled && tareError)) return;
         save.mutate();
     }
 
@@ -178,7 +184,7 @@ export function ClientVehicleForm({
                             </SelectContent>
                         </Select>
                     </div>
-                    {internal && (
+                    {weighingEnabled && (
                     <div className="grid gap-2">
                         <Label htmlFor="client-vehicle-axle">Configuración de ejes</Label>
                         <Select
@@ -209,7 +215,7 @@ export function ClientVehicleForm({
                             onChange={(event) => setCodigoRunt(event.target.value)}
                         />
                     </div>
-                    {internal && (
+                    {weighingEnabled && (
                     <>
                     <fieldset className="grid gap-2 sm:col-span-2">
                         <legend className="mb-2 text-sm font-medium">¿Requiere pesaje de salida?</legend>

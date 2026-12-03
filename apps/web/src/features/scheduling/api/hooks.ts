@@ -8,7 +8,6 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
-    FleetSettings,
     ClientWasteTypeOption,
     Driver,
     DriverCrewMember,
@@ -36,14 +35,6 @@ import { apiClient, type ApiError } from '@/lib/api-client';
 import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from '@/lib/vehicle-documents';
 import { STALE } from '@/lib/query-config';
 import { schedulingKeys } from './query-keys';
-
-export function useFleetSettings() {
-    return useQuery({
-        queryKey: schedulingKeys.fleetSettings(),
-        queryFn: () => apiClient.get<FleetSettings>('/api/organization/fleet-settings'),
-        staleTime: STALE.reference,
-    });
-}
 
 export function useVehicles() {
     return useQuery({

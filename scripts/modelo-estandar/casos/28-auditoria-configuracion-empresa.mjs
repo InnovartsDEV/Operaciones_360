@@ -20,12 +20,6 @@ const lastAudit = async (entityType) => {
   return { organizationId, changes: JSON.parse(metadata).changes ?? {} };
 };
 
-const fleet = await call(bioger, 'PATCH', `admin/organizations/${id}/fleet-settings`, { requiresPlate: true });
-const fleetAudit = await lastAudit('OrganizationFleetSettings');
-check('La flota se configura con BIOGER activa', fleet.ok, String(fleet.status));
-check('La auditoría de la flota queda en la empresa configurada', fleetAudit.organizationId === id, fleetAudit.organizationId);
-check('La auditoría de la flota guarda el valor anterior', JSON.stringify(fleetAudit.changes) === '{"requiresPlate":{"to":true,"from":false}}', JSON.stringify(fleetAudit.changes));
-
 const modules = await call(bioger, 'PUT', `admin/organizations/${id}/modules`, { modules: ['TMS_CORE', 'WEIGHING'] });
 const modulesAudit = await lastAudit('OrganizationModules');
 check('Los módulos se configuran con BIOGER activa', modules.ok, String(modules.status));

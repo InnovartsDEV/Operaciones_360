@@ -14,6 +14,8 @@ import type { WasteRequestStatus } from '@prisma/client';
 import { validateTariffGeneration } from '../domain/tariff-generation';
 import { ClientTariffGenerationService } from './client-tariff-generation.service';
 import { isTariffExpired } from '../../tariffs/domain/tariff-validity';
+import { vehicleCapacityKg } from '@repo/shared';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
@@ -1422,13 +1424,20 @@ export class WasteRequestsService {
     vehicleTariffValue: number | null;
     listVehicleTariffValue: number | null;
     transportValue: number | null;
+    axleConfigurationId?: string | null;
   }> {
     let tripsCount: number | null = dto.manualTrips ?? null;
+    const weighingEnabled = await isModuleEnabled(
+      this.prisma,
+      organizationId,
+      'WEIGHING',
+    );
     if (dto.requiresTransport) {
       const axle = await this.resolveAxleConfiguration(
         organizationId,
         dto,
         requireAxleConfiguration,
+        weighingEnabled,
       );
       if (tripsCount === null && axle) {
         if (axle.pesoMaximoKg === null || axle.pesoMaximoKg <= 0) {
@@ -1475,6 +1484,7 @@ export class WasteRequestsService {
 
     return {
       tariffValue,
+      ...(weighingEnabled ? {} : { axleConfigurationId: undefined }),
       tripsCount,
       tarifaVehiculoId: vehicleTariff?.id ?? null,
       vehicleTariffValue,
@@ -1623,6 +1633,7 @@ export class WasteRequestsService {
     organizationId: string,
     dto: CreateWasteRequest,
     required: boolean,
+    weighingEnabled: boolean,
   ) {
     if (dto.vehicleTypeId) {
       const vehicleType = await this.prisma.parameter.findFirst({
@@ -1638,6 +1649,10 @@ export class WasteRequestsService {
       if (!vehicleType) {
         throw new BadRequestException('Tipo de vehículo no válido.');
       }
+    }
+    if (!weighingEnabled) {
+      if (dto.manualTrips || !required) return null;
+      throw new BadRequestException('Indique la cantidad de viajes.');
     }
     if (!dto.axleConfigurationId) {
       if (dto.manualTrips || !required) return null;
@@ -2142,11 +2157,7 @@ export class WasteRequestsService {
     return this.findOne(id, organizationId);
   }
 
-  async setQuoteAxleConfiguration(
-    id: string,
-    organizationId: string,
-    axleConfigurationId: string,
-  ) {
+  private async findQuotableTransport(id: string, organizationId: string) {
     const wasteRequest = await this.findOne(id, organizationId);
     if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
       throw new BadRequestException(
@@ -2155,6 +2166,31 @@ export class WasteRequestsService {
     }
     if (!wasteRequest.requiresTransport) {
       throw new BadRequestException('La solicitud no requiere transporte.');
+    }
+    return wasteRequest;
+  }
+
+  async setQuoteTrips(id: string, organizationId: string, trips: number) {
+    await this.findQuotableTransport(id, organizationId);
+    if (await isModuleEnabled(this.prisma, organizationId, 'WEIGHING')) {
+      throw new BadRequestException(
+        'Los viajes se calculan con la configuración de ejes.',
+      );
+    }
+    await this.wasteRequestRepository.setManualTrips(id, trips);
+    return this.refreshQuoteTariffs(id, organizationId);
+  }
+
+  async setQuoteAxleConfiguration(
+    id: string,
+    organizationId: string,
+    axleConfigurationId: string,
+  ) {
+    const wasteRequest = await this.findQuotableTransport(id, organizationId);
+    if (!(await isModuleEnabled(this.prisma, organizationId, 'WEIGHING'))) {
+      throw new BadRequestException(
+        'La configuración de ejes requiere el módulo Báscula.',
+      );
     }
     const axle = await this.axleConfigurationsService.findById(
       organizationId,
@@ -2633,15 +2669,29 @@ export class WasteRequestsService {
       where: { id: { in: vehicleIds } },
       select: {
         id: true,
+        capacityKg: true,
         axleConfiguration: { select: { pesoMaximoKg: true } },
       },
     });
+    const weighingEnabled = await isModuleEnabled(
+      this.prisma,
+      wasteRequest.organizationId,
+      'WEIGHING',
+    );
     const capacityOf = new Map(
       rows.map((row) => [
         row.id,
-        row.axleConfiguration?.pesoMaximoKg
-          ? Number(row.axleConfiguration.pesoMaximoKg)
-          : null,
+        vehicleCapacityKg(
+          {
+            capacityKg: row.capacityKg ? Number(row.capacityKg) : null,
+            axleConfiguration: {
+              pesoMaximoKg: row.axleConfiguration?.pesoMaximoKg
+                ? Number(row.axleConfiguration.pesoMaximoKg)
+                : null,
+            },
+          },
+          weighingEnabled,
+        ),
       ]),
     );
     const capacities = vehicleIds.map((id) => capacityOf.get(id) ?? null);

@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     ORGANIZATION_MODULE_LABELS,
-    type FleetSettings,
     type OrganizationModuleCode,
     type OrganizationModules,
 } from '@repo/shared';
@@ -10,13 +9,11 @@ import { AlertCircle, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, type ApiError } from '../../lib/api-client';
 import {
-    FLEET_OPTIONS,
     MODULE_OPTIONS,
     organizationConfigQueryOptions,
     type OrganizationConfig,
 } from '../../lib/organization-config';
 import { organizationModulesQueryKey } from '../../lib/permissions';
-import { schedulingKeys } from '../../features/scheduling/api/query-keys';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Button } from '../ui/button';
@@ -73,18 +70,13 @@ export function OrganizationConfigForm({
     const [modules, setModules] = useState<OrganizationModuleCode[]>(() => [
         ...new Set<OrganizationModuleCode>(['TMS_CORE', ...config.modules]),
     ]);
-    const [fleet, setFleet] = useState<FleetSettings>(config.fleet);
 
     const turnedOff = config.modules.filter((code) => !modules.includes(code));
     const modulesChanged = turnedOff.length > 0 || modules.some((code) => !config.modules.includes(code));
-    const fleetChanged = FLEET_OPTIONS.some(({ key }) => fleet[key] !== config.fleet[key]);
 
     const save = useMutation({
-        mutationFn: async () => {
-            const base = `/api/admin/organizations/${organization.id}`;
-            if (modulesChanged) await apiClient.put<OrganizationModules>(`${base}/modules`, { modules });
-            if (fleetChanged) await apiClient.patch<FleetSettings>(`${base}/fleet-settings`, fleet);
-        },
+        mutationFn: () =>
+            apiClient.put<OrganizationModules>(`/api/admin/organizations/${organization.id}/modules`, { modules }),
         onSuccess: () => {
             toast.success('Configuración de la organización actualizada.');
             onDone();
@@ -95,7 +87,6 @@ export function OrganizationConfigForm({
                     queryKey: organizationConfigQueryOptions(organization.id).queryKey,
                 }),
                 queryClient.invalidateQueries({ queryKey: organizationModulesQueryKey(organization.id) }),
-                queryClient.invalidateQueries({ queryKey: schedulingKeys.fleetSettings() }),
             ]),
     });
 
@@ -109,7 +100,7 @@ export function OrganizationConfigForm({
             <DialogHeader>
                 <DialogTitle>Configurar {organization.name}</DialogTitle>
                 <DialogDescription>
-                    Define qué módulos usa la organización y qué datos exige al registrar un vehículo.
+                    Define qué módulos usa la organización.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -155,24 +146,11 @@ export function OrganizationConfigForm({
                         </AlertDescription>
                     </Alert>
                 )}
-                <fieldset className="flex flex-col gap-4">
-                    <legend className="mb-3 text-base font-medium">Datos obligatorios del vehículo</legend>
-                    {FLEET_OPTIONS.map(({ key, label, description }) => (
-                        <OptionRow
-                            key={key}
-                            id={`fleet-${key}`}
-                            label={label}
-                            description={description}
-                            checked={fleet[key]}
-                            onChange={(checked) => setFleet((current) => ({ ...current, [key]: checked }))}
-                        />
-                    ))}
-                </fieldset>
                 <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline || (!modulesChanged && !fleetChanged)}>
+                    <Button type="submit" disabled={save.isPending || !isOnline || !modulesChanged}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

@@ -181,6 +181,7 @@ export interface WasteRequestRepositoryPort {
     status: WasteRequestStatusUpdate,
     tariffs: NegotiatedClientTariffs,
   ): Promise<WasteRequest>;
+  setManualTrips(id: string, trips: number): Promise<void>;
   setAxleConfiguration(
     id: string,
     axleConfigurationId: string,

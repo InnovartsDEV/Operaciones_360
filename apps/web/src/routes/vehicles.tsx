@@ -96,7 +96,8 @@ export const Route = createFileRoute('/vehicles')({
 
 function VehiclesPage() {
     const queryClient = useQueryClient();
-    const { can } = usePermissions();
+    const { can, hasModule } = usePermissions();
+    const weighingEnabled = hasModule('WEIGHING');
     const isOnline = useOnlineStatus();
     const [owner, setOwner] = useState<FleetOwnerFilter>('bioger');
     const {
@@ -134,10 +135,10 @@ function VehiclesPage() {
     const vehicleTypeLabel = useCallback(
         (vehicle: Vehicle) => {
             const name = vehicleTypeName(vehicle.vehicleTypeId);
-            const designacion = vehicle.axleConfiguration?.designacion;
+            const designacion = weighingEnabled ? vehicle.axleConfiguration?.designacion : null;
             return designacion && name !== '—' ? `${name} · ${designacion}` : name;
         },
-        [vehicleTypeName],
+        [vehicleTypeName, weighingEnabled],
     );
 
     const [view, setView] = useState<'table' | 'cards'>('table');
@@ -290,7 +291,7 @@ function VehiclesPage() {
             ) : (
                 <Badge variant="outline">Sin pesaje de salida</Badge>
             )}
-            {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
+            {vehicle.kind === 'VEHICLE' && vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
         </span>
     );
 
@@ -318,7 +319,7 @@ function VehiclesPage() {
                     ...(canEditClientVehicle
                         ? [
                               {
-                                  label: 'Editar tara y pesaje',
+                                  label: weighingEnabled ? 'Editar tara y pesaje' : 'Editar',
                                   icon: Pencil,
                                   onSelect: () => startEdit(vehicle),
                               },
@@ -507,7 +508,7 @@ function VehiclesPage() {
                                             <TableHead>Placa</TableHead>
                                             <TableHead>Nombre</TableHead>
                                             <TableHead>Tipo</TableHead>
-                                            <TableHead>Pesaje</TableHead>
+                                            {weighingEnabled && <TableHead>Pesaje</TableHead>}
                                             <TableHead>Documentos</TableHead>
                                             <TableHead>Estado</TableHead>
                                         </TableRow>
@@ -525,7 +526,7 @@ function VehiclesPage() {
                                                     )}
                                                 </TableCell>
                                                 <TableCell>{vehicleTypeLabel(vehicle)}</TableCell>
-                                                <TableCell>{renderWeighingMode(vehicle)}</TableCell>
+                                                {weighingEnabled && <TableCell>{renderWeighingMode(vehicle)}</TableCell>}
                                                 <TableCell>{renderDocumentsSummary(vehicle)}</TableCell>
                                                 <TableCell>{renderVehicleStatus(vehicle)}</TableCell>
                                             </MotionTableRow>
@@ -549,6 +550,7 @@ function VehiclesPage() {
                                         vehicle={vehicle}
                                         routes={routesByVehicle.get(vehicle.id) ?? NO_ROUTES}
                                         typeName={vehicleTypeLabel(vehicle)}
+                                        weighingEnabled={weighingEnabled}
                                         canToggleActive={canToggleActive}
                                         canUpdate={vehicle.clientId ? canEditClientVehicle : canUpdate}
                                         canDelete={canDelete && !vehicle.clientId}

@@ -30,6 +30,7 @@ function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     clientId: null,
     plate: 'ABC123',
     internalCode: null,
+    kind: 'VEHICLE',
     usageUnit: 'KILOMETERS',
     capacityKg: null,
     capacityM3: null,

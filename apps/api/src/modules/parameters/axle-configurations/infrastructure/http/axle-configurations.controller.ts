@@ -15,6 +15,7 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 import { AxleConfigurationsService } from '../../application/axle-configurations.service';
 import { CreateAxleConfigurationDto } from './dto/create-axle-configuration.dto';
 import { UpdateAxleConfigurationDto } from './dto/update-axle-configuration.dto';
@@ -22,6 +23,7 @@ import { AxleConfigurationListQueryDto } from './dto/axle-configuration-list-que
 import { SetAxleConfigurationActiveDto } from './dto/set-axle-configuration-active.dto';
 
 @RequireActiveOrg()
+@RequiresModule('WEIGHING')
 @Controller('axle-configurations')
 export class AxleConfigurationsController {
   constructor(private readonly service: AxleConfigurationsService) {}

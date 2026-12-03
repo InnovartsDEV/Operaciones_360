@@ -3,11 +3,10 @@ import type { Prisma } from '@prisma/client';
 import type {
   CreateVehicle,
   FleetOwnerFilter,
-  FleetSettings,
   UpdateVehicle,
   VehicleDocumentType,
 } from '@repo/shared';
-import { DEFAULT_FLEET_SETTINGS } from '@repo/shared';
+import { isModuleEnabled } from '../../../../../lib/organization-modules';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { Vehicle } from '../../domain/entities/vehicle.entity';
 import type {
@@ -77,6 +76,7 @@ function toVehicle(row: VehicleRow): Vehicle {
     id: row.id,
     organizationId: row.organizationId,
     clientId: row.clientId,
+    kind: row.kind,
     plate: row.plate,
     internalCode: row.internalCode,
     usageUnit: row.usageUnit,
@@ -115,6 +115,7 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
     const row = await this.prisma.vehicle.create({
       data: {
         organizationId,
+        kind: dto.kind ?? 'VEHICLE',
         plate: dto.plate ?? null,
         internalCode: dto.internalCode || null,
         usageUnit: dto.usageUnit ?? 'KILOMETERS',
@@ -182,22 +183,15 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
     return row ? toVehicle(row) : null;
   }
 
-  async findFleetSettings(organizationId: string): Promise<FleetSettings> {
-    const row = await this.prisma.organizationFleetSettings.findUnique({
-      where: { organizationId },
-      select: {
-        requiresPlate: true,
-        requiresAxleConfiguration: true,
-        requiresTareWeight: true,
-      },
-    });
-    return row ?? { ...DEFAULT_FLEET_SETTINGS };
+  isWeighingEnabled(organizationId: string): Promise<boolean> {
+    return isModuleEnabled(this.prisma, organizationId, 'WEIGHING');
   }
 
   async update(id: string, dto: UpdateVehicle): Promise<Vehicle> {
     const row = await this.prisma.vehicle.update({
       where: { id },
       data: {
+        kind: dto.kind,
         plate: dto.plate,
         internalCode:
           dto.internalCode === undefined ? undefined : dto.internalCode || null,

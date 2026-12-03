@@ -56,6 +56,16 @@ export function resolvePermissions(
     return filterGrantedByModules(resolveGrantedPermissions(roles, memberRole), modules);
 }
 
+export function useHasModule(module: OrganizationModuleCode, enabled = true) {
+    const { data: activeOrganization } = authClient.useActiveOrganization();
+    const organizationId = activeOrganization?.id;
+    const modules = useQuery({
+        ...organizationModulesQueryOptions(organizationId),
+        enabled: enabled && !!organizationId,
+    });
+    return enabled && (modules.data?.includes(module) ?? false);
+}
+
 export function usePermissions() {
     const { data: session } = authClient.useSession();
     const { data: activeOrganization } = authClient.useActiveOrganization();

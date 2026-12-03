@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '../data-table';
 import { RowActions } from '../row-actions';
 import { ClientDriverForm } from './ClientDriverForm';
+import { useHasModule } from '@/lib/permissions';
 import { ClientVehicleForm } from './ClientVehicleForm';
 import {
     CLIENT_DRIVER_DOCUMENT_TYPES,
@@ -197,6 +198,7 @@ function ClientVehiclesSection({
         );
     }, [vehicles.data, search]);
 
+    const weighingEnabled = useHasModule('WEIGHING', internal);
     const columns = useMemo<ColumnDef<ClientFleetVehicle>[]>(
         () => [
             {
@@ -244,14 +246,14 @@ function ClientVehiclesSection({
             },
             {
                 id: 'type',
-                header: internal ? 'Tipo y ejes' : 'Tipo',
+                header: weighingEnabled ? 'Tipo y ejes' : 'Tipo',
                 accessorFn: (vehicle) => vehicle.vehicleTypeName ?? '',
-                meta: { mobileLabel: internal ? 'Tipo y ejes' : 'Tipo' },
+                meta: { mobileLabel: weighingEnabled ? 'Tipo y ejes' : 'Tipo' },
                 cell: ({ row }) =>
                     row.original.vehicleTypeName ? (
                         <div className="flex flex-col gap-0.5">
                             <span className="text-[13px] text-foreground">{row.original.vehicleTypeName}</span>
-                            {internal && row.original.axleConfigurationName && (
+                            {weighingEnabled && row.original.axleConfigurationName && (
                                 <span className="text-xs text-muted-foreground">
                                     {row.original.axleConfigurationName}
                                 </span>
@@ -273,7 +275,7 @@ function ClientVehiclesSection({
                         <span className="text-muted-foreground">—</span>
                     ),
             },
-            ...(internal ? [{
+            ...(weighingEnabled ? [{
                 id: 'weighing',
                 header: 'Pesaje de salida',
                 accessorFn: (vehicle) => (vehicle.requiresExitWeighing ? 'Sí' : 'No'),
@@ -299,7 +301,7 @@ function ClientVehiclesSection({
                 cell: ({ row }) => <StatusBadge active={row.original.isActive} />,
             },
         ],
-        [canEdit, internal, toggleActive],
+        [canEdit, internal, weighingEnabled, toggleActive],
     );
 
     return (
