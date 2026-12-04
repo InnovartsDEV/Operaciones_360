@@ -167,6 +167,7 @@ export function TarifaResiduoForm({
                             onChange={handleWasteTypeChange}
                             placeholder={`Selecciona un tipo de ${terms.item}`}
                             searchPlaceholder={`Buscar tipo de ${terms.item}…`}
+                            showClassification={wasteEnabled}
                         />
                     </div>
                     {wasteEnabled && (

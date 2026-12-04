@@ -59,6 +59,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { useHasModule, usePermissions } from '../lib/permissions';
+import { useBusinessTerms } from '../lib/business-terms';
 import { useOnlineStatus } from '../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import { useAxleConfigurations } from '../lib/axle-configurations';
@@ -260,6 +261,7 @@ function buildExportPath(search: string, statusFilter: StatusFilterValue) {
 
 function WasteRequestsPage() {
     const { can } = usePermissions();
+    const terms = useBusinessTerms();
     const isOnline = useOnlineStatus();
     const [tab, setTab] = useState<'tablero' | 'listado' | 'mapa'>('listado');
     const [search, setSearch] = useState('');
@@ -357,7 +359,7 @@ function WasteRequestsPage() {
     const treatmentsQuery = useQuery({
         queryKey: ['treatments', 'active'],
         queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
-        enabled: tab === 'listado',
+        enabled: tab === 'listado' && terms.wasteEnabled,
     });
 
     const mapQuery = useQuery({
@@ -370,7 +372,7 @@ function WasteRequestsPage() {
     const listRequests = listQuery.data?.items;
     const listTotal = listQuery.data?.total ?? 0;
     const wasteTypesName = (wr: WasteRequest) =>
-        wr.items.map((item) => item.wasteType?.name ?? item.wasteTypeId).join(', ') || 'Sin residuos';
+        wr.items.map((item) => item.wasteType?.name ?? item.wasteTypeId).join(', ') || `Sin ${terms.items}`;
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
     const pickupFrequencyName = (id: string | null) =>
         id ? (pickupFrequencies.data?.find((p) => p.id === id)?.name ?? id) : 'Sin definir';
@@ -390,9 +392,9 @@ function WasteRequestsPage() {
     const carteraPendingCount = carteraPendingRequests.length;
 
     return (
-        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Solicitudes de recolección' }]}>
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: terms.requests }]}>
             <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-2xl font-semibold text-foreground">Solicitudes de recolección</h1>
+                <h1 className="text-2xl font-semibold text-foreground">{terms.requests}</h1>
                 <div className="flex flex-wrap items-center gap-2">
                     {tab === 'tablero' && (
                         <DropdownMenu>
@@ -876,6 +878,7 @@ function WasteRequestsListFilters({
     readyToCloseOnly: boolean;
     onReadyToCloseOnlyChange: (value: boolean) => void;
 }) {
+    const terms = useBusinessTerms();
     return (
         <div className="@container w-full">
         <div className="flex flex-col gap-4 @sm:grid @sm:grid-cols-3 @sm:items-end @7xl:flex @7xl:flex-row @7xl:flex-wrap @7xl:items-end">
@@ -906,6 +909,7 @@ function WasteRequestsListFilters({
                     </SelectContent>
                 </Select>
             </div>
+            {terms.wasteEnabled && (
             <div className="grid gap-2 @sm:order-2 @sm:w-full @7xl:order-0 @7xl:w-56">
                 <Label htmlFor="filter-treatment">Tratamiento</Label>
                 <Select value={treatmentFilter} onValueChange={onTreatmentFilterChange}>
@@ -922,14 +926,16 @@ function WasteRequestsListFilters({
                     </SelectContent>
                 </Select>
             </div>
+            )}
             <div className="grid gap-2 @sm:order-5 @sm:w-full @7xl:order-0 @7xl:w-56">
-                <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
+                <Label htmlFor="filter-waste-type">Tipo de {terms.item}</Label>
                 <WasteTypeSelect
                     id="filter-waste-type"
                     value={wasteTypeFilter === FILTER_ALL ? '' : wasteTypeFilter}
                     onChange={(id) => onWasteTypeFilterChange(id || FILTER_ALL)}
-                    clearLabel="Todos los tipos de residuo"
-                    searchPlaceholder="Buscar tipo de residuo…"
+                    clearLabel={`Todos los tipos de ${terms.item}`}
+                    searchPlaceholder={`Buscar tipo de ${terms.item}…`}
+                    showClassification={terms.wasteEnabled}
                 />
             </div>
             <div className="grid gap-2 @sm:order-3 @sm:w-full @7xl:order-0 @7xl:w-56">
@@ -1036,6 +1042,7 @@ function WasteRequestsTable({
     emptyMessage: string;
 }) {
     const { can, role, memberId } = usePermissions();
+    const terms = useBusinessTerms();
     const navigate = useNavigate();
     const [selectionMode, setSelectionMode] = useState(false);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -1191,7 +1198,7 @@ function WasteRequestsTable({
             },
             {
                 id: 'wasteTypes',
-                header: 'Tipo de residuo',
+                header: `Tipo de ${terms.item}`,
                 cell: ({ row }) => (
                     <TruncatedText
                         value={wasteTypesName(row.original)}
@@ -1276,6 +1283,7 @@ function WasteRequestsTable({
         can,
         role,
         memberId,
+        terms.item,
         wasteTypesName,
         quantitiesText,
         documentValue,

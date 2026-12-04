@@ -105,6 +105,7 @@ export const PickupLocationMap = memo(function PickupLocationMap({
     const [searchError, setSearchError] = useState<string | null>(null);
     const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
     const skipNextReverseGeocode = useRef(false);
+    const initialPosition = useRef(lat !== null && lng !== null ? `${lat},${lng}` : null);
     const onAddressGuessRef = useRef(onAddressGuess);
     useEffect(() => {
         onAddressGuessRef.current = onAddressGuess;
@@ -112,6 +113,8 @@ export const PickupLocationMap = memo(function PickupLocationMap({
 
     useEffect(() => {
         if (lat === null || lng === null) return;
+        if (initialPosition.current === `${lat},${lng}`) return;
+        initialPosition.current = null;
         if (skipNextReverseGeocode.current) {
             skipNextReverseGeocode.current = false;
             return;

@@ -484,13 +484,6 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 message: 'Debe autorizar el estudio de crédito cuando la condición de pago no es de contado.',
             });
         }
-        if (!data.contractType) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['contractType'],
-                message: 'Selecciona el tipo de recurso (público, privado o ambos).',
-            });
-        }
     });
 }
 

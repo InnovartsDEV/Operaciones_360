@@ -24,7 +24,8 @@ export function DeliveryVehiclesSection({
     form,
     setForm,
     fleet,
-}: Pick<StepProps, 'form' | 'setForm'> & { fleet: ClientFleetSource }) {
+    wasteEnabled = true,
+}: Pick<StepProps, 'form' | 'setForm'> & { fleet: ClientFleetSource; wasteEnabled?: boolean }) {
     const vehicles = useClientFleetVehicles(fleet.basePath);
     const catalogs = useClientFleetCatalogs(fleet.catalogsPath);
     const [creating, setCreating] = useState(false);
@@ -64,8 +65,12 @@ export function DeliveryVehiclesSection({
 
     return (
         <WizardSection
-            title="Entrega en planta"
-            hint="Elige los vehículos de tu flota con los que llevarás los residuos a planta y marca el principal."
+            title={wasteEnabled ? 'Entrega en planta' : 'Entrega con flota propia'}
+            hint={
+                wasteEnabled
+                    ? 'Elige los vehículos de tu flota con los que llevarás los residuos a planta y marca el principal.'
+                    : 'Elige los vehículos de tu flota con los que llevarás la carga y marca el principal.'
+            }
             actions={
                 <Button type="button" size="sm" variant="outline" onClick={() => setCreating(true)}>
                     <Plus />

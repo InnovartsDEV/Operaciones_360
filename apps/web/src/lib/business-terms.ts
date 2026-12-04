@@ -9,6 +9,10 @@ const WASTE_TERMS = {
     sitesHeading: 'Celdas de disposición final',
     site: 'sitio de disposición',
     siteActions: 'Acciones de la celda',
+    requests: 'Solicitudes de recolección',
+    newRequest: 'Nueva solicitud de recolección',
+    editRequest: 'Editar solicitud de recolección',
+    editRequestHint: 'Actualiza los datos del solicitante, los residuos y el transporte.',
 };
 
 const GENERIC_TERMS: typeof WASTE_TERMS = {
@@ -20,6 +24,10 @@ const GENERIC_TERMS: typeof WASTE_TERMS = {
     sitesHeading: 'Lugares',
     site: 'lugar',
     siteActions: 'Acciones del lugar',
+    requests: 'Solicitudes',
+    newRequest: 'Nueva solicitud',
+    editRequest: 'Editar solicitud',
+    editRequestHint: 'Actualiza los datos del solicitante, los productos y el transporte.',
 };
 
 export function businessTerms(wasteEnabled: boolean) {

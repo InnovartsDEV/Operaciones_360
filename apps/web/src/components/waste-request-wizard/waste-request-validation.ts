@@ -98,7 +98,11 @@ export function getWasteRequestStepErrors(
             });
 
             if (!form.requiresTransport && !form.delivery) {
-                errors.push('Selecciona los vehículos de tu flota que llevarán los residuos a planta.');
+                errors.push(
+                    wasteEnabled
+                        ? 'Selecciona los vehículos de tu flota que llevarán los residuos a planta.'
+                        : 'Selecciona los vehículos de tu flota que llevarán la carga.',
+                );
             }
 
             if (form.requiresTransport) {

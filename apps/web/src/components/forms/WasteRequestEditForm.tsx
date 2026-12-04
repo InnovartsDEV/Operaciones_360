@@ -78,6 +78,23 @@ const STEP_META: Record<
   },
 };
 
+const GENERIC_STEP_META: Partial<typeof STEP_META> = {
+  requester: {
+    ...STEP_META.requester,
+    description: "Edita los datos de quien hace la solicitud.",
+  },
+  wasteDetail: {
+    label: "Detalle de la carga",
+    title: "Detalle de la carga",
+    description:
+      "Ajusta el producto, la cantidad, la tarifa del servicio y el transporte.",
+  },
+};
+
+function stepMetaFor(id: EditStepId, wasteEnabled: boolean) {
+  return (!wasteEnabled && GENERIC_STEP_META[id]) || STEP_META[id];
+}
+
 const STEP_ICONS: Record<EditStepId, typeof ClipboardList> = {
   requester: ClipboardList,
   documents: FileText,
@@ -234,13 +251,58 @@ export function WasteRequestEditForm({
   });
 
   const catalogsByWasteType = useMemo(() => {
+    const keptItemPrices = new Map<
+      string,
+      { value: number; listValue: number }
+    >();
+    for (const item of wasteRequest.items) {
+      if (
+        item.tarifaResiduoId &&
+        item.tariffValue !== null &&
+        item.listTariffValue !== null
+      ) {
+        keptItemPrices.set(item.tarifaResiduoId, {
+          value: item.tariffValue,
+          listValue: item.listTariffValue,
+        });
+      }
+    }
     const map: Record<string, WasteTypeCatalog> = {};
     requestedWasteTypeIds.forEach((id, index) => {
       const data = catalogQueries[index]?.data;
-      if (data) map[id] = data;
+      if (data) {
+        map[id] = {
+          ...data,
+          tariffs: data.tariffs.map((tariff) => ({
+            ...tariff,
+            ...keptItemPrices.get(tariff.id),
+          })),
+        };
+      }
     });
     return map;
-  }, [requestedWasteTypeIds, catalogQueries]);
+  }, [requestedWasteTypeIds, catalogQueries, wasteRequest.items]);
+
+  const vehicleTariffs = useMemo(
+    () =>
+      (vehicleTariffsQuery.data ?? []).map((tariff) =>
+        tariff.id === wasteRequest.tarifaVehiculoId &&
+        wasteRequest.vehicleTariffValue !== null &&
+        wasteRequest.listVehicleTariffValue !== null
+          ? {
+              ...tariff,
+              value: wasteRequest.vehicleTariffValue,
+              listValue: wasteRequest.listVehicleTariffValue,
+            }
+          : tariff,
+      ),
+    [
+      vehicleTariffsQuery.data,
+      wasteRequest.tarifaVehiculoId,
+      wasteRequest.vehicleTariffValue,
+      wasteRequest.listVehicleTariffValue,
+    ],
+  );
 
   const update = useMutation({
     mutationFn: () =>
@@ -284,7 +346,7 @@ export function WasteRequestEditForm({
 
   const stepIds = EDIT_STEP_IDS;
   const stepId = stepIds[stepIndex];
-  const meta = STEP_META[stepId];
+  const meta = stepMetaFor(stepId, wasteEnabled);
   const StepIcon = STEP_ICONS[stepId];
   const missing =
     stepId === "documents"
@@ -308,7 +370,7 @@ export function WasteRequestEditForm({
     .filter((entry) => entry.errors.length > 0);
 
   const steps: StepperStep[] = stepIds.map((id, index) => ({
-    label: STEP_META[id].label,
+    label: stepMetaFor(id, wasteEnabled).label,
     state:
       index < stepIndex
         ? "completed"
@@ -407,7 +469,7 @@ export function WasteRequestEditForm({
             tariffs={[]}
             weighingEnabled={weighingEnabled}
             wasteEnabled={wasteEnabled}
-            vehicleTariffs={vehicleTariffsQuery.data ?? []}
+            vehicleTariffs={vehicleTariffs}
             catalogsByWasteType={catalogsByWasteType}
             isCatalogLoading={catalogQueries.some((q) => q.isPending)}
             fleet={{

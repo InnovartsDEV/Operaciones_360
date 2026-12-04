@@ -1056,7 +1056,12 @@ export const WasteDetailStep = memo(function WasteDetailStep({
       </WizardSection>
 
       {!form.requiresTransport && fleet && (
-        <DeliveryVehiclesSection form={form} setForm={setForm} fleet={fleet} />
+        <DeliveryVehiclesSection
+          form={form}
+          setForm={setForm}
+          fleet={fleet}
+          wasteEnabled={wasteEnabled}
+        />
       )}
 
       <Dialog
@@ -1093,6 +1098,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                     placeholder="Selecciona"
                     searchPlaceholder={`Buscar tipo de ${terms.item}…`}
                     aria-label={`Tipo de ${terms.item}`}
+                    showClassification={wasteEnabled}
                     onChange={(value, picked) => {
                       if (value === editor.item.wasteTypeId) return;
                       if (picked) {

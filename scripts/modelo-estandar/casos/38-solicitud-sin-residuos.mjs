@@ -33,7 +33,7 @@ const body = (extra = {}) => ({
   legalRepresentativeDocumentPlace: source.legalRepresentativeDocumentPlace ?? 'Cali',
   isPublicUtility: true,
   nuapCode: 'NUAP-S6',
-  contractType: 'PRIVATE',
+  contractType: null,
   requiresTransport: true,
   vehicleTypeId: source.vehicleTypeId,
   axleConfigurationId: source.axleConfigurationId,
@@ -102,6 +102,16 @@ try {
     check('Quedan dos paradas: recogida y entrega', stops.length === 2 && stops[0][1] === 'PICKUP' && stops[1][0] === '2' && stops[1][1] === 'DELIVERY' && stops[1][2] === 'Carrera 45 # 10-20', JSON.stringify(stops));
     const [[wasteRows, generators]] = sql(`select (select count(*) from order_wastes where order_id = '${orderId}'), (select count(*) from order_waste_generators where order_id = '${orderId}')`);
     check('No se guardan datos de residuos ni generadores', wasteRows === '0' && generators === '0', `${wasteRows} ${generators}`);
+    const { clientId, ...editBody } = body({
+      items,
+      generatorIds: [],
+      dropoffAddress: 'Carrera 46 # 11-30',
+      dropoffDepartment: source.pickupDepartment,
+      dropoffCity: source.pickupCity,
+    });
+    const edited = await call(bioger, 'PATCH', `waste-requests/${orderId}`, editBody);
+    const [[editedAddress]] = sql(`select address from order_stops where order_id = '${orderId}' and kind = 'DELIVERY'`);
+    check('Sin residuos, la edición sin tipo de recurso guarda el lugar de entrega', edited.ok && editedAddress === 'Carrera 46 # 11-30', edited.ok ? editedAddress : `${edited.status} ${edited.body?.message ?? ''}`);
   }
 } finally {
   const restored = await call(bioger, 'PUT', `admin/organizations/${ORG}/modules`, { modules: original });
@@ -115,6 +125,14 @@ const needsTreatment = await call(bioger, 'POST', 'tarifas-residuo', {
   measurementUnitId: firstItem.measurementUnitId,
 });
 check('Con residuos, la tarifa sin tratamiento responde 400', needsTreatment.status === 400, `${needsTreatment.status} ${needsTreatment.body?.message ?? ''}`);
+
+const noContractType = await call(bioger, 'POST', 'waste-requests', body({
+  items: [{ wasteTypeId: firstItem.wasteTypeId, approximateQuantity: 3, measurementUnitId: firstItem.measurementUnitId, tarifaResiduoId: firstItem.tarifaResiduoId, treatmentId: firstItem.treatmentId, disposalSiteId: firstItem.disposalSiteId }],
+  generatorIds: [],
+  isPublicUtility: false,
+  nuapCode: null,
+}));
+check('Con residuos, la solicitud sin tipo de recurso responde 400', noContractType.status === 400 && String(noContractType.body?.message ?? '').startsWith('contractType'), `${noContractType.status} ${noContractType.body?.message ?? ''}`);
 
 const again = await call(bioger, 'GET', `waste-requests/${sourceId}`);
 check('Con residuos, una solicitud de BIOGER responde igual y sin lugar de entrega', again.ok && again.data.items.every((i, n) => i.treatmentId === source.items[n].treatmentId) && again.data.dropoffAddress === null, String(again.status));

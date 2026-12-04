@@ -9,6 +9,7 @@ import { AppLayout } from '../components/AppLayout';
 import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
 import { Skeleton } from '../components/ui/skeleton';
 import { isBrowserOffline } from '../lib/offline';
+import { useBusinessTerms } from '../lib/business-terms';
 
 export const Route = createFileRoute('/orders_/$id/edit')({
     beforeLoad: async ({ context }) => {
@@ -22,6 +23,7 @@ function EditWasteRequestPage() {
     const { id } = Route.useParams();
     const navigate = useNavigate();
     const { role, memberId } = usePermissions();
+    const terms = useBusinessTerms();
 
     const { data: wasteRequest, isPending } = useQuery({
         queryKey: ['waste-request', id],
@@ -36,7 +38,7 @@ function EditWasteRequestPage() {
         <AppLayout
             breadcrumbs={[
                 { label: 'Inicio', to: '/organizations' },
-                { label: 'Solicitudes de recolección', to: '/orders' },
+                { label: terms.requests, to: '/orders' },
                 { label: 'Editar solicitud' },
             ]}
         >
@@ -46,11 +48,11 @@ function EditWasteRequestPage() {
                         <Pencil className="size-6" />
                     </div>
                     <h1 className="text-2xl font-semibold text-foreground">
-                        Editar solicitud de recolección
+                        {terms.editRequest}
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        Actualiza los datos del solicitante, los residuos y el transporte. Los datos
-                        del cliente y el estado no se modifican desde aquí.
+                        {terms.editRequestHint} Los datos del cliente y el estado no se modifican
+                        desde aquí.
                     </p>
                 </header>
 

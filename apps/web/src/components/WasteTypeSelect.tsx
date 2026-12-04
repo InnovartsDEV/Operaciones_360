@@ -23,6 +23,7 @@ export function WasteTypeSelect({
     'aria-label': ariaLabel,
     'aria-describedby': ariaDescribedBy,
     portalOrganizationId,
+    showClassification = true,
 }: {
     id?: string;
     value: string;
@@ -37,6 +38,7 @@ export function WasteTypeSelect({
     'aria-label'?: string;
     'aria-describedby'?: string;
     portalOrganizationId?: string;
+    showClassification?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
@@ -118,7 +120,7 @@ export function WasteTypeSelect({
                                             {wasteType.code}
                                         </span>
                                     </span>
-                                    {(isHazardousWasteType(wasteType) || isOrdinaryWasteType(wasteType)) && (
+                                    {showClassification && (isHazardousWasteType(wasteType) || isOrdinaryWasteType(wasteType)) && (
                                         <WasteClassificationBadges
                                             hazardous={isHazardousWasteType(wasteType)}
                                             ordinary={isOrdinaryWasteType(wasteType)}

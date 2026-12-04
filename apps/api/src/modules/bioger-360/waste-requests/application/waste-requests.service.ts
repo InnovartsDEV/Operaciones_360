@@ -192,6 +192,42 @@ const CLOSE_BLOCKING_SERVICE_STATUSES = new Set<string>([
   'PENDIENTE_INGRESO',
 ]);
 
+type KeptPrice = { value: number; listValue: number };
+
+function keptItemPrices(wasteRequest: WasteRequest): Map<string, KeptPrice> {
+  const kept = new Map<string, KeptPrice>();
+  for (const item of wasteRequest.items) {
+    if (
+      item.tarifaResiduoId &&
+      item.tariffValue !== null &&
+      item.listTariffValue !== null
+    ) {
+      kept.set(item.tarifaResiduoId, {
+        value: item.tariffValue,
+        listValue: item.listTariffValue,
+      });
+    }
+  }
+  return kept;
+}
+
+function keptVehiclePrice(
+  wasteRequest: WasteRequest,
+): (KeptPrice & { id: string }) | null {
+  if (
+    !wasteRequest.tarifaVehiculoId ||
+    wasteRequest.vehicleTariffValue === null ||
+    wasteRequest.listVehicleTariffValue === null
+  ) {
+    return null;
+  }
+  return {
+    id: wasteRequest.tarifaVehiculoId,
+    value: wasteRequest.vehicleTariffValue,
+    listValue: wasteRequest.listVehicleTariffValue,
+  };
+}
+
 @Injectable()
 export class WasteRequestsService {
   private readonly logger = new Logger(WasteRequestsService.name);
@@ -269,6 +305,11 @@ export class WasteRequestsService {
       dropoffLng: null,
     };
     if (await isModuleEnabled(this.prisma, organizationId, 'WASTE')) {
+      if (!dto.contractType) {
+        throw new BadRequestException(
+          'contractType: Selecciona el tipo de recurso (público, privado o ambos).',
+        );
+      }
       return { ...dto, ...noDropoff };
     }
     if (
@@ -1289,6 +1330,7 @@ export class WasteRequestsService {
       organizationId,
       existing.clientId,
       dto.items,
+      keptItemPrices(existing),
     );
     const generatorIds = await this.resolveGeneratorIds(
       organizationId,
@@ -1302,6 +1344,7 @@ export class WasteRequestsService {
       dto,
       items,
       true,
+      keptVehiclePrice(existing),
     );
 
     const delivery = await this.resolveDelivery(
@@ -1403,6 +1446,7 @@ export class WasteRequestsService {
     organizationId: string,
     clientId: string | null,
     items: CreateWasteRequest['items'],
+    kept: Map<string, KeptPrice> = new Map(),
   ): Promise<WasteRequestItemToCreate[]> {
     const resolved = await Promise.all(
       items.map(async (item) => {
@@ -1431,6 +1475,7 @@ export class WasteRequestsService {
           item.tarifaResiduoId,
           item.approximateQuantity,
           measurementUnitId,
+          item.tarifaResiduoId ? kept.get(item.tarifaResiduoId) : undefined,
         );
         return {
           ...item,
@@ -1476,6 +1521,7 @@ export class WasteRequestsService {
     dto: CreateWasteRequest,
     items: WasteRequestItemToCreate[],
     requireAxleConfiguration: boolean,
+    keptVehicle: (KeptPrice & { id: string }) | null = null,
   ): Promise<{
     tariffValue: number | null;
     tripsCount: number | null;
@@ -1521,11 +1567,19 @@ export class WasteRequestsService {
       }
     }
 
-    const vehicleTariff = await this.resolveVehicleTariff(
+    const resolvedVehicleTariff = await this.resolveVehicleTariff(
       organizationId,
       clientId,
       dto,
     );
+    const vehicleTariff =
+      resolvedVehicleTariff && keptVehicle?.id === resolvedVehicleTariff.id
+        ? {
+            id: resolvedVehicleTariff.id,
+            value: keptVehicle.value,
+            listValue: keptVehicle.listValue,
+          }
+        : resolvedVehicleTariff;
     const vehicleTariffValue = vehicleTariff?.value ?? null;
     const transportValue =
       vehicleTariffValue !== null && tripsCount !== null
@@ -1616,6 +1670,7 @@ export class WasteRequestsService {
     tarifaResiduoId: string | null | undefined,
     quantity: number,
     measurementUnitId: string,
+    kept?: KeptPrice,
   ): Promise<{
     tariffValue: number | null;
     listTariffValue: number | null;
@@ -1653,10 +1708,11 @@ export class WasteRequestsService {
       tariff.measurementUnitId,
       tariff.name,
     );
+    const value = kept ? kept.value : roundMoney(tariff.value);
     return {
-      tariffValue: roundMoney(tariff.value),
-      listTariffValue: roundMoney(tariff.listValue),
-      lineValue: roundMoney(converted * tariff.value),
+      tariffValue: value,
+      listTariffValue: kept ? kept.listValue : roundMoney(tariff.listValue),
+      lineValue: roundMoney(converted * value),
     };
   }
 

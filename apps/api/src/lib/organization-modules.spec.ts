@@ -26,7 +26,8 @@ function prismaWith(modules: string[]) {
 describe('módulos por organización', () => {
   describe('moduleForPermission', () => {
     it('asigna cada recurso a su módulo', () => {
-      expect(moduleForPermission('wasteRequest', 'read')).toBe('WASTE');
+      expect(moduleForPermission('wasteRequest', 'read')).toBe('TMS_CORE');
+      expect(moduleForPermission('treatment', 'read')).toBe('WASTE');
       expect(moduleForPermission('weighing', 'registerEntry')).toBe('WEIGHING');
       expect(moduleForPermission('vehicle', 'create')).toBe('TMS_CORE');
       expect(moduleForPermission('wasteType', 'read')).toBe('TMS_CORE');
@@ -62,7 +63,7 @@ describe('módulos por organización', () => {
     it('niega si alguno de los permisos pedidos es de un módulo apagado', () => {
       expect(
         arePermissionsInEnabledModules(
-          { vehicle: ['read'], wasteRequest: ['read'] },
+          { vehicle: ['read'], treatment: ['read'] },
           ['TMS_CORE'],
         ),
       ).toBe(false);
@@ -80,12 +81,18 @@ describe('módulos por organización', () => {
       const granted = [
         'vehicle:read',
         'wasteRequest:read',
+        'treatment:read',
         'client:invitePortal',
         'client:update',
         'member:read',
       ];
       expect([...filterGrantedByModules(granted, ['TMS_CORE'])].sort()).toEqual(
-        ['client:update', 'member:read', 'vehicle:read'].sort(),
+        [
+          'client:update',
+          'member:read',
+          'vehicle:read',
+          'wasteRequest:read',
+        ].sort(),
       );
     });
 

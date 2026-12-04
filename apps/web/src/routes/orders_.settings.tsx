@@ -24,6 +24,7 @@ import {
 } from "../components/ui/dialog";
 import { OfflineOrSkeleton } from "../components/pwa/OfflineOrSkeleton";
 import { isBrowserOffline } from "../lib/offline";
+import { useBusinessTerms } from "../lib/business-terms";
 
 export const Route = createFileRoute("/orders_/settings")({
   beforeLoad: async ({ context }) => {
@@ -43,6 +44,7 @@ export const Route = createFileRoute("/orders_/settings")({
 
 function WasteRequestSettingsPage() {
   const { can } = usePermissions();
+  const terms = useBusinessTerms();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const canManageNotifications = can(
     "wasteRequest",
@@ -62,7 +64,7 @@ function WasteRequestSettingsPage() {
     <AppLayout
       breadcrumbs={[
         { label: "Inicio", to: "/organizations" },
-        { label: "Solicitudes de recolección", to: "/orders" },
+        { label: terms.requests, to: "/orders" },
         { label: "Configuración" },
       ]}
     >

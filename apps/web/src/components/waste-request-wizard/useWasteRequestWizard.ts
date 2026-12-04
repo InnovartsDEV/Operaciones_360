@@ -72,12 +72,25 @@ export const emptyWasteRequestForm: CreateWasteRequest = {
     creditStudyAuthorized: false,
 };
 
-function buildStepIds(): WizardStepId[] {
-    return ['requester', 'documents', 'wasteDetail', 'authorizations'];
+const GENERIC_STEP_META: Partial<typeof STEP_META> = {
+    requester: {
+        ...STEP_META.requester,
+        description: 'Completa los datos de quien hace la solicitud.',
+    },
+    wasteDetail: {
+        label: 'Detalle de la carga',
+        title: 'Detalle de la carga',
+        description:
+            'Indica el producto, la cantidad aproximada, la tarifa del servicio y si necesitas transporte.',
+    },
+};
+
+function stepMetaFor(id: WizardStepId, wasteEnabled: boolean) {
+    return (!wasteEnabled && GENERIC_STEP_META[id]) || STEP_META[id];
 }
 
-function stepLabelFor(id: WizardStepId): string {
-    return STEP_META[id].label;
+function buildStepIds(): WizardStepId[] {
+    return ['requester', 'documents', 'wasteDetail', 'authorizations'];
 }
 
 export function useWasteRequestWizard(
@@ -114,7 +127,11 @@ export function useWasteRequestWizard(
 
     const safeIndex = Math.min(stepIndex, stepIds.length - 1);
     const stepId = stepIds[safeIndex];
-    const meta = STEP_META[stepId];
+    const meta = stepMetaFor(stepId, wasteEnabled);
+    const stepLabelFor = useCallback(
+        (id: WizardStepId) => stepMetaFor(id, wasteEnabled).label,
+        [wasteEnabled],
+    );
 
     const missingFields = useMemo(
         () =>
