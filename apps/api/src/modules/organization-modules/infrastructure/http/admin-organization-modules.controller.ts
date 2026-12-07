@@ -3,8 +3,10 @@ import { Roles } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
 import { OrganizationModulesService } from '../../application/organization-modules.service';
 import { UpdateOrganizationModulesDto } from './dto/update-organization-modules.dto';
+import { CrossOrganization } from '../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['superadmin'])
+@CrossOrganization()
 @Controller('admin/organizations/:id/modules')
 export class AdminOrganizationModulesController {
   constructor(private readonly service: OrganizationModulesService) {}

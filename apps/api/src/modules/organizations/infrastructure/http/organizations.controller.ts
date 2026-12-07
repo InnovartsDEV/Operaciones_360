@@ -3,8 +3,10 @@ import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
 import { OrganizationsService } from '../../application/organizations.service';
+import { CrossOrganization } from '../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['superadmin'])
+@CrossOrganization()
 @Controller('admin/organizations')
 export class OrganizationsController {
   constructor(private readonly organizationsService: OrganizationsService) {}

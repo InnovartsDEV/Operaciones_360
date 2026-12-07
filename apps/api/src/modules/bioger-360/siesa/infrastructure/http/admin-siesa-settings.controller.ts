@@ -3,8 +3,10 @@ import { Roles } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { SiesaConfigService } from './siesa-config.service';
 import { UpdateSiesaSettingsDto } from './dto/update-siesa-settings.dto';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['superadmin'])
+@CrossOrganization()
 @Controller('admin/organizations/:id/integrations/siesa')
 export class AdminSiesaSettingsController {
   constructor(private readonly siesaConfig: SiesaConfigService) {}

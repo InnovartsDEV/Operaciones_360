@@ -48,6 +48,8 @@ import { FormsModule } from './modules/forms/forms.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { OrganizationScopeInterceptor } from './common/organization-scope/organization-scope.interceptor';
 
 @Module({
   imports: [
@@ -102,7 +104,9 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     PermissionsModule,
   ],
   controllers: [MeController, HealthController],
-  providers: [],
+  providers: [
+    { provide: APP_INTERCEPTOR, useClass: OrganizationScopeInterceptor },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

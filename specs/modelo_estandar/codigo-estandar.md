@@ -140,6 +140,20 @@ Decisiones del dueño: (1) sin transición: todo es local; las credenciales de c
 
 **Pruebas:** un caso nuevo con dos empresas: registro por enlace de cada una, credenciales distintas (sin llamar a Siesa real: se comprueba qué configuración se usa) y plantillas distintas.
 
+### 3.4 Diseño de C3 (2026-12-07, aprobado, hecho: TRASPASO item 53)
+
+Se midieron 618 consultas de Prisma a tablas con `organization_id`; 301 no la escriben (casi todas buscan por id y luego comparan). El dueño eligió el **filtro automático** en un solo lugar en vez de corregir las 301 a mano.
+
+- **Contexto por petición:** `common/organization-scope/` guarda en `AsyncLocalStorage` la empresa de cada petición HTTP (`OrganizationScopeInterceptor`, global): empresa activa de la sesión, o `:organizationId` de la URL si no hay (portal del cliente). Corre después de los guardas, así las consultas de autenticación y permisos no pasan por el filtro.
+- **Filtro en Prisma:** `PrismaService` devuelve el cliente con una extensión `$allModels.$allOperations` (`organization-scope.rules.ts`). Tablas de empresa = toda tabla con `organizationId` según el esquema de Prisma, menos las de better-auth (`Member`, `Invitation`, `OrganizationRole`).
+  - Lectura, cambio o borrado sin `organizationId` (también dentro de una relación): se agrega la empresa activa. `ParameterType` agrega "esta empresa o global".
+  - Registro nuevo sin `organizationId` (create, createMany, upsert): error.
+  - Filtro o registro con la empresa de otro: error. `organizationId: { not: … }` se respeta (consulta entre empresas a propósito).
+  - Sin empresa activa y sin filtro: error.
+- **Excepciones:** `@CrossOrganization()` en los controladores de superadmin (`admin/organizations*`, usuarios, ajustes del sistema) y en los portales sin empresa en la URL (`client-portal`, servicios, pesajes, notificaciones, registro por slug, `driver-portal`), que ya se limitan por cuenta del cliente o del conductor (probado en C0). `withoutOrganizationScope(fn)` para código que mira varias empresas a propósito (`isExclusiveAccount`).
+- **Fuera del filtro:** procesos de fondo (colas, tareas programadas) y SQL crudo (`$queryRaw`). Siguen dependiendo del filtro escrito a mano y de `casos/41`.
+- **Modo:** `ORGANIZATION_SCOPE_MODE` = `strict` (por defecto: el error responde 500 y queda en el log), `warn` (solo registra) u `off`.
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.
@@ -149,7 +163,7 @@ Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles e
 | **C0** ✅ | Prueba de aislamiento (hecha el 2026-12-07, `casos/41`, 0 fugas en 178 rutas): segunda empresa de prueba con datos propios; cada `GET`/`PATCH`/`DELETE` por id de la otra empresa debe responder 404. Revisar las 20 consultas solo por id | Bajo | No (si aparece una fuga, se corrige y se reporta) |
 | **C1** ✅ | Quitar Bioger del código (hecho el 2026-12-07, TRASPASO item 50): textos con el nombre de la empresa activa, `owner: 'bioger'` → `'own'` (aceptando `'bioger'` un tiempo), tiquete de báscula desde la marca de la empresa | Bajo | Solo `owner` admite `'own'` |
 | **C2** ✅ | Configuración por empresa: autorregistro del portal por slug en la URL (`/portal/:slug/registro`, `CLIENT_PORTAL_ORG_SLUG` queda como valor por defecto), credenciales de Siesa en `organization_integrations` cifradas (P5), códigos de plantilla por empresa | Medio | Rutas nuevas, las viejas siguen |
-| **C3** | Contexto de empresa por petición (AsyncLocalStorage) y extensión de Prisma que exige `organization_id` en los modelos de empresa; falla en pruebas si una consulta no lo trae | Medio | No |
+| **C3** ✅ | Contexto de empresa por petición (AsyncLocalStorage) y extensión de Prisma que agrega la empresa activa a cada consulta de tablas de empresa y falla si un registro nuevo no la trae o usa otra (§3.4, TRASPASO item 53) | Medio | No |
 | **C4** ✅ | Servicios POM y YMS que se prenden uno a uno (§3.1), BIOGER con todos; `RESOURCE_MODULE` y menú los usan. Ningún servicio bloquea a otro: si falta el que da un dato, el que lo pide sigue funcionando sin él | Medio | Solo el catálogo de servicios |
 | **C5** | Mover código de la API a la estructura destino, sin cambiar comportamiento, y renombrar sus rutas a nombres estándar (K-E): primero lo de residuos (sacar sus reglas de `waste-requests.service.ts`), luego `pom`, `yms`, `tms`. Las rutas viejas quedan como alias temporales. Prueba de arquitectura | Alto por tamaño, bajo por lógica | Sí: rutas nuevas, las viejas como alias |
 | **C6** | Mover la web a `features/` con la misma estructura y pasarla a las rutas nuevas de la API | Medio | No |

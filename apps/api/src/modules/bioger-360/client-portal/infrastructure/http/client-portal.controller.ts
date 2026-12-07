@@ -22,8 +22,10 @@ import {
   RequestDeliveryWindowChangeDto,
 } from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
 import { streamFile } from '../../../../../common/http/stream-file';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['client'])
+@CrossOrganization()
 @Controller('client-portal')
 export class ClientPortalController {
   constructor(private readonly service: ClientPortalService) {}

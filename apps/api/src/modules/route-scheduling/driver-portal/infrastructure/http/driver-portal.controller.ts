@@ -24,8 +24,10 @@ import { VehicleDepartureDto } from './dto/vehicle-departure.dto';
 import { DriverHistoryQueryDto } from './dto/driver-history-query.dto';
 import { StartRouteDto } from './dto/start-route.dto';
 import { streamFile } from '../../../../../common/http/stream-file';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['driver'])
+@CrossOrganization()
 @Controller('driver-portal')
 export class DriverPortalController {
   constructor(private readonly service: DriverPortalService) {}

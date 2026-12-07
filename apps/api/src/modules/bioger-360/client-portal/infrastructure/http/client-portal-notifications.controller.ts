@@ -2,8 +2,10 @@ import { Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { ClientPortalNotificationsService } from '../../application/client-portal-notifications.service';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['client'])
+@CrossOrganization()
 @Controller('client-portal/notifications')
 export class ClientPortalNotificationsController {
   constructor(private readonly service: ClientPortalNotificationsService) {}

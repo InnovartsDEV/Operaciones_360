@@ -3,10 +3,12 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import { ClientPortalRegistrationService } from '../../application/client-portal-registration.service';
 import { ClientPortalRegisterDto } from './dto/client-portal-register.dto';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @AllowAnonymous()
 @UseGuards(ThrottlerGuard)
 @Throttle({ default: { limit: 5, ttl: 60000 } })
+@CrossOrganization()
 @Controller('client-portal/register')
 export class ClientPortalRegistrationController {
   constructor(private readonly service: ClientPortalRegistrationService) {}

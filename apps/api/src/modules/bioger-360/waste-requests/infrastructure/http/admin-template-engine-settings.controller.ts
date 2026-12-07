@@ -6,8 +6,10 @@ import {
   ListTemplateEngineTemplatesDto,
   UpdateTemplateEngineSettingsDto,
 } from './dto/template-engine-settings.dto';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['superadmin'])
+@CrossOrganization()
 @Controller('admin/organizations/:id/integrations/template-engine')
 export class AdminTemplateEngineSettingsController {
   constructor(private readonly settings: TemplateEngineSettingsService) {}
@@ -19,7 +21,10 @@ export class AdminTemplateEngineSettingsController {
 
   @Audited('OrganizationIntegration', { organizationParam: 'id' })
   @Put()
-  update(@Param('id') id: string, @Body() dto: UpdateTemplateEngineSettingsDto) {
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateTemplateEngineSettingsDto,
+  ) {
     return this.settings.update(id, dto);
   }
 

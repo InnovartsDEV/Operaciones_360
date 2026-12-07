@@ -12,8 +12,10 @@ import type { Response } from 'express';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { ClientPortalServicesService } from '../../application/client-portal-services.service';
 import { streamFile } from '../../../../../common/http/stream-file';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['client'])
+@CrossOrganization()
 @Controller('client-portal/services')
 export class ClientPortalServicesController {
   constructor(private readonly service: ClientPortalServicesService) {}
