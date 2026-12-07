@@ -13,6 +13,10 @@ import {
 import type { WasteRequestStatus } from '@prisma/client';
 import { validateTariffGeneration } from '../domain/tariff-generation';
 import { ClientTariffGenerationService } from './client-tariff-generation.service';
+import {
+  CLIENT_PORTAL_PROVISIONING_PORT,
+  type ClientPortalProvisioningPort,
+} from '../domain/ports/client-portal-provisioning.port';
 import { isTariffExpired } from '../../tariffs/domain/tariff-validity';
 import { vehicleCapacityKg } from '@repo/shared';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
@@ -26,6 +30,7 @@ import {
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   isManualWasteRequestStatusTarget,
+  statusAfterReview,
   isWasteRequestInProgress,
   clientContactEmail,
   MeasurementUnitConversionError,
@@ -264,6 +269,9 @@ export class WasteRequestsService {
     private readonly clientGenerators?: ClientGeneratorsService,
     @Optional()
     private readonly deliveryWindows?: DeliveryWindowsService,
+    @Optional()
+    @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
+    private readonly clientPortalProvisioning?: ClientPortalProvisioningPort,
   ) {}
 
   private async resolveGeneratorIds(
@@ -2972,7 +2980,16 @@ export class WasteRequestsService {
     actorUserId: string | null,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (!isManualWasteRequestStatusTarget(wasteRequest.status, dto.status)) {
+    const quotesEnabled = await isModuleEnabled(
+      this.prisma,
+      organizationId,
+      'QUOTES',
+    );
+    if (
+      !isManualWasteRequestStatusTarget(wasteRequest.status, dto.status, {
+        quotesEnabled,
+      })
+    ) {
       throw new BadRequestException(
         `Transición de estado no permitida: ${wasteRequest.status} → ${dto.status}.`,
       );
@@ -2991,7 +3008,7 @@ export class WasteRequestsService {
 
     const reasonOptional =
       wasteRequest.status === 'PENDIENTE' &&
-      dto.status === 'PENDIENTE_COTIZACION';
+      dto.status === statusAfterReview({ quotesEnabled });
     if (!reasonOptional && !dto.reason?.trim()) {
       throw new BadRequestException(
         'Debe indicar un motivo para cambiar el estado de la solicitud.',
@@ -3066,9 +3083,24 @@ export class WasteRequestsService {
       catalogs,
       contract,
       input,
+      needsPortalInvite,
     } = await this.prepareQuote(id, organizationId, dto, actorUserId);
     const generatedDocuments =
       await this.quoteDocumentGeneration.generate(input);
+    if (needsPortalInvite && this.clientPortalProvisioning) {
+      try {
+        await this.clientPortalProvisioning.ensureAccountAndInvite(
+          organizationId,
+          client.id,
+          client.email as string,
+          client.name,
+          'QUOTATION',
+        );
+      } catch (error) {
+        await this.quoteDocumentGeneration.discard(generatedDocuments);
+        throw error;
+      }
+    }
 
     let updated: WasteRequest;
     try {
@@ -3148,11 +3180,6 @@ export class WasteRequestsService {
     const portalAccounts = await this.prisma.clientPortalAccount.count({
       where: { organizationId, clientId: wasteRequest.clientId },
     });
-    if (portalAccounts === 0) {
-      throw new ConflictException(
-        'El cliente no tiene acceso al portal; envíale la invitación antes de cotizar.',
-      );
-    }
     if (wasteRequest.requiresTransport && wasteRequest.tripsCount === null) {
       throw new UnprocessableEntityException(
         'No se puede cotizar: falta la configuración de ejes del vehículo. Edita la solicitud y elígela.',
@@ -3184,6 +3211,12 @@ export class WasteRequestsService {
       this.requireClient(organizationId, wasteRequest.clientId),
       this.catalogsService.forOrganization(organizationId),
     ]);
+    const needsPortalInvite = portalAccounts === 0;
+    if (needsPortalInvite && !client.email?.trim()) {
+      throw new UnprocessableEntityException(
+        'El cliente no tiene correo de inicio de sesión para el portal; agrégalo en el cliente antes de cotizar.',
+      );
+    }
     const contract = await this.resolveQuoteContract(
       wasteRequest,
       dto.contract,
@@ -3213,6 +3246,7 @@ export class WasteRequestsService {
       catalogs,
       contract,
       input,
+      needsPortalInvite,
     };
   }
 
@@ -3612,12 +3646,23 @@ export class WasteRequestsService {
       );
     }
 
+    const approved = dto.decision === 'APROBAR';
+    const nextStatus = approved
+      ? statusAfterReview({
+          quotesEnabled: await isModuleEnabled(
+            this.prisma,
+            organizationId,
+            'QUOTES',
+          ),
+        })
+      : 'RECHAZADA';
     return this.wasteRequestRepository.updateStatus(id, {
-      status: dto.decision === 'APROBAR' ? 'PENDIENTE_COTIZACION' : 'RECHAZADA',
+      status: nextStatus,
       statusReason: dto.reason.trim(),
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
-      ...(dto.decision === 'APROBAR' ? { carteraOverdueApproved: true } : {}),
+      ...(approved ? { carteraOverdueApproved: true } : {}),
+      ...(nextStatus === 'PROGRAMADA' ? { pendienteDeProgramacion: true } : {}),
     });
   }
 

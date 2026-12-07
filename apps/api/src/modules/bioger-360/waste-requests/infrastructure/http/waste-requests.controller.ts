@@ -54,7 +54,7 @@ import { VehiclesAvailabilityQueryDto } from './dto/vehicles-availability-query.
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
-@RequiresModule('TMS_CORE')
+@RequiresModule('ORDERS')
 @Controller('waste-requests')
 export class WasteRequestsController {
   constructor(
@@ -563,6 +563,7 @@ export class WasteRequestsController {
     );
   }
 
+  @RequiresModule('QUOTES')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Post(':id/quote/preview')
   previewQuote(
@@ -579,6 +580,7 @@ export class WasteRequestsController {
   }
 
   @Audited('WasteRequest')
+  @RequiresModule('QUOTES')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/quote')
   generateQuote(

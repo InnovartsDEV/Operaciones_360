@@ -1042,6 +1042,7 @@ function WasteRequestsTable({
     emptyMessage: string;
 }) {
     const { can, role, memberId } = usePermissions();
+    const quotesEnabled = useHasModule('QUOTES');
     const terms = useBusinessTerms();
     const navigate = useNavigate();
     const [selectionMode, setSelectionMode] = useState(false);
@@ -1067,7 +1068,7 @@ function WasteRequestsTable({
         ((role?.split(',').includes('admin') ?? false) || wr.assignedMember?.id === memberId);
 
     const canChangeStatus = (wr: WasteRequest) =>
-        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wr.status);
+        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wr.status, { quotesEnabled });
 
     const canConfirmScheduling = (wr: WasteRequest) =>
         isWasteRequestInProgress(wr.status) &&
@@ -1451,6 +1452,7 @@ function WasteRequestDetail({
     onDeleted: () => void;
 }) {
     const { can, role, memberId } = usePermissions();
+    const quotesEnabled = useHasModule('QUOTES');
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
     const [statusPreset, setStatusPreset] = useState<WasteRequestStatus | undefined>(undefined);
@@ -1589,11 +1591,12 @@ function WasteRequestDetail({
         wasteRequest.status === 'BLOQUEADA' && wasteRequest.carteraHasOverdue === true;
     const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
     const canChangeStatus =
-        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wasteRequest.status);
+        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wasteRequest.status, { quotesEnabled });
     const canRevalidateClient =
         wasteRequest.status === 'PENDIENTE_CREACION_SIESA' && can('wasteRequest', 'validateClient');
     const isClientRejected = wasteRequest.status === 'RECHAZADA_CLIENTE';
     const canGenerateQuote =
+        quotesEnabled &&
         wasteRequest.status === 'PENDIENTE_COTIZACION' &&
         can('wasteRequest', 'update');
     const canConfirmScheduling =

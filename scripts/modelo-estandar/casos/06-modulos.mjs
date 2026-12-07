@@ -1,5 +1,5 @@
 // Comprobación de D1 · F1.5, módulos por organización, contra la API real (puerto 3001).
-// BIOGER tiene todos los módulos; una organización nueva arranca solo con TMS_CORE.
+// BIOGER tiene todos los módulos; una organización nueva arranca con TMS_CORE y portal de clientes (C4: solicitudes es el servicio ORDERS).
 import { login, call, ORG, ADMIN } from './lib.mjs';
 
 const results = [];
@@ -9,7 +9,8 @@ const check = (name, ok, detail = '') => {
 };
 const stamp = Date.now().toString().slice(-6);
 
-const CORE = ['clients', 'vehicles', 'drivers', 'transportation-companies', 'fixed-routes', 'waste-types', 'disposal-sites', 'tarifas-residuo', 'tarifas-vehiculo', 'members', 'waste-requests', 'waste-requests/notification-settings'];
+const CORE = ['clients', 'vehicles', 'drivers', 'transportation-companies', 'fixed-routes', 'waste-types', 'disposal-sites', 'tarifas-residuo', 'tarifas-vehiculo', 'members'];
+const ORDERS = ['waste-requests', 'waste-requests/notification-settings'];
 const WASTE = ['treatments', 'delivery-proposals'];
 const WEIGHING = ['axle-configurations', 'scales', 'weighing/trips', 'organization/weighing-settings'];
 
@@ -25,11 +26,11 @@ async function expectStatus(session, label, paths, expected) {
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
 const biogerModules = await call(bioger, 'GET', 'organization/modules');
 check(
-  'BIOGER tiene TMS_CORE, WEIGHING, WASTE, CUSTOMER_PORTAL y BILLING',
-  JSON.stringify(biogerModules.data?.modules) === JSON.stringify(['TMS_CORE', 'WEIGHING', 'WASTE', 'CUSTOMER_PORTAL', 'BILLING']),
+  'BIOGER tiene todos los servicios que usa (C4)',
+  JSON.stringify(biogerModules.data?.modules) === JSON.stringify(['TMS_CORE', 'ORDERS', 'QUOTES', 'CREDIT_CHECK', 'CUSTOMER_PORTAL', 'RECEIVING', 'WEIGHING', 'WASTE', 'BILLING']),
   JSON.stringify(biogerModules.data),
 );
-await expectStatus(bioger, 'BIOGER', [...CORE, ...WASTE, ...WEIGHING], 200);
+await expectStatus(bioger, 'BIOGER', [...CORE, ...ORDERS, ...WASTE, ...WEIGHING], 200);
 
 // --- Organización nueva: solo TMS_CORE ---------------------------------------
 const slug = `prueba-modulos-${stamp}`;
@@ -47,8 +48,9 @@ check('Crear organización nueva', !!newOrgId, slug);
 
 const nueva = await login(ADMIN.email, ADMIN.password, newOrgId);
 const newModules = await call(nueva, 'GET', 'organization/modules');
-check('La organización nueva arranca solo con TMS_CORE', JSON.stringify(newModules.data?.modules) === '["TMS_CORE"]', JSON.stringify(newModules.data));
+check('La organización nueva arranca con TMS_CORE y portal de clientes', JSON.stringify(newModules.data?.modules) === '["TMS_CORE","CUSTOMER_PORTAL"]', JSON.stringify(newModules.data));
 await expectStatus(nueva, 'Nueva', CORE, 200);
+await expectStatus(nueva, 'Nueva sin solicitudes', ORDERS, 403);
 await expectStatus(nueva, 'Nueva sin residuos', WASTE, 403);
 await expectStatus(nueva, 'Nueva sin báscula', WEIGHING, 403);
 

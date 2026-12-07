@@ -68,9 +68,12 @@ function makeAdapter(
       ...accountStatement,
     } as SiesaAccountStatementGatewayPort,
     {
-      // Siesa activo para la organización, como Bioger hoy.
       isEnabled: jest.fn().mockResolvedValue(true),
       ...syncHealth,
+      isCreditCheckActive:
+        syncHealth.isCreditCheckActive ??
+        (syncHealth.isEnabled as SiesaSyncHealthService['isEnabled']) ??
+        jest.fn().mockResolvedValue(true),
     } as SiesaSyncHealthService,
   );
 }

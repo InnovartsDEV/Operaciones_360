@@ -5,16 +5,30 @@ import { apiClient } from './api-client';
 export const MODULE_OPTIONS: { code: OrganizationModuleCode; description: string; required?: boolean }[] = [
     {
         code: 'TMS_CORE',
-        description: 'Clientes, solicitudes, tarifas, flota, rutas y programación. Siempre está activo.',
+        description: 'Clientes, productos, tarifas, flota, rutas y programación. Siempre está activo.',
         required: true,
+    },
+    { code: 'ORDERS', description: 'Solicitudes de los clientes: crearlas, editarlas y programarlas.' },
+    {
+        code: 'QUOTES',
+        description:
+            'Cotizar las solicitudes, generar cotización y contrato, y que el cliente las acepte. Activa también el portal de clientes. Sin este servicio, la solicitud se programa directo.',
+    },
+    {
+        code: 'CREDIT_CHECK',
+        description:
+            'Revisar la cartera del cliente antes de avanzar la solicitud. Necesita Siesa conectado; sin él no se bloquea ninguna solicitud.',
+    },
+    { code: 'CUSTOMER_PORTAL', description: 'Invitar clientes y darles acceso a su propio portal.' },
+    {
+        code: 'RECEIVING',
+        description: 'Propuestas de entrega del cliente y ventanas de recibo en planta. Por ahora necesita Residuos.',
     },
     { code: 'WEIGHING', description: 'Básculas, pesajes y tiquetes. Pide ejes y tara en los vehículos.' },
     {
         code: 'WASTE',
-        description:
-            'Datos de residuos en las solicitudes (tratamiento, celda, generadores, NUAP), propuestas de entrega y reportes.',
+        description: 'Datos de residuos en las solicitudes (tratamiento, celda, generadores, NUAP) y reportes.',
     },
-    { code: 'CUSTOMER_PORTAL', description: 'Invitar clientes y darles acceso a su propio portal.' },
 ];
 
 export type OrganizationConfig = {

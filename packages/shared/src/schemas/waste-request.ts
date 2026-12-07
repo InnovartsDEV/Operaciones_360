@@ -54,18 +54,35 @@ export function isWasteRequestInProgress(status: WasteRequestStatus): boolean {
 
 export const WASTE_REQUEST_CONDITIONAL_MANUAL_STATUSES: WasteRequestStatus[] = ['PROGRAMADA'];
 
+export type WasteRequestStatusOptions = { quotesEnabled?: boolean };
+
+export function wasteRequestStatusTransitions(
+    from: WasteRequestStatus,
+    options: WasteRequestStatusOptions = {},
+): WasteRequestStatus[] {
+    const base = WASTE_REQUEST_STATUS_TRANSITIONS[from] ?? [];
+    if (options.quotesEnabled !== false) return base;
+    const withoutQuote = base.filter((status) => status !== 'PENDIENTE_COTIZACION');
+    return from === 'PENDIENTE' ? ['PROGRAMADA', ...withoutQuote] : withoutQuote;
+}
+
 export function isManualWasteRequestStatusTarget(
     from: WasteRequestStatus,
     to: WasteRequestStatus,
+    options: WasteRequestStatusOptions = {},
 ): boolean {
-    return (
-        (WASTE_REQUEST_STATUS_TRANSITIONS[from] ?? []).includes(to) &&
-        !WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to)
-    );
+    return wasteRequestStatusTransitions(from, options).includes(to) && !WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to);
 }
 
-export function canChangeWasteRequestStatus(status: WasteRequestStatus): boolean {
-    return (WASTE_REQUEST_STATUS_TRANSITIONS[status] ?? []).length > 0;
+export function canChangeWasteRequestStatus(
+    status: WasteRequestStatus,
+    options: WasteRequestStatusOptions = {},
+): boolean {
+    return wasteRequestStatusTransitions(status, options).length > 0;
+}
+
+export function statusAfterReview(options: WasteRequestStatusOptions = {}): WasteRequestStatus {
+    return options.quotesEnabled === false ? 'PROGRAMADA' : 'PENDIENTE_COTIZACION';
 }
 
 export type WasteRequestStatusBadgeVariant = 'secondary' | 'default' | 'outline' | 'destructive';

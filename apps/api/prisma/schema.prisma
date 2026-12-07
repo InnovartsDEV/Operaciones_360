@@ -250,6 +250,10 @@ enum OrganizationModuleCode {
   CUSTOMER_PORTAL
   BILLING
   CARRIER_SETTLEMENT
+  ORDERS
+  QUOTES
+  CREDIT_CHECK
+  RECEIVING
 }
 
 model OrganizationModule {

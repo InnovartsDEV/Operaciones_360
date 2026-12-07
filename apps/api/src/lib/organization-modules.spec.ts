@@ -2,7 +2,11 @@ import {
   ORGANIZATION_MODULES,
   arePermissionsInEnabledModules,
   filterGrantedByModules,
+  isManualWasteRequestStatusTarget,
   moduleForPermission,
+  modulesForPermission,
+  statusAfterReview,
+  withCompanionModules,
 } from '@repo/shared';
 import {
   ensureDefaultModules,
@@ -26,7 +30,7 @@ function prismaWith(modules: string[]) {
 describe('módulos por organización', () => {
   describe('moduleForPermission', () => {
     it('asigna cada recurso a su módulo', () => {
-      expect(moduleForPermission('wasteRequest', 'read')).toBe('TMS_CORE');
+      expect(moduleForPermission('wasteRequest', 'read')).toBe('ORDERS');
       expect(moduleForPermission('treatment', 'read')).toBe('WASTE');
       expect(moduleForPermission('weighing', 'registerEntry')).toBe('WEIGHING');
       expect(moduleForPermission('vehicle', 'create')).toBe('TMS_CORE');
@@ -38,6 +42,21 @@ describe('módulos por organización', () => {
       expect(moduleForPermission('client', 'invitePortal')).toBe(
         'CUSTOMER_PORTAL',
       );
+    });
+
+    it('cotizar, cartera y citas exigen su servicio además de solicitudes', () => {
+      expect(modulesForPermission('wasteRequest', 'negotiateTariff')).toEqual([
+        'ORDERS',
+        'QUOTES',
+      ]);
+      expect(modulesForPermission('wasteRequest', 'decideCartera')).toEqual([
+        'ORDERS',
+        'CREDIT_CHECK',
+      ]);
+      expect(modulesForPermission('deliveryProposal', 'read')).toEqual([
+        'RECEIVING',
+        'WASTE',
+      ]);
     });
 
     it('los recursos de plataforma no dependen de ningún módulo', () => {
@@ -87,6 +106,11 @@ describe('módulos por organización', () => {
         'member:read',
       ];
       expect([...filterGrantedByModules(granted, ['TMS_CORE'])].sort()).toEqual(
+        ['client:update', 'member:read', 'vehicle:read'].sort(),
+      );
+      expect(
+        [...filterGrantedByModules(granted, ['TMS_CORE', 'ORDERS'])].sort(),
+      ).toEqual(
         [
           'client:update',
           'member:read',
@@ -133,13 +157,54 @@ describe('módulos por organización', () => {
   });
 
   describe('ensureDefaultModules', () => {
-    it('una organización nueva arranca solo con TMS_CORE', async () => {
+    it('una organización nueva arranca con transporte y portal de clientes', async () => {
       const prisma = prismaWith([]);
       await ensureDefaultModules(prisma as never, 'org-nueva');
       expect(prisma.organizationModule.createMany).toHaveBeenCalledWith({
-        data: [{ organizationId: 'org-nueva', module: 'TMS_CORE' }],
+        data: [
+          { organizationId: 'org-nueva', module: 'TMS_CORE' },
+          { organizationId: 'org-nueva', module: 'CUSTOMER_PORTAL' },
+        ],
         skipDuplicates: true,
       });
+    });
+  });
+
+  describe('servicios que se prenden juntos', () => {
+    it('prender cotización prende el portal de clientes', () => {
+      expect(withCompanionModules(['TMS_CORE', 'ORDERS', 'QUOTES'])).toEqual([
+        'TMS_CORE',
+        'ORDERS',
+        'QUOTES',
+        'CUSTOMER_PORTAL',
+      ]);
+      expect(withCompanionModules(['TMS_CORE', 'ORDERS'])).toEqual([
+        'TMS_CORE',
+        'ORDERS',
+      ]);
+    });
+  });
+
+  describe('estados sin cotización', () => {
+    it('sin cotización, de pendiente se programa directo y no se va a cotización', () => {
+      const off = { quotesEnabled: false };
+      expect(
+        isManualWasteRequestStatusTarget('PENDIENTE', 'PROGRAMADA', off),
+      ).toBe(true);
+      expect(
+        isManualWasteRequestStatusTarget('PENDIENTE', 'PENDIENTE_COTIZACION', off),
+      ).toBe(false);
+      expect(statusAfterReview(off)).toBe('PROGRAMADA');
+    });
+
+    it('con cotización, todo sigue igual', () => {
+      expect(isManualWasteRequestStatusTarget('PENDIENTE', 'PROGRAMADA')).toBe(
+        false,
+      );
+      expect(
+        isManualWasteRequestStatusTarget('PENDIENTE', 'PENDIENTE_COTIZACION'),
+      ).toBe(true);
+      expect(statusAfterReview()).toBe('PENDIENTE_COTIZACION');
     });
   });
 });

@@ -20,7 +20,7 @@ Medido el 2026-12-07 sobre `feat/modelo-estandar` (commit `3461e31`), en la base
 | Vocabulario del código | ❌ No estándar | ~13.300 usos de nombres viejos contra ~1.000 nuevos |
 | API pública (rutas y permisos) | ❌ No estándar | Rutas y recursos con nombres viejos (decisión: se conservan por ahora) |
 | Bioger fijo en el código | ✅ Quitado (C1) | Queda solo el alias `owner=bioger` → `own` para apps instaladas |
-| POM y YMS como productos | ❌ No existen | Pedidos dentro de `TMS_CORE`; patio repartido en 4 carpetas |
+| POM y YMS como productos | 🟡 Servicios creados (C4) | `ORDERS`, `QUOTES`, `CREDIT_CHECK`, `RECEIVING` se prenden uno a uno; el código sigue en las carpetas viejas hasta C5 |
 
 ## 2. Lo que ya es estándar
 

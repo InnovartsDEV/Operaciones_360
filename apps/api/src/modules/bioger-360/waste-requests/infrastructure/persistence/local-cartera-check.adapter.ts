@@ -41,6 +41,9 @@ export class LocalCarteraCheckAdapter implements CarteraCheckPort {
     options?: CarteraCheckOptions,
   ): Promise<CarteraCheckResult> {
     const normalized = normalizeDocumentNumber(documentNumber);
+    if (!(await this.siesaSyncHealth.isCreditCheckActive(organizationId))) {
+      return this.inactiveResult(organizationId, normalized);
+    }
     const key = `${organizationId}:${normalized}`;
 
     if (!options?.fresh) {
@@ -64,6 +67,22 @@ export class LocalCarteraCheckAdapter implements CarteraCheckPort {
     return result;
   }
 
+  private async inactiveResult(
+    organizationId: string,
+    normalizedDocumentNumber: string,
+  ): Promise<CarteraCheckResult> {
+    const client = await this.clientRepository.findByDocumentNumber(
+      organizationId,
+      normalizedDocumentNumber,
+    );
+    return {
+      found: client !== null,
+      hasOverdue: false,
+      clientId: client?.id ?? null,
+      checkFailed: false,
+    };
+  }
+
   private async checkUncached(
     organizationId: string,
     normalizedDocumentNumber: string,
@@ -72,15 +91,6 @@ export class LocalCarteraCheckAdapter implements CarteraCheckPort {
       organizationId,
       normalizedDocumentNumber,
     );
-    // Sin Siesa no hay cartera externa: se responde con lo que hay en la base, sin mora ni fallo.
-    if (!(await this.siesaSyncHealth.isEnabled(organizationId))) {
-      return {
-        found: client !== null,
-        hasOverdue: false,
-        clientId: client?.id ?? null,
-        checkFailed: false,
-      };
-    }
     if (!client) {
       const health = await this.siesaSyncHealth.getHealth(organizationId);
       return {

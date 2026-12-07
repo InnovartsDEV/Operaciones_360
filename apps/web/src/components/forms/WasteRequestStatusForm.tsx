@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     WASTE_REQUEST_STATUS_LABEL,
-    WASTE_REQUEST_STATUS_TRANSITIONS,
     WASTE_REQUEST_SYSTEM_ONLY_STATUSES,
+    statusAfterReview,
+    wasteRequestStatusTransitions,
     type UpdateWasteRequestStatus,
     type WasteRequest,
     type WasteRequestStatus,
@@ -25,12 +26,14 @@ import {
     SelectValue,
 } from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { useHasModule } from '../../lib/permissions';
 import { OnlineButton } from '@/components/OnlineButton';
 
-function isAllowedDestination(wasteRequest: WasteRequest, to: WasteRequestStatus): boolean {
+function isAllowedDestination(wasteRequest: WasteRequest, to: WasteRequestStatus, quotesEnabled: boolean): boolean {
     if (WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to)) return false;
     if (to === 'PROGRAMADA') {
-        return wasteRequest.status === 'BLOQUEADA' && wasteRequest.clientSiesaVerified === true;
+        const fromReview = wasteRequest.status === 'BLOQUEADA' || (!quotesEnabled && wasteRequest.status === 'PENDIENTE');
+        return fromReview && wasteRequest.clientSiesaVerified === true;
     }
     if (wasteRequest.status === 'PROGRAMADA' && to === 'PENDIENTE_COTIZACION') {
         return (
@@ -64,10 +67,11 @@ export function WasteRequestStatusForm({
     const [status, setStatus] = useState<WasteRequestStatus | ''>(initialStatus ?? '');
     const [reason, setReason] = useState('');
 
-    const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter((s) =>
-        isAllowedDestination(wasteRequest, s),
+    const quotesEnabled = useHasModule('QUOTES');
+    const destinations = wasteRequestStatusTransitions(wasteRequest.status, { quotesEnabled }).filter((s) =>
+        isAllowedDestination(wasteRequest, s, quotesEnabled),
     );
-    const reasonRequired = !(wasteRequest.status === 'PENDIENTE' && status === 'PENDIENTE_COTIZACION');
+    const reasonRequired = !(wasteRequest.status === 'PENDIENTE' && status === statusAfterReview({ quotesEnabled }));
 
     const save = useMutation({
         mutationFn: () => {

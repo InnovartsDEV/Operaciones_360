@@ -1,3 +1,4 @@
+import { ClientPortalProvisioningModule } from '../client-portal/client-portal-provisioning.module';
 import { AxleConfigurationsModule } from '../../parameters/axle-configurations/axle-configurations.module';
 import { forwardRef, Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
@@ -67,6 +68,7 @@ import { DeliveryWindowExpiryScheduler } from './application/delivery-window-exp
     RouteSchedulingModule,
     AuditModule,
     DeliveryProposalsCoreModule,
+    ClientPortalProvisioningModule,
   ],
   controllers: [
     WasteRequestNotificationSettingsController,

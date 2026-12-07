@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
 
 const PROVIDER = 'SIESA' as const;
 
@@ -54,6 +55,13 @@ export class SiesaSyncHealthService {
 
   async isEnabled(organizationId: string): Promise<boolean> {
     return isSiesaEnabledFor(this.prisma, organizationId);
+  }
+
+  async isCreditCheckActive(organizationId: string): Promise<boolean> {
+    return (
+      (await isModuleEnabled(this.prisma, organizationId, 'CREDIT_CHECK')) &&
+      (await this.isEnabled(organizationId))
+    );
   }
 
   async assertEnabled(organizationId: string): Promise<void> {

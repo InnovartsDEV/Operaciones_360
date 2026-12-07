@@ -73,6 +73,46 @@ Regla de no bloqueo: cuando un servicio usa algo de otro que está apagado, lo o
 
 Técnicamente es el mismo patrón de puertos opcionales que ya usa programación (`@Optional()`): el servicio apagado no entrega su adaptador, o entrega uno vacío.
 
+### 3.2 Diseño de C4 (2026-12-07, aprobado con cambios, hecho: TRASPASO item 51)
+
+Decisiones del dueño: (1) sin Cotización, `PENDIENTE` → `PROGRAMADA` a mano, sí. (2) En vez de registrar la aceptación a mano: portal de clientes por defecto. El portal viene prendido en toda empresa (también las nuevas), prender Cotización prende el portal, y al cotizar a un cliente sin cuenta se le crea el acceso y se le envía la invitación (antes: error 409). (3) Citas de entrega sigue exigiendo Residuos; se generaliza en C7.
+
+**Servicios del catálogo** (nuevos en negrita; los demás ya existen):
+
+| Producto | Código | Nombre en pantalla | Qué cubre hoy en el código |
+|---|---|---|---|
+| TMS | `TMS_CORE` | Transporte | Clientes, productos, tarifas, flota, rutas, programación, portal del conductor (siempre prendido) |
+| POM | **`ORDERS`** | Solicitudes | Rutas `waste-requests` (crear, editar, documentos, avisos, programar). Hoy cuelgan de `TMS_CORE` |
+| POM | **`QUOTES`** | Cotización y contrato | Previsualizar y enviar cotización, motor de plantillas, aceptación o rechazo del cliente |
+| POM | **`CREDIT_CHECK`** | Cartera | Revisión de cartera antes de avanzar (hoy depende solo de tener Siesa conectado) |
+| POM | `CUSTOMER_PORTAL` | Portal de clientes | Sin cambio |
+| YMS | **`RECEIVING`** | Citas de entrega | Propuestas de entrega del cliente y ventanas de recibo. Hoy cuelgan de `WASTE` |
+| YMS | `WEIGHING` | Báscula | Sin cambio |
+| Residuos | `WASTE` | Residuos | Sin cambio |
+| Finanzas | `BILLING`, `CARRIER_SETTLEMENT` | Sin cambio | Sin cambio (aún sin funciones) |
+
+Portería y citas de muelle no existen hoy como función: no se crea un interruptor vacío. Se agregan en C7.
+
+**Reglas de no bloqueo** (cuando un servicio que se usa está apagado):
+
+| Situación | Qué pasa |
+|---|---|
+| Solicitudes sin Cotización | No se ofrece cotizar; el pedido pasa de `PENDIENTE` a `PROGRAMADA` a mano (transición nueva, solo sin `QUOTES`) |
+| Solicitudes sin Cartera | No se consulta cartera; ningún pedido se bloquea por cartera, igual que hoy sin Siesa |
+| Cartera sin Siesa conectado | Sin fuente de cartera: se comporta como Cartera apagada |
+| Cotización sin Portal | No pasa: prender Cotización prende el portal. Cliente sin cuenta al cotizar: se le crea el acceso y se le invita (antes: 409) |
+| Citas sin Solicitudes o sin Residuos | Citas exige `RECEIVING` y `WASTE` hasta C7; sin ellos la pantalla no aparece |
+| Báscula sin Citas | Se pesa al que llegue (ya funciona así) |
+| Programación sin Solicitudes | Servicios puntuales y rutas fijas, sin pedido (ya funciona así) |
+
+**Empresas actuales:** se les prenden los servicios nuevos que equivalen a lo que ya usan (todas las que tienen `TMS_CORE` reciben `ORDERS`, `QUOTES` y `CREDIT_CHECK`; las que tienen `WASTE` reciben `RECEIVING`). Las que tengan `QUOTES` reciben también `CUSTOMER_PORTAL`. Nadie pierde nada. Las empresas nuevas nacen con `TMS_CORE` y `CUSTOMER_PORTAL`.
+
+**Permisos:** `wasteRequest` pasa a `ORDERS`; las acciones de cotizar y negociar tarifa a `QUOTES`; `decideCartera` a `CREDIT_CHECK`; `deliveryProposal` a `RECEIVING`.
+
+**Pantallas:** la configuración de la organización agrupa los servicios por producto (Transporte, Solicitudes, Patio, Residuos). En solicitudes se esconden los botones de cotizar sin `QUOTES` y aparece "Programar" directo.
+
+**Pruebas:** un caso nuevo prende y apaga cada servicio en una empresa de prueba y comprueba cada regla de la tabla; BIOGER con todo prendido debe dar lo mismo que hoy (casos 05 a 41).
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.
@@ -83,7 +123,7 @@ Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles e
 | **C1** ✅ | Quitar Bioger del código (hecho el 2026-12-07, TRASPASO item 50): textos con el nombre de la empresa activa, `owner: 'bioger'` → `'own'` (aceptando `'bioger'` un tiempo), tiquete de báscula desde la marca de la empresa | Bajo | Solo `owner` admite `'own'` |
 | **C2** | Configuración por empresa: autorregistro del portal por slug en la URL (`/portal/:slug/registro`, `CLIENT_PORTAL_ORG_SLUG` queda como valor por defecto), credenciales de Siesa en `organization_integrations` cifradas (P5), códigos de plantilla por empresa | Medio | Rutas nuevas, las viejas siguen |
 | **C3** | Contexto de empresa por petición (AsyncLocalStorage) y extensión de Prisma que exige `organization_id` en los modelos de empresa; falla en pruebas si una consulta no lo trae | Medio | No |
-| **C4** | Servicios POM y YMS que se prenden uno a uno (§3.1), BIOGER con todos; `RESOURCE_MODULE` y menú los usan. Ningún servicio bloquea a otro: si falta el que da un dato, el que lo pide sigue funcionando sin él | Medio | Solo el catálogo de servicios |
+| **C4** ✅ | Servicios POM y YMS que se prenden uno a uno (§3.1), BIOGER con todos; `RESOURCE_MODULE` y menú los usan. Ningún servicio bloquea a otro: si falta el que da un dato, el que lo pide sigue funcionando sin él | Medio | Solo el catálogo de servicios |
 | **C5** | Mover código de la API a la estructura destino, sin cambiar comportamiento, y renombrar sus rutas a nombres estándar (K-E): primero lo de residuos (sacar sus reglas de `waste-requests.service.ts`), luego `pom`, `yms`, `tms`. Las rutas viejas quedan como alias temporales. Prueba de arquitectura | Alto por tamaño, bajo por lógica | Sí: rutas nuevas, las viejas como alias |
 | **C6** | Mover la web a `features/` con la misma estructura y pasarla a las rutas nuevas de la API | Medio | No |
 | **C7** | Lo que falta de POM y YMS como producto general (citas de muelle, registro de portería, pedidos sin cotización) — se define con los flujos de Gan Dynamic | Por definir | Sí |

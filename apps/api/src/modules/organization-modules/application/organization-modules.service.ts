@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   ORGANIZATION_MODULES,
+  withCompanionModules,
   type OrganizationModuleCode,
   type OrganizationModules,
 } from '@repo/shared';
@@ -40,7 +41,7 @@ export class OrganizationModulesService {
     if (!organization) {
       throw new NotFoundException('Organización no encontrada.');
     }
-    const wanted = new Set(modules);
+    const wanted = new Set(withCompanionModules(modules));
     await this.prisma.$transaction(
       ORGANIZATION_MODULES.map((module) =>
         this.prisma.organizationModule.upsert({

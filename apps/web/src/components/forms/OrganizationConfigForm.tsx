@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+    MODULES_TURNED_ON_WITH,
+    ORGANIZATION_MODULE_GROUPS,
     ORGANIZATION_MODULE_LABELS,
+    withCompanionModules,
     type OrganizationModuleCode,
     type OrganizationModules,
 } from '@repo/shared';
@@ -71,6 +74,9 @@ export function OrganizationConfigForm({
         ...new Set<OrganizationModuleCode>(['TMS_CORE', ...config.modules]),
     ]);
 
+    const lockedByCompanion = new Set<OrganizationModuleCode>(
+        modules.flatMap((code) => [...(MODULES_TURNED_ON_WITH[code] ?? [])]),
+    );
     const turnedOff = config.modules.filter((code) => !modules.includes(code));
     const modulesChanged = turnedOff.length > 0 || modules.some((code) => !config.modules.includes(code));
 
@@ -112,24 +118,32 @@ export function OrganizationConfigForm({
                         </AlertDescription>
                     </Alert>
                 )}
-                <fieldset className="flex flex-col gap-4">
-                    <legend className="mb-3 text-base font-medium">Módulos</legend>
-                    {MODULE_OPTIONS.map(({ code, description, required }) => (
-                        <OptionRow
-                            key={code}
-                            id={`module-${code}`}
-                            label={ORGANIZATION_MODULE_LABELS[code]}
-                            description={description}
-                            checked={modules.includes(code)}
-                            disabled={required}
-                            onChange={(checked) =>
-                                setModules((current) =>
-                                    checked ? [...current, code] : current.filter((item) => item !== code),
-                                )
-                            }
-                        />
-                    ))}
-                </fieldset>
+                {ORGANIZATION_MODULE_GROUPS.map((group) => {
+                    const options = MODULE_OPTIONS.filter(({ code }) => group.modules.includes(code));
+                    if (options.length === 0) return null;
+                    return (
+                        <fieldset key={group.key} className="flex flex-col gap-4">
+                            <legend className="mb-3 text-base font-medium">{group.label}</legend>
+                            {options.map(({ code, description, required }) => (
+                                <OptionRow
+                                    key={code}
+                                    id={`module-${code}`}
+                                    label={ORGANIZATION_MODULE_LABELS[code]}
+                                    description={description}
+                                    checked={modules.includes(code)}
+                                    disabled={required || lockedByCompanion.has(code)}
+                                    onChange={(checked) =>
+                                        setModules((current) =>
+                                            checked
+                                                ? withCompanionModules([...current, code])
+                                                : current.filter((item) => item !== code),
+                                        )
+                                    }
+                                />
+                            ))}
+                        </fieldset>
+                    );
+                })}
                 {turnedOff.length > 0 && (
                     <Alert>
                         <TriangleAlert />
