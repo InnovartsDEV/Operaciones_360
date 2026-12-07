@@ -13,8 +13,20 @@ export const scaleAgentSettingsSchema = z.object({
 });
 export type UpdateScaleAgentSettings = z.infer<typeof scaleAgentSettingsSchema>;
 
+const ticketHeaderText = z.string().trim().max(200).nullable().optional();
+
+export const ticketHeaderSettingsSchema = z.object({
+    legalName: ticketHeaderText,
+    taxId: ticketHeaderText,
+    facilityName: ticketHeaderText,
+    address: ticketHeaderText,
+    phone: ticketHeaderText,
+});
+export type UpdateTicketHeaderSettings = z.infer<typeof ticketHeaderSettingsSchema>;
+
 export const updateOrganizationWeighingSchema = z.object({
     enabled: z.boolean().optional(),
     scaleAgent: scaleAgentSettingsSchema.optional(),
+    ticketHeader: ticketHeaderSettingsSchema.optional(),
 });
 export type UpdateOrganizationWeighing = z.infer<typeof updateOrganizationWeighingSchema>;

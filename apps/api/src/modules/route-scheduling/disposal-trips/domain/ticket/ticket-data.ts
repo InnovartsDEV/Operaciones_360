@@ -1,8 +1,9 @@
-import type { DisposalTripTicketStage } from '@repo/shared';
+import type { DisposalTripTicketStage, ResolvedTicketHeader } from '@repo/shared';
 
 export type { DisposalTripTicketStage };
 
 export interface TicketData {
+  header: ResolvedTicketHeader;
   stage: DisposalTripTicketStage;
   ticketNumber: string;
   client: string;

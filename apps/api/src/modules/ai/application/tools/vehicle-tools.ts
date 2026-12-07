@@ -104,7 +104,7 @@ export class VehicleTools implements AiToolCollection {
       execute: async (args: { activosSolo?: boolean }, ctx) => {
         const vehicles = await this.vehiclesService.findAll(
           ctx.organizationId,
-          'bioger',
+          'own',
         );
         return vehicles
           .filter((v) => !args.activosSolo || v.isActive)
@@ -135,7 +135,7 @@ export class VehicleTools implements AiToolCollection {
       ): Promise<unknown> => {
         const vehicles = await this.vehiclesService.findAll(
           ctx.organizationId,
-          'bioger',
+          'own',
         );
         const vehicle = vehicles.find((v) =>
           args.id

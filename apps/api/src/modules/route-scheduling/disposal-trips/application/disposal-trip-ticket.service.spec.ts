@@ -146,6 +146,7 @@ describe('DisposalTripTicketService', () => {
       expect(result.ticketNumber).toBe(77524);
       expect(result.pdf.toString()).toBe('%PDF-1.3');
       expect(renderedData(renderer)).toEqual({
+        header: { titleLines: [], detailLines: [] },
         stage: 'exit',
         ticketNumber: '77.524',
         client: 'Servicios Industriales SAS',

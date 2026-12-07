@@ -53,7 +53,7 @@ function DriversPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
-    const [owner, setOwner] = useState<FleetOwnerFilter>('bioger');
+    const [owner, setOwner] = useState<FleetOwnerFilter>('own');
     const {
         data: drivers,
         isPending,

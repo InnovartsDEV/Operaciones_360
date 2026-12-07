@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     CLIENT_DELIVERY_MAX_VEHICLES,
-    DELIVERY_PROPOSAL_SENT_MESSAGE,
+    deliveryProposalSentMessage,
     createClientDeliverySchema,
     type ClientDeliveryReference,
 } from '@repo/shared';
@@ -22,6 +22,7 @@ import { DeliveryFleetFields, ReferenceSelect } from './DeliveryFleetFields';
 import { DeliveryWastesField } from './DeliveryWastesField';
 import { bogotaTodayIso, buildWasteLines, wastesPayload, type DeliveryWasteLine } from './delivery-helpers';
 import { OnlineButton } from '@/components/OnlineButton';
+import { useOrganizationName } from "../../lib/organization-name";
 
 type DeliveryVehicleRow = {
     key: string;
@@ -52,6 +53,7 @@ export function ClientDeliveryForm({
     references: ClientDeliveryReference[];
     onDone: () => void;
 }) {
+    const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const units = useDeliveryUnits(organizationId);
@@ -86,7 +88,7 @@ export function ClientDeliveryForm({
     const save = useMutation({
         mutationFn: () => apiClient.post(deliveriesBasePath(organizationId), payload),
         onSuccess: async () => {
-            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
+            toast.success(deliveryProposalSentMessage(organizationName));
             await invalidateDeliveries(queryClient, organizationId);
             onDone();
         },
@@ -117,7 +119,7 @@ export function ClientDeliveryForm({
                 <DialogTitle>Solicitar entrega</DialogTitle>
                 <DialogDescription>
                     Solicita una entrega única de residuos en planta, dentro de la vigencia de tu contrato. Puedes
-                    enviar varios vehículos; Bioger revisará y confirmará la entrega completa.
+                    enviar varios vehículos; {organizationName} revisará y confirmará la entrega completa.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">

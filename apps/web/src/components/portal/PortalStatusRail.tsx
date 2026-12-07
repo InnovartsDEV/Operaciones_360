@@ -1,5 +1,6 @@
 import type { WasteRequest, WasteRequestDocument } from '@repo/shared';
 import { AlarmClock, AlertTriangle, Check, Circle, XCircle } from 'lucide-react';
+import { useOrganizationName } from '../../lib/organization-name';
 import { buildPortalTimeline, type TimelineStepState } from '../../lib/portal-timeline';
 import { cn } from '../../lib/utils';
 
@@ -89,9 +90,10 @@ export function PortalStatusRail({
     orientation?: 'vertical' | 'horizontal';
     showProgress?: boolean;
 }) {
+    const organizationName = useOrganizationName();
     return (
         <PortalStepRail
-            steps={buildPortalTimeline(wasteRequest, documents)}
+            steps={buildPortalTimeline(wasteRequest, documents, organizationName)}
             orientation={orientation}
             showProgress={showProgress}
             ariaLabel="Progreso de la solicitud"

@@ -3,16 +3,21 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   NET_WEIGHT_METHOD_LABEL,
   PARK_ENTRY_TYPE_LABEL,
   parkEntryTypeOf,
+  parseWeighingSettings,
+  resolveTicketHeader,
   sortParkEntryTypes,
   type CodeNameRef,
   type DisposalTripTicketStage,
+  type ResolvedTicketHeader,
 } from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
@@ -76,7 +81,23 @@ export class DisposalTripTicketService {
     private readonly config: ConfigService,
     @Inject(SCHEDULED_SERVICE_REPOSITORY)
     private readonly scheduledServices: ScheduledServiceRepositoryPort,
+    @Optional()
+    private readonly prisma?: PrismaService,
   ) {}
+
+  private async ticketHeader(
+    organizationId: string,
+  ): Promise<ResolvedTicketHeader> {
+    const organization = await this.prisma?.organization.findUnique({
+      where: { id: organizationId },
+      select: { name: true, nit: true, metadata: true },
+    });
+    if (!organization) return { titleLines: [], detailLines: [] };
+    return resolveTicketHeader(
+      parseWeighingSettings(organization.metadata).ticketHeader,
+      organization,
+    );
+  }
 
   async generate(
     organizationId: string,
@@ -159,7 +180,7 @@ export class DisposalTripTicketService {
     const serviceIds = distinctIds(
       trip.entries.map((entry) => entry.scheduledServiceId),
     );
-    const [clients, sites, parameterNames, driverNames, capacity, services] =
+    const [clients, sites, parameterNames, driverNames, capacity, services, header] =
       await Promise.all([
         clientIds.length > 0
           ? this.clientDirectory.findOrganizationClients(
@@ -180,6 +201,7 @@ export class DisposalTripTicketService {
         serviceIds.length > 0
           ? this.scheduledServices.findByIds(organizationId, serviceIds)
           : Promise.resolve([] as ScheduledService[]),
+        this.ticketHeader(organizationId),
       ]);
     const entryTypes = sortParkEntryTypes(services.map(parkEntryTypeOf));
 
@@ -202,6 +224,7 @@ export class DisposalTripTicketService {
     const secondWeightAt = usesTare ? trip.unloadedAt : trip.exitAt;
 
     return {
+      header,
       stage,
       ticketNumber: formatTicketNumber(ticketNumber),
       client: joinDistinct(tripClients.map((client) => client?.name)),

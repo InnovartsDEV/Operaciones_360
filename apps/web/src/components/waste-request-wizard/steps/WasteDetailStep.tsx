@@ -53,6 +53,7 @@ import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
 import { RowActions, type RowAction } from "../../row-actions";
 import { WasteTypeSelect } from "../../WasteTypeSelect";
 import { useWasteTypesByIds } from "../../../lib/waste-types";
+import { useOrganizationName } from "../../../lib/organization-name";
 
 const PickupLocationMap = lazy(() =>
   import("../PickupLocationMap").then((mod) => ({
@@ -126,6 +127,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     load: (wasteTypeId: string) => Promise<WasteTypeCatalog>;
   };
 }) {
+  const organizationName = useOrganizationName();
   const terms = businessTerms(wasteEnabled);
   const pickupCities = useMemo(
     () => getCitiesByDepartment(form.pickupDepartment),
@@ -550,7 +552,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
         <p className="flex justify-center items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
           <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
           <span>
-            <span className="font-semibold">Importante:</span> La información suministrada se utilizará únicamente como referencia y estará sujeta a revisión por parte del Parque Ambiental Bioger.
+            <span className="font-semibold">Importante:</span> La información suministrada se utilizará únicamente como referencia y estará sujeta a revisión por parte de {organizationName}.
             <br />
             Su registro no implica aceptación inmediata.
           </span>
@@ -692,7 +694,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             <span className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Truck className="size-4 text-muted-foreground" />
               {wasteEnabled
-                ? "Requiere que BIOGER transporte el residuo"
+                ? `Requiere que ${organizationName} transporte el residuo`
                 : "Requiere transporte"}
             </span>
             <span className="text-xs text-muted-foreground">

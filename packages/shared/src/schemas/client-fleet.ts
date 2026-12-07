@@ -3,7 +3,8 @@ import { driverDocumentTypes, isValidDriverDocumentNumber, type DriverDocumentTy
 import { WEEKDAY_CODES } from './fixed-route';
 import { deliveryWindowRangeFieldsSchema, refineDeliveryWindowRange } from './delivery-window';
 
-export const CLIENT_FLEET_PLATE_TAKEN_MESSAGE = 'Esta placa ya está registrada. Comunícate con Bioger.';
+export const clientFleetPlateTakenMessage = (organizationName: string) =>
+    `Esta placa ya está registrada. Comunícate con ${organizationName}.`;
 export const CLIENT_DELIVERY_NO_CONTRACT_MESSAGE =
     'No tienes una solicitud sin recogida aceptada con contrato vigente para esa fecha.';
 export const CLIENT_DELIVERY_PENDING_LABEL = 'Entrega pendiente';
@@ -237,10 +238,10 @@ export const registerClientArrivalSchema = z.object({
 });
 export type RegisterClientArrival = z.infer<typeof registerClientArrivalSchema>;
 
-export const FLEET_OWNER_FILTERS = ['bioger', 'clients', 'all'] as const;
+export const FLEET_OWNER_FILTERS = ['own', 'clients', 'all'] as const;
 export type FleetOwnerFilter = (typeof FLEET_OWNER_FILTERS)[number];
 
 export const fleetOwnerQuerySchema = z.object({
-    owner: z.enum(FLEET_OWNER_FILTERS).default('bioger'),
+    owner: z.preprocess((value) => (value === 'bioger' ? 'own' : value), z.enum(FLEET_OWNER_FILTERS)).default('own'),
 });
 export type FleetOwnerQuery = z.infer<typeof fleetOwnerQuerySchema>;

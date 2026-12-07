@@ -43,7 +43,7 @@ export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
     destructive: 'bg-destructive/12 text-destructive',
 };
 
-export function statusPresentation(wasteRequest: WasteRequest): StatusPresentation {
+export function statusPresentation(wasteRequest: WasteRequest, organizationName = 'la empresa'): StatusPresentation {
     if (wasteRequest.overdue) {
         return {
             icon: AlarmClock,
@@ -148,7 +148,7 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
         RECHAZADA_CLIENTE: {
             icon: XCircle,
             heading: 'Rechazaste la cotización',
-            description: 'Bioger está revisando tu respuesta y te contactará.',
+            description: `${organizationName} está revisando tu respuesta y te contactará.`,
             tone: 'amber',
         },
         CERRADA: {

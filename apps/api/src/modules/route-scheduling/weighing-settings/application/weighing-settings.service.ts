@@ -81,6 +81,15 @@ export class WeighingSettingsService {
               aesIv: normalizeText(input.scaleAgent.aesIv),
             }
           : current.scaleAgent,
+        ticketHeader: input.ticketHeader
+          ? {
+              legalName: normalizeText(input.ticketHeader.legalName),
+              taxId: normalizeText(input.ticketHeader.taxId),
+              facilityName: normalizeText(input.ticketHeader.facilityName),
+              address: normalizeText(input.ticketHeader.address),
+              phone: normalizeText(input.ticketHeader.phone),
+            }
+          : current.ticketHeader,
       };
       const updated = await tx.organization.update({
         where: { id: organizationId },
@@ -128,6 +137,24 @@ export class WeighingSettingsService {
       await this.record(organizationId, actorUserId, {
         action: 'organization.scaleAgentUpdated',
         changes: agentChanges,
+        before,
+        after,
+      });
+    }
+
+    const headerChanges: Record<string, { from: string | null; to: string | null }> = {};
+    for (const field of Object.keys(after.ticketHeader) as (keyof typeof after.ticketHeader)[]) {
+      if (before.ticketHeader[field] !== after.ticketHeader[field]) {
+        headerChanges[field] = {
+          from: before.ticketHeader[field],
+          to: after.ticketHeader[field],
+        };
+      }
+    }
+    if (Object.keys(headerChanges).length > 0) {
+      await this.record(organizationId, actorUserId, {
+        action: 'organization.ticketHeaderUpdated',
+        changes: headerChanges,
         before,
         after,
       });

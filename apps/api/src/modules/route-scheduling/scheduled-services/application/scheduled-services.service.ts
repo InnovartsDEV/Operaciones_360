@@ -692,7 +692,7 @@ export class ScheduledServicesService {
   ): Promise<string | null> {
     const normalized = name.trim().toLowerCase();
     const matches = (
-      await this.driversService.findAll(organizationId, 'bioger')
+      await this.driversService.findAll(organizationId, 'own')
     ).filter(
       (candidate) =>
         candidate.isActive &&

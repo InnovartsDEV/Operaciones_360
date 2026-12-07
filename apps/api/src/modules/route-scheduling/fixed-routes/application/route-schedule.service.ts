@@ -197,14 +197,14 @@ export class RouteScheduleService {
       await this.routeExclusionRepository.findExcludedStopIds(date),
     );
     const isoDate = date.toISOString().slice(0, 10);
-    const biogerClientIds = routes
+    const contractClientIds = routes
       .filter((route) => !route.clientId)
       .flatMap((route) => route.stops.map((stop) => stop.clientId));
     const windows =
-      this.contractCoverage && biogerClientIds.length > 0
+      this.contractCoverage && contractClientIds.length > 0
         ? await this.contractCoverage.findContractWindows(
             organizationId,
-            biogerClientIds,
+            contractClientIds,
           )
         : new Map<string, ContractWindow[]>();
     const outOfContract: ScheduleOutOfContractStop[] = [];

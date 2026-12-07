@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-    DELIVERY_PROPOSAL_SENT_MESSAGE,
+    deliveryProposalSentMessage,
     WEEKDAY_CODES,
     createDeliveryReplacementSchema,
     type WeekdayCode,
@@ -22,6 +22,7 @@ import { deliveriesBasePath, invalidateDeliveries } from './client-deliveries-ap
 import { DeliveryFleetFields } from './DeliveryFleetFields';
 import { bogotaTodayIso, firstIssues } from './delivery-helpers';
 import { OnlineButton } from '@/components/OnlineButton';
+import { useOrganizationName } from '../../lib/organization-name';
 
 export type DeliveryReplacementTarget =
     | {
@@ -56,6 +57,7 @@ export function ClientDeliveryReplacementForm({
     target: DeliveryReplacementTarget;
     onDone: () => void;
 }) {
+    const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const today = bogotaTodayIso();
@@ -120,7 +122,7 @@ export function ClientDeliveryReplacementForm({
     const save = useMutation({
         mutationFn: () => apiClient.post(`${deliveriesBasePath(organizationId)}/proposals/replacements`, payload),
         onSuccess: async () => {
-            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
+            toast.success(deliveryProposalSentMessage(organizationName));
             await invalidateDeliveries(queryClient, organizationId);
             onDone();
         },
@@ -146,7 +148,7 @@ export function ClientDeliveryReplacementForm({
             <DialogHeader>
                 <DialogTitle>Solicitar cambio</DialogTitle>
                 <DialogDescription>
-                    {target.label}. Lo programado sigue vigente hasta que Bioger apruebe el cambio.
+                    {target.label}. Lo programado sigue vigente hasta que {organizationName} apruebe el cambio.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">

@@ -25,6 +25,7 @@ import { TimePicker } from '../ui/time-picker';
 import { ResponsiveDialog, ResponsiveDialogContent } from '../responsive-dialog';
 import { ClientDriverForm } from '../client-fleet/ClientDriverForm';
 import { useClientFleetDrivers } from '../client-fleet/client-fleet-api';
+import { useOrganizationName } from "../../lib/organization-name";
 
 export type PortalDeliveryDialogMode = 'accept' | 'propose' | 'add';
 
@@ -122,6 +123,7 @@ export function PortalAcceptDeliveryDialog({
     onConfirm: (delivery: ClientDeliveryWindowPlan) => void;
     mode?: PortalDeliveryDialogMode;
 }) {
+    const organizationName = useOrganizationName();
     const basePath = `/api/client-portal/organizations/${wasteRequest.organizationId}/fleet`;
     const drivers = useClientFleetDrivers(basePath, open);
     const vehicles = (wasteRequest.deliveryVehicles ?? []).filter((vehicle) => vehicle.isActive);
@@ -206,7 +208,7 @@ export function PortalAcceptDeliveryDialog({
                             <DialogTitle>{TITLES[mode]}</DialogTitle>
                             <DialogDescription>
                                 Indica cada vehículo que llevará residuos a planta: entre qué fechas y en qué horario
-                                puede ingresar, con qué conductor y qué residuos lleva. Bioger revisará y confirmará tu
+                                puede ingresar, con qué conductor y qué residuos lleva. {organizationName} revisará y confirmará tu
                                 entrega.
                                 {mode === 'accept' && ' Una vez aceptada no podrás cambiar tu respuesta.'}
                             </DialogDescription>

@@ -19,7 +19,7 @@ Medido el 2026-12-07 sobre `feat/modelo-estandar` (commit `3461e31`), en la base
 | Organización del código | ❌ No estándar | Carpetas por cliente (`bioger-360`, `route-scheduling`), no por producto |
 | Vocabulario del código | ❌ No estándar | ~13.300 usos de nombres viejos contra ~1.000 nuevos |
 | API pública (rutas y permisos) | ❌ No estándar | Rutas y recursos con nombres viejos (decisión: se conservan por ahora) |
-| Bioger fijo en el código | ❌ No estándar | Dueño de flota `'bioger'`, tiquete, mensajes y textos del portal |
+| Bioger fijo en el código | ✅ Quitado (C1) | Queda solo el alias `owner=bioger` → `own` para apps instaladas |
 | POM y YMS como productos | ❌ No existen | Pedidos dentro de `TMS_CORE`; patio repartido en 4 carpetas |
 
 ## 2. Lo que ya es estándar
@@ -174,7 +174,7 @@ Los tipos compartidos siguen con nombre viejo: `WasteRequest`, `ScheduledService
 | Tema | Esfuerzo | Riesgo para BIOGER | Notas |
 |---|---|---|---|
 | Prueba de aislamiento (C0) | ✅ Hecha | Ninguno | `casos/41`; correrla en cada fase |
-| Quitar Bioger fijo (C1) | Bajo | Bajo | ~30 lugares |
+| Quitar Bioger fijo (C1) | ✅ Hecho | Bajo | TRASPASO item 50 |
 | Configuración por empresa (C2) | Medio | Bajo | Siesa, portal, plantillas, tiquete |
 | Textos genéricos | Medio | Bajo | Extender `businessTerms` a portal, conductor, báscula, correos |
 | Campos Prisma con nombre viejo | Medio | Medio | Renombre mecánico en Prisma y en su uso; la API no cambia |

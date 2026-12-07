@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
-  CLIENT_FLEET_PLATE_TAKEN_MESSAGE,
+  clientFleetPlateTakenMessage,
   normalizePlate,
   normalizeTypedDocumentNumber,
   type ClientFleet,
@@ -18,6 +18,7 @@ import {
   type UpdateClientDriver,
   type UpdateStaffClientVehicle,
 } from '@repo/shared';
+import { organizationName } from '../../../../../common/organization/organization-name';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { isModuleEnabled } from '../../../../../lib/organization-modules';
 import { isUniqueViolation } from '../../../domain/unique-violation';
@@ -75,6 +76,14 @@ function toDriver(row: {
 @Injectable()
 export class ClientFleetService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async plateTaken(organizationId: string) {
+    return new ConflictException(
+      clientFleetPlateTakenMessage(
+        await organizationName(this.prisma, organizationId),
+      ),
+    );
+  }
 
   async getFleet(
     organizationId: string,
@@ -192,7 +201,7 @@ export class ClientFleetService {
       select: { id: true },
     });
     if (existing && existing.id !== excludeId) {
-      throw new ConflictException(CLIENT_FLEET_PLATE_TAKEN_MESSAGE);
+      throw await this.plateTaken(organizationId);
     }
   }
 
@@ -290,7 +299,7 @@ export class ClientFleetService {
       return toVehicle(row);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException(CLIENT_FLEET_PLATE_TAKEN_MESSAGE);
+        throw await this.plateTaken(organizationId);
       }
       throw error;
     }
@@ -361,7 +370,7 @@ export class ClientFleetService {
       return toVehicle(row);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException(CLIENT_FLEET_PLATE_TAKEN_MESSAGE);
+        throw await this.plateTaken(organizationId);
       }
       throw error;
     }

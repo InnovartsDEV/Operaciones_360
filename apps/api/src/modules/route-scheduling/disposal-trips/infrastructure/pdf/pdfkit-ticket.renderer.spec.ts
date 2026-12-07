@@ -3,6 +3,10 @@ import { PdfkitTicketRenderer } from './pdfkit-ticket.renderer';
 
 function makeData(overrides: Partial<TicketData> = {}): TicketData {
   return {
+    header: {
+      titleLines: ['EMPRESA DE PRUEBA S.A.S.', 'NIT 900.000.000-0', 'PLANTA DE PRUEBA'],
+      detailLines: ['Calle 1 # 2-3', 'Tel : 300 000 0000'],
+    },
     stage: 'exit',
     ticketNumber: '77.524',
     client: 'SERVICIOS INDUSTRIALES Y ASESORIAS AMBIENTALES SASSEIAMB SAS',

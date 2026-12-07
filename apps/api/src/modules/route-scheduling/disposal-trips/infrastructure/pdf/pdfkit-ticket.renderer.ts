@@ -6,7 +6,6 @@ import { create as createQrCode, type QRCode } from 'qrcode';
 import type { TicketRendererPort } from '../../domain/ports/ticket-renderer.port';
 import type { TicketData } from '../../domain/ticket/ticket-data';
 import {
-  TICKET_COMPANY,
   TICKET_LABEL_WIDTH_PT,
   TICKET_PAGE_MARGIN_PT,
   TICKET_PAPER_WIDTH_MM,
@@ -108,12 +107,13 @@ export class PdfkitTicketRenderer implements TicketRendererPort {
     doc.y += LOGO_WIDTH_PT * LOGO_ASPECT + 4;
 
     doc.font(BOLD_FONT).fontSize(9);
-    doc.text(TICKET_COMPANY.name, left, doc.y, { width, align: 'center' });
-    doc.text(TICKET_COMPANY.nit, left, doc.y, { width, align: 'center' });
-    doc.text(TICKET_COMPANY.park, left, doc.y, { width, align: 'center' });
+    for (const line of data.header.titleLines) {
+      doc.text(line, left, doc.y, { width, align: 'center' });
+    }
     doc.font(BODY_FONT).fontSize(7.5);
-    doc.text(TICKET_COMPANY.address, left, doc.y, { width, align: 'center' });
-    doc.text(TICKET_COMPANY.phone, left, doc.y, { width, align: 'center' });
+    for (const line of data.header.detailLines) {
+      doc.text(line, left, doc.y, { width, align: 'center' });
+    }
     this.divider(doc, left, width);
 
     doc.font(BOLD_FONT).fontSize(13);

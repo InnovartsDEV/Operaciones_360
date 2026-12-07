@@ -29,6 +29,7 @@ import { RowActions } from '@/components/row-actions';
 import { Textarea } from '@/components/ui/textarea';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { deliveriesBasePath, invalidateDeliveries } from './client-deliveries-api';
+import { useOrganizationName } from '../../lib/organization-name';
 
 function dateLabel(value: string | null) {
     return value ? formatDateOnly(value) : '—';
@@ -134,6 +135,7 @@ export function ClientDeliveryProposalsTable({
     organizationId: string;
     proposals: DeliveryProposal[];
 }) {
+    const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [cancelling, setCancelling] = useState<DeliveryProposal | null>(null);
@@ -251,7 +253,7 @@ export function ClientDeliveryProposalsTable({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Cancelar programación {cancelling?.folio}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Bioger ya no revisará esta programación. Puedes enviar una nueva cuando quieras.
+                            {organizationName} ya no revisará esta programación. Puedes enviar una nueva cuando quieras.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     {cancel.error && (

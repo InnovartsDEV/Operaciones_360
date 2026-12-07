@@ -13,6 +13,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsi
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
+import { useOrganizationName } from '../../lib/organization-name';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
 import { PortalProgressSection } from './PortalProgressSection';
@@ -51,7 +52,8 @@ export function PortalDetailDesktop({
     const [requesterOpen, setRequesterOpen] = useState(false);
     const [quoteDetailOpen, setQuoteDetailOpen] = useState(false);
 
-    const presentation = statusPresentation(wasteRequest);
+    const organizationName = useOrganizationName();
+    const presentation = statusPresentation(wasteRequest, organizationName);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
     const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 

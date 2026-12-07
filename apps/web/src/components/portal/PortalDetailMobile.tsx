@@ -13,6 +13,7 @@ import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
 import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
 import { PortalProgressSection } from './PortalProgressSection';
+import { useOrganizationName } from '../../lib/organization-name';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import { PortalQuoteContractSection } from './PortalQuoteContractSection';
@@ -48,7 +49,8 @@ export function PortalDetailMobile({
     const [reason, setReason] = useState('');
     const [requesterOpen, setRequesterOpen] = useState(false);
 
-    const presentation = statusPresentation(wasteRequest);
+    const organizationName = useOrganizationName();
+    const presentation = statusPresentation(wasteRequest, organizationName);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
     const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 

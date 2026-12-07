@@ -155,7 +155,7 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
       where: {
         organizationId,
         deletedAt: null,
-        ...(owner === 'bioger' ? { clientId: null } : {}),
+        ...(owner === 'own' ? { clientId: null } : {}),
         ...(owner === 'clients' ? { clientId: { not: null } } : {}),
       },
       orderBy: { createdAt: 'asc' },

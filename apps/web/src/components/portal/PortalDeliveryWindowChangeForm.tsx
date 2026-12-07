@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-    DELIVERY_PROPOSAL_SENT_MESSAGE,
+    deliveryProposalSentMessage,
     requestDeliveryWindowChangeSchema,
     type ClientDeliveryWindow,
     type DeliveryProposal,
@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from '../ui/textarea';
 import { TimePicker } from '../ui/time-picker';
 import { useClientFleetDrivers } from '../client-fleet/client-fleet-api';
+import { useOrganizationName } from '../../lib/organization-name';
 
 export function PortalDeliveryWindowChangeForm({
     wasteRequest,
@@ -31,6 +32,7 @@ export function PortalDeliveryWindowChangeForm({
     window: ClientDeliveryWindow;
     onDone: () => void;
 }) {
+    const organizationName = useOrganizationName();
     const queryClient = useQueryClient();
     const basePath = `/api/client-portal/organizations/${wasteRequest.organizationId}/fleet`;
     const drivers = useClientFleetDrivers(basePath, true);
@@ -70,7 +72,7 @@ export function PortalDeliveryWindowChangeForm({
                 body,
             ),
         onSuccess: async () => {
-            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
+            toast.success(deliveryProposalSentMessage(organizationName));
             await queryClient.invalidateQueries({ queryKey: ['client-portal-waste-request', wasteRequest.id] });
             onDone();
         },
@@ -83,7 +85,7 @@ export function PortalDeliveryWindowChangeForm({
                 <DialogDescription>
                     Hoy {window.vehiclePlate} puede ingresar del {formatDateOnly(window.startDate)} al{' '}
                     {formatDateOnly(window.endDate)}, de {window.startTime} a {window.endTime}. La franja actual sigue
-                    vigente hasta que Bioger apruebe el cambio.
+                    vigente hasta que {organizationName} apruebe el cambio.
                 </DialogDescription>
             </DialogHeader>
             <form

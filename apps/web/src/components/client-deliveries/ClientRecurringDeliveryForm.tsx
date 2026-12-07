@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-    DELIVERY_PROPOSAL_SENT_MESSAGE,
+    deliveryProposalSentMessage,
     WEEKDAY_CODES,
     createClientRecurringDeliverySchema,
     type ClientDeliveryReference,
@@ -28,6 +28,7 @@ import {
     type DeliveryWasteLine,
 } from './delivery-helpers';
 import { OnlineButton } from '@/components/OnlineButton';
+import { useOrganizationName } from '../../lib/organization-name';
 
 export function ClientRecurringDeliveryForm({
     organizationId,
@@ -38,6 +39,7 @@ export function ClientRecurringDeliveryForm({
     references: ClientDeliveryReference[];
     onDone: () => void;
 }) {
+    const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const units = useDeliveryUnits(organizationId);
@@ -77,7 +79,7 @@ export function ClientRecurringDeliveryForm({
     const save = useMutation({
         mutationFn: () => apiClient.post(`${deliveriesBasePath(organizationId)}/recurring`, payload),
         onSuccess: async () => {
-            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
+            toast.success(deliveryProposalSentMessage(organizationName));
             await invalidateDeliveries(queryClient, organizationId);
             onDone();
         },
@@ -107,7 +109,7 @@ export function ClientRecurringDeliveryForm({
             <DialogHeader>
                 <DialogTitle>Solicitar entregas recurrentes</DialogTitle>
                 <DialogDescription>
-                    Indica los días y la hora en que llevarás residuos a planta durante la vigencia de tu contrato. Bioger revisará la solicitud y la confirmará.
+                    Indica los días y la hora en que llevarás residuos a planta durante la vigencia de tu contrato. {organizationName} revisará la solicitud y la confirmará.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">

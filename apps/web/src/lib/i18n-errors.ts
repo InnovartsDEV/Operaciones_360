@@ -151,7 +151,7 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
   ...WASTE_ELIGIBILITY_MESSAGE_PATTERNS.map((test) => ({ test })),
   { test: new RegExp(`^${escapeRegExp(DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX)}`) },
   { test: /^La placa .+ no está registrada en la flota\.$/ },
-  { test: /^Esta placa ya está registrada\. Comunícate con Bioger\.$/ },
+  { test: /^Esta placa ya está registrada\. Comunícate con .+\.$/ },
   { test: /^Ya existe un conductor con el documento .+\.$/ },
   {
     test: /^No tienes una solicitud sin recogida aceptada con contrato vigente/,

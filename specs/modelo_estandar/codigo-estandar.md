@@ -1,6 +1,6 @@
 # Código estándar · TMS multiempresa con POM y YMS
 
-Propuesta del 2026-12-07. Sin construir: falta la aprobación del dueño (§7).
+Propuesta del 2026-12-07. Decisiones del dueño del mismo día en §7. Residuos: opción a (servicio propio `waste/`). Orden aprobado.
 
 ## 1. Qué resuelve
 
@@ -38,17 +38,40 @@ tms/             clients, items (productos), tariffs, fleet (vehículos, conduct
                  routes (rutas fijas), trips (viajes, paradas, programación), driver-portal, availability
 pom/             orders (solicitudes), quotes (cotización y contrato), credit (cartera), customer-portal
 yms/             receiving (ventanas y citas), delivery-proposals, gate (entrada y salida), weighing, scales
-industries/waste tratamientos, celdas, generadores, perfiles de residuo, reglas de residuos de solicitudes y báscula
+waste/           servicio de residuos, al nivel de pom y yms: tratamientos, celdas, generadores, perfiles de residuo, reglas de residuos de solicitudes y báscula
 integrations/    siesa, template-engine
 ```
 
 Reglas de dependencia (las mismas de hoy entre `route-scheduling` y `bioger-360`, generalizadas):
 - `core` no importa nada de los demás.
 - `tms` solo importa `core`. `pom` y `yms` importan `tms` y `core`, nunca entre sí: se hablan por puertos.
-- `industries/*` e `integrations/*` se enchufan por puertos; nadie los importa directo.
+- `waste/` e `integrations/*` se enchufan por puertos; nadie los importa directo. Si entra otra industria, es otro servicio al mismo nivel.
 - Una prueba de arquitectura (como la de SQL de F1.6) falla si alguien rompe estas reglas.
 
 Web (`apps/web/src/features/`): las mismas carpetas, cada una con `api/`, `components/`, `routes` delgadas.
+
+### 3.1 Servicios POM y YMS (K-A)
+
+Cada servicio se prende solo, sin arrastrar a los demás. `TMS_CORE` siempre está prendido.
+
+| Producto | Servicio | Qué prende |
+|---|---|---|
+| POM | Solicitudes | Captura de pedidos internos |
+| POM | Cotización y contrato | Cotizar, generar documentos, aceptar |
+| POM | Cartera | Revisión de crédito antes de avanzar (con Siesa u otra fuente) |
+| POM | Portal del cliente | El cliente crea, consulta y responde sus pedidos |
+| YMS | Citas y ventanas de recibo | Agenda de llegadas a la planta |
+| YMS | Propuestas de entrega | El cliente propone cuándo llega |
+| YMS | Portería | Entrada y salida de planta |
+| YMS | Báscula | Pesaje (hoy `WEIGHING`) |
+
+Regla de no bloqueo: cuando un servicio usa algo de otro que está apagado, lo omite y sigue. Ejemplos:
+- Solicitudes sin Cotización: el pedido pasa directo a programación.
+- Solicitudes sin Cartera: no se revisa crédito y el pedido no se bloquea por eso.
+- Portería sin Báscula: se registra entrada y salida sin peso.
+- Báscula sin Citas: se pesa al que llegue.
+
+Técnicamente es el mismo patrón de puertos opcionales que ya usa programación (`@Optional()`): el servicio apagado no entrega su adaptador, o entrega uno vacío.
 
 ## 4. Fases
 
@@ -57,19 +80,19 @@ Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles e
 | Fase | Qué | Riesgo | Cambia la API |
 |---|---|---|---|
 | **C0** ✅ | Prueba de aislamiento (hecha el 2026-12-07, `casos/41`, 0 fugas en 178 rutas): segunda empresa de prueba con datos propios; cada `GET`/`PATCH`/`DELETE` por id de la otra empresa debe responder 404. Revisar las 20 consultas solo por id | Bajo | No (si aparece una fuga, se corrige y se reporta) |
-| **C1** | Quitar Bioger del código: textos con el nombre de la empresa activa, `owner: 'bioger'` → `'own'` (aceptando `'bioger'` un tiempo), tiquete de báscula desde la marca de la empresa | Bajo | Solo `owner` admite `'own'` |
+| **C1** ✅ | Quitar Bioger del código (hecho el 2026-12-07, TRASPASO item 50): textos con el nombre de la empresa activa, `owner: 'bioger'` → `'own'` (aceptando `'bioger'` un tiempo), tiquete de báscula desde la marca de la empresa | Bajo | Solo `owner` admite `'own'` |
 | **C2** | Configuración por empresa: autorregistro del portal por slug en la URL (`/portal/:slug/registro`, `CLIENT_PORTAL_ORG_SLUG` queda como valor por defecto), credenciales de Siesa en `organization_integrations` cifradas (P5), códigos de plantilla por empresa | Medio | Rutas nuevas, las viejas siguen |
 | **C3** | Contexto de empresa por petición (AsyncLocalStorage) y extensión de Prisma que exige `organization_id` en los modelos de empresa; falla en pruebas si una consulta no lo trae | Medio | No |
-| **C4** | Módulos `ORDERS` (POM) y `YARD` (YMS) en el catálogo, BIOGER con ambos; `RESOURCE_MODULE` y menú los usan; `WEIGHING` exige `YARD` | Bajo | Solo el catálogo de módulos |
-| **C5** | Mover código de la API a la estructura destino, sin cambiar comportamiento: primero `industries/waste` (sacar las reglas de residuos de `waste-requests.service.ts`, 10.300 líneas en el submódulo), luego `pom`, `yms`, `tms`. Prueba de arquitectura | Alto por tamaño, bajo por lógica | No |
-| **C6** | Mover la web a `features/` con la misma estructura | Medio | No |
+| **C4** | Servicios POM y YMS que se prenden uno a uno (§3.1), BIOGER con todos; `RESOURCE_MODULE` y menú los usan. Ningún servicio bloquea a otro: si falta el que da un dato, el que lo pide sigue funcionando sin él | Medio | Solo el catálogo de servicios |
+| **C5** | Mover código de la API a la estructura destino, sin cambiar comportamiento, y renombrar sus rutas a nombres estándar (K-E): primero lo de residuos (sacar sus reglas de `waste-requests.service.ts`), luego `pom`, `yms`, `tms`. Las rutas viejas quedan como alias temporales. Prueba de arquitectura | Alto por tamaño, bajo por lógica | Sí: rutas nuevas, las viejas como alias |
+| **C6** | Mover la web a `features/` con la misma estructura y pasarla a las rutas nuevas de la API | Medio | No |
 | **C7** | Lo que falta de POM y YMS como producto general (citas de muelle, registro de portería, pedidos sin cotización) — se define con los flujos de Gan Dynamic | Por definir | Sí |
 
 La máquina de estados por empresa (W1 a W4) encaja en `pom/` después de C5.
 
 ## 5. Garantías
 
-- La API no cambia salvo lo indicado en la tabla; rutas viejas (`/api/waste-requests`, `/api/disposal-trips`…) se conservan aunque el código se mueva.
+- Las rutas se renombran en C5 (K-E). Las viejas (`/api/waste-requests`, `/api/scheduled-services`…) siguen respondiendo como alias hasta que la web, el portal y el portal del conductor instalado como app (que guarda copias sin conexión) usen solo las nuevas; después se retiran.
 - BIOGER sigue viendo "Residuos", sus textos y sus plantillas.
 - Mover es mover: un commit de traslado no cambia lógica; si hace falta cambiar algo, va en un commit aparte.
 
@@ -85,9 +108,9 @@ La máquina de estados por empresa (W1 a W4) encaja en `pom/` después de C5.
 
 | # | Pregunta | Recomendación |
 |---|---|---|
-| K-A | ¿POM y YMS como módulos nuevos (`ORDERS`, `YARD`) que se prenden por empresa? | Sí. `TMS_CORE` siempre; BIOGER con todos |
-| K-B | ¿Se aprueba la estructura de §3? | Sí |
-| K-C | ¿Aislamiento con contexto + extensión de Prisma (C3), o seguir manual con la prueba de C0? | C0 ya, C3 después. Seguridad de filas en Postgres (RLS) queda para más adelante |
-| K-D | ¿Credenciales de Siesa por empresa (responde P5)? | Sí, en `organization_integrations`, cifradas |
-| K-E | ¿Renombrar rutas de la API (`/api/orders` en vez de `/api/waste-requests`)? | Ahora no. En C7, con alias |
-| K-F | Orden | C0 → C1 → C4 → C2 → C3 → C5 → C6. C7 cuando se conozcan los flujos de Gan Dynamic |
+| K-A | ¿POM y YMS como módulos nuevos que se prenden por empresa? | **Sí, como servicios que se prenden uno a uno y nunca bloquean a otro** (§3.1) |
+| K-B | ¿Se aprueba la estructura de §3? | **Sí**. Residuos como servicio propio `waste/` (opción a) |
+| K-C | ¿Aislamiento con contexto + extensión de Prisma (C3), o seguir manual con la prueba de C0? | **C0 hecho; seguridad de filas en Postgres (RLS) para más adelante** |
+| K-D | ¿Credenciales de Siesa por empresa (responde P5)? | **Sí**, en `organization_integrations`, cifradas |
+| K-E | ¿Renombrar rutas de la API (`/api/orders` en vez de `/api/waste-requests`)? | **Sí, junto con el cambio de carpetas (C5)**, con alias temporales para las rutas viejas |
+| K-F | Orden | **Aprobado**: C0 ✅ → C1 → C4 → C2 → C3 → C5 → C6. C7 cuando se conozcan los flujos de Gan Dynamic. Al terminar cada fase se informa con resumen y no se empieza la siguiente sin el visto bueno |

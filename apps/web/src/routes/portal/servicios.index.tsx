@@ -26,6 +26,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { useOrganizationName } from '../../lib/organization-name';
 
 export const Route = createFileRoute('/portal/servicios/')({
     component: PortalServicesPage,
@@ -43,6 +44,7 @@ function TabCount({ value }: { value: number | undefined }) {
 }
 
 function PortalServicesPage() {
+    const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const [tab, setTab] = useState<ServicesTab>('servicios');
     const [dialog, setDialog] = useState<'single' | 'recurring' | null>(null);
@@ -191,7 +193,7 @@ function PortalServicesPage() {
                 {organization && (
                     <TabsContent value="programaciones" className="flex flex-col gap-3">
                         <p className="text-sm text-muted-foreground">
-                            Solicitudes de entrega que enviaste. Bioger las revisa y las aprueba, ajusta o rechaza;
+                            Solicitudes de entrega que enviaste. {organizationName} las revisa y las aprueba, ajusta o rechaza;
                             mientras estén en revisión puedes cancelarlas.
                         </p>
                         {proposals.isPending ? (

@@ -12,7 +12,7 @@ export function FleetOwnerSelect({
 }) {
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const labels: Record<FleetOwnerFilter, string> = {
-        bioger: activeOrganization?.name ?? 'Propios',
+        own: activeOrganization?.name ?? 'Propios',
         clients: 'Clientes',
         all: 'Todos',
     };

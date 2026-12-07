@@ -122,6 +122,7 @@ import {
   type ClientRepositoryPort,
 } from '../../clients/domain/ports/client.repository.port';
 import type { Client } from '../../clients/domain/entities/client.entity';
+import { organizationName } from '../../../../common/organization/organization-name';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { VehicleAvailabilityService } from '../../../route-scheduling/availability/application/vehicle-availability.service';
 import { ScheduledServicesService } from '../../../route-scheduling/scheduled-services/application/scheduled-services.service';
@@ -2692,7 +2693,7 @@ export class WasteRequestsService {
     });
     if (rows.length !== vehicleIds.length) {
       throw new BadRequestException(
-        'Solo se pueden programar vehículos activos de Bioger.',
+        `Solo se pueden programar vehículos activos de ${await organizationName(this.prisma, organizationId)}.`,
       );
     }
   }

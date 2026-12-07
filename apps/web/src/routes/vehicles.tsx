@@ -99,7 +99,7 @@ function VehiclesPage() {
     const { can, hasModule } = usePermissions();
     const weighingEnabled = hasModule('WEIGHING');
     const isOnline = useOnlineStatus();
-    const [owner, setOwner] = useState<FleetOwnerFilter>('bioger');
+    const [owner, setOwner] = useState<FleetOwnerFilter>('own');
     const {
         data: vehicles,
         isPending,

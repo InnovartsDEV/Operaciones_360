@@ -53,8 +53,8 @@ export const DELIVERY_PROPOSAL_PENDING_EXISTS_MESSAGE =
   "Ya tienes una programación en revisión para esta entrega.";
 export const DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE =
   "El servicio ya no se puede cambiar.";
-export const DELIVERY_PROPOSAL_SENT_MESSAGE =
-  "Enviamos tu entrega a Bioger para aprobación.";
+export const deliveryProposalSentMessage = (organizationName: string) =>
+  `Enviamos tu entrega a ${organizationName} para aprobación.`;
 export const DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE =
   "El cliente aún no está creado en Siesa. Aprueba la entrega cuando la sincronización pase la solicitud a pendiente de programación.";
 export const DELIVERY_PROPOSAL_HISTORY_DAYS = 90;

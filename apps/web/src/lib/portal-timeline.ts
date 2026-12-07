@@ -88,6 +88,7 @@ function isPendingAccountCreation(wasteRequest: WasteRequest): boolean {
 export function buildPortalTimeline(
     wasteRequest: WasteRequest,
     documents?: WasteRequestDocument[],
+    organizationName = 'la empresa',
 ): TimelineStep[] {
     const active = wasteRequest.services.filter((service) => service.status !== 'CANCELADO');
     const vehicleCount = scheduledVehicleCount(active);
@@ -172,9 +173,9 @@ export function buildPortalTimeline(
     const deliveryProposal = transport ? null : (wasteRequest.deliveryProposal ?? null);
     const deliveryPendingText =
         deliveryProposal?.status === 'PENDIENTE'
-            ? 'Esperando aprobación de Bioger.'
+            ? `Esperando aprobación de ${organizationName}.`
             : deliveryProposal?.status === 'RECHAZADA'
-              ? `Bioger no aprobó la entrega: ${deliveryProposal.rejectionReason ?? 'sin motivo indicado'}.`
+              ? `${organizationName} no aprobó la entrega: ${deliveryProposal.rejectionReason ?? 'sin motivo indicado'}.`
               : 'Estamos agendando la entrega en planta.';
 
     const drafts: StepDraft[] = [

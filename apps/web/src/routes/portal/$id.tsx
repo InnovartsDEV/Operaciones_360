@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  DELIVERY_PROPOSAL_SENT_MESSAGE,
+  deliveryProposalSentMessage,
   type ClientDeliveryWindowPlan,
   type ClientPortalWasteRequest,
   type ClientRespondWasteRequest,
@@ -39,6 +39,7 @@ import { PortalAcceptDeliveryDialog } from "../../components/portal/PortalAccept
 import { PortalDeliveryWindowsCard } from "../../components/portal/PortalDeliveryWindowsCard";
 import { Button } from "../../components/ui/button";
 import { deliveryProposalStatusLabel } from "../../lib/delivery-proposal";
+import { useOrganizationName } from "../../lib/organization-name";
 
 type Catalogs = {
   measurementUnit: Parameter[];
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/portal/$id")({
 });
 
 function PortalDetailPage() {
+  const organizationName = useOrganizationName();
   const { id } = Route.useParams();
   const queryClient = useQueryClient();
   const isDesktop = useIsPortalDesktop();
@@ -165,7 +167,7 @@ function PortalDetailPage() {
         body,
       ),
     onSuccess: async () => {
-      toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
+      toast.success(deliveryProposalSentMessage(organizationName));
       setProposingDelivery(false);
       setAddingVehicle(false);
       await queryClient.invalidateQueries({ queryKey: requestQueryKey });
@@ -478,7 +480,7 @@ function PortalDetailPage() {
           <AlertCircle />
           <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Bioger no aprobó la entrega:{" "}
+              {organizationName} no aprobó la entrega:{" "}
               {deliveryProposal?.rejectionReason ?? "sin motivo indicado"}.
             </span>
             <Button
@@ -517,7 +519,7 @@ function PortalDetailPage() {
           <AlertDescription>
             Enviaste tu solicitud de entrega {deliveryProposal?.folio}
             {proposalInReviewWhen ? ` para el ${proposalInReviewWhen}` : ""}.
-            Bioger la está revisando.
+            {organizationName} la está revisando.
             {wasteRequest.status === "PENDIENTE_CREACION_SIESA" &&
               " La aprobaremos cuando terminemos de crear tu cuenta."}
           </AlertDescription>
