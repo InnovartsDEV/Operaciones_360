@@ -74,4 +74,28 @@ describe('WasteRequestServiceLocationAdapter', () => {
       'wr-1': { lat: null, lng: null, address: 'Cra 7 #1-2' },
     });
   });
+
+  it('returns the delivery stop as the destination', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'wr-1',
+        stops: [
+          { kind: 'PICKUP', lat: 4.6, lng: -74.1, address: 'Calle 1', city: 'Bogotá' },
+          { kind: 'DELIVERY', lat: 6.2, lng: -75.6, address: 'Bodega 3', city: 'Medellín' },
+        ],
+      },
+    ]);
+    const adapter = makeAdapter(findMany);
+
+    const result = await adapter.findServiceLocations('org-1', ['wr-1']);
+
+    expect(result).toEqual({
+      'wr-1': {
+        lat: 4.6,
+        lng: -74.1,
+        address: 'Calle 1',
+        delivery: { lat: 6.2, lng: -75.6, address: 'Bodega 3, Medellín' },
+      },
+    });
+  });
 });

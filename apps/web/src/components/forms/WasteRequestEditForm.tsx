@@ -304,10 +304,12 @@ export function WasteRequestEditForm({
     ],
   );
 
+  const [openedUpdatedAt] = useState(() => wasteRequest.updatedAt);
   const update = useMutation({
     mutationFn: () =>
       apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}`, {
         ...form,
+        expectedUpdatedAt: openedUpdatedAt,
         items: withDerivedDisposalSites(
           form.items,
           readCachedCatalogs(queryClient, documentNumber, form.items),

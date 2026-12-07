@@ -501,7 +501,11 @@ export type CreateInternalWasteRequest = z.infer<typeof createInternalWasteReque
  * en el backend, no vienen en el DTO). El frontend precarga el formulario
  * desde `GET /:id` y envía el shape completo.
  */
-export const updateWasteRequestSchema = createWasteRequestSchema;
+export const updateWasteRequestSchema = applyWasteRequestRules(
+    wasteRequestFieldsSchema.extend({ expectedUpdatedAt: z.string().datetime({ offset: true }).optional() }),
+);
+export const WASTE_REQUEST_STALE_EDIT_MESSAGE =
+    'Otra persona modificó esta solicitud mientras la editabas. Recarga la página para ver los cambios antes de guardar.';
 export type UpdateWasteRequest = z.infer<typeof updateWasteRequestSchema>;
 
 export const wasteRequestPrecheckSchema = z.object({

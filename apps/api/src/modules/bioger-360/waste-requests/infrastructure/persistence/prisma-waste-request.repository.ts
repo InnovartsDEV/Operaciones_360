@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { WASTE_REQUEST_STALE_EDIT_MESSAGE } from '@repo/shared';
 import {
   createOrderLineWaste,
   createOrderWaste,
@@ -566,6 +567,17 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   async update(id: string, data: WasteRequestToUpdate): Promise<WasteRequest> {
     const legalRepresentative = legalRepresentativeOf(data);
     const row = await this.prisma.$transaction(async (tx) => {
+      if (data.expectedUpdatedAt) {
+        const [current] = await tx.$queryRaw<{ updated_at: Date }[]>`
+          SELECT updated_at FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+        if (
+          current &&
+          current.updated_at.getTime() !==
+            new Date(data.expectedUpdatedAt).getTime()
+        ) {
+          throw new ConflictException(WASTE_REQUEST_STALE_EDIT_MESSAGE);
+        }
+      }
       if (!hasNonEmptyValue(legalRepresentative)) {
         await tx.orderContract.updateMany({
           where: { orderId: id },

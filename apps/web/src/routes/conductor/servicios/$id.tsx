@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import type { DriverDisposalSite } from '@repo/shared';
 import {
     AlertCircle,
     CheckCircle2,
@@ -46,7 +47,22 @@ function DriverServiceDetailPage() {
     useQuery({ ...driverMeasurementUnitsQueryOptions(), enabled: prefetchCollectionCatalogs });
     const advance = useAdvanceDriverService();
 
-    const disposalSites = service?.disposalSites ?? [];
+    const delivery = service?.delivery ?? null;
+    const disposalSites: DriverDisposalSite[] =
+        (service?.disposalSites.length ?? 0) > 0
+            ? (service?.disposalSites ?? [])
+            : delivery
+              ? [
+                    {
+                        id: 'entrega',
+                        name: 'Lugar de entrega',
+                        address: delivery.address,
+                        schedule: null,
+                        lat: delivery.lat,
+                        lng: delivery.lng,
+                    },
+                ]
+              : [];
     const nextAction = service ? nextActionFor(service) : null;
     const needsVehicleDeparture = service?.status === 'CONFIRMADO' && !service.vehicleDeparted;
 

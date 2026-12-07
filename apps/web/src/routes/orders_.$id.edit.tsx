@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Pencil, ShieldAlert } from 'lucide-react';
+import { AlertCircle, Pencil, ShieldAlert } from 'lucide-react';
 import type { WasteRequest } from '@repo/shared';
-import { apiClient } from '../lib/api-client';
+import { ApiError, apiClient } from '../lib/api-client';
+import { Alert, AlertDescription } from '../components/ui/alert';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
@@ -25,10 +26,18 @@ function EditWasteRequestPage() {
     const { role, memberId } = usePermissions();
     const terms = useBusinessTerms();
 
-    const { data: wasteRequest, isPending } = useQuery({
+    const {
+        data: cachedWasteRequest,
+        isFetchedAfterMount,
+        isError,
+        error,
+    } = useQuery({
         queryKey: ['waste-request', id],
         queryFn: () => apiClient.get<WasteRequest>(`/api/waste-requests/${id}`),
+        refetchOnMount: 'always',
+        staleTime: 0,
     });
+    const wasteRequest = isFetchedAfterMount && !isError ? cachedWasteRequest : undefined;
 
     const canEdit =
         !!wasteRequest &&
@@ -57,7 +66,14 @@ function EditWasteRequestPage() {
                 </header>
 
                 <div className="mt-6">
-                    {isPending || !wasteRequest ? (
+                    {isError ? (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(error as ApiError).message ?? 'No se pudo cargar la solicitud. Revisa tu conexión.'}
+                            </AlertDescription>
+                        </Alert>
+                    ) : !wasteRequest ? (
                         <Skeleton className="h-96 w-full" />
                     ) : !canEdit ? (
                         <div className="flex flex-col items-center gap-2 rounded-lg border border-border p-8 text-center">

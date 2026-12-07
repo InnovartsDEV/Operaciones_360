@@ -21,6 +21,7 @@ import type {
   DriverHistoryPage,
   DriverDisposal,
   DriverDisposalCell,
+  DriverDeliveryPoint,
   DriverDisposalSite,
   DriverDisposalTrip,
   DriverDisposalVehicle,
@@ -72,6 +73,10 @@ import type { ScheduledService } from '../../fixed-routes/domain/entities/schedu
 import type { FixedRoute } from '../../fixed-routes/domain/entities/fixed-route.entity';
 import { RouteScheduleService } from '../../fixed-routes/application/route-schedule.service';
 import { PlannedRouteService } from '../../fixed-routes/application/planned-route.service';
+import {
+  SERVICE_LOCATION_PORT,
+  type ServiceLocationPort,
+} from '../../domain/ports/service-location.port';
 import {
   CLIENT_FINAL_DESTINATION_PORT,
   type ClientFinalDestinationPort,
@@ -286,6 +291,9 @@ export class DriverPortalService {
     @Optional()
     @Inject(COLLECTION_NOTIFICATION_PORT)
     private readonly collectionNotification?: CollectionNotificationPort,
+    @Optional()
+    @Inject(SERVICE_LOCATION_PORT)
+    private readonly serviceLocation?: ServiceLocationPort,
   ) {}
 
   async getProfile(userId: string): Promise<DriverProfile> {
@@ -818,11 +826,14 @@ export class DriverPortalService {
     const route = service.fixedRouteId
       ? await this.fixedRouteRepository.findById(service.fixedRouteId)
       : null;
-    const disposalSites = await this.resolveDisposalSites(
-      driver.organizationId,
-      service.externalRequestId,
-      route?.disposalSiteId ?? null,
-    );
+    const [disposalSites, delivery] = await Promise.all([
+      this.resolveDisposalSites(
+        driver.organizationId,
+        service.externalRequestId,
+        route?.disposalSiteId ?? null,
+      ),
+      this.resolveDelivery(driver.organizationId, service.externalRequestId),
+    ]);
 
     const [parameterNames, entryAt, vehicleDepartures] = await Promise.all([
       this.parameterNames(
@@ -845,6 +856,7 @@ export class DriverPortalService {
       vehicleDeparted: vehicleDepartures.length > 0,
       collection: this.toCollection(service, parameterNames),
       disposalSites,
+      delivery,
       lat: candidate?.located?.lat ?? null,
       lng: candidate?.located?.lng ?? null,
       address:
@@ -1059,6 +1071,18 @@ export class DriverPortalService {
       },
       orderBy: { name: 'asc' },
     });
+  }
+
+  private async resolveDelivery(
+    organizationId: string,
+    externalRequestId: string | null,
+  ): Promise<DriverDeliveryPoint | null> {
+    if (!externalRequestId || !this.serviceLocation) return null;
+    const locations = await this.serviceLocation.findServiceLocations(
+      organizationId,
+      [externalRequestId],
+    );
+    return locations[externalRequestId]?.delivery ?? null;
   }
 
   private async resolveDisposalSites(

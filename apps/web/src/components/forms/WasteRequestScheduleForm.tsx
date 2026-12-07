@@ -233,6 +233,18 @@ export function WasteRequestScheduleForm({
                 </DialogDescription>
             </DialogHeader>
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+                {wasteRequest.dropoffAddress && (
+                    <dl className="grid gap-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-3">
+                        <dt className="text-muted-foreground">Recoger en</dt>
+                        <dd className="font-medium">
+                            {[wasteRequest.pickupAddress, wasteRequest.pickupCity].filter(Boolean).join(', ') || '—'}
+                        </dd>
+                        <dt className="text-muted-foreground">Entregar en</dt>
+                        <dd className="font-medium">
+                            {[wasteRequest.dropoffAddress, wasteRequest.dropoffCity].filter(Boolean).join(', ')}
+                        </dd>
+                    </dl>
+                )}
                 {carteraHasOverdue && (
                     <Alert className="border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                         <AlertTriangle />

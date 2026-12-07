@@ -30,6 +30,7 @@ import {
 } from '../../domain/ports/client-directory.port';
 import {
   SERVICE_LOCATION_PORT,
+  type ExternalServiceLocation,
   type ServiceLocationPort,
 } from '../../domain/ports/service-location.port';
 import {
@@ -206,6 +207,9 @@ export class ScheduleServicesService {
       disposalSiteAddress: disposalSite?.address ?? null,
       disposalSiteLat: disposalSite?.lat ?? null,
       disposalSiteLng: disposalSite?.lng ?? null,
+      deliveryAddress: location.delivery?.address ?? null,
+      deliveryLat: location.delivery?.lat ?? null,
+      deliveryLng: location.delivery?.lng ?? null,
       fixedRouteName: route?.name ?? null,
       weekdays: route?.weekdays ?? [],
       expectedWaste,
@@ -405,11 +409,7 @@ export class ScheduleServicesService {
   private async locate(
     organizationId: string,
     service: ScheduledService,
-  ): Promise<{
-    address: string | null;
-    lat: number | null;
-    lng: number | null;
-  }> {
+  ): Promise<ExternalServiceLocation> {
     const externalId = service.externalRequestId;
     if (externalId && this.serviceLocation) {
       const locations = await this.serviceLocation.findServiceLocations(
@@ -422,6 +422,7 @@ export class ScheduleServicesService {
           address: location.address,
           lat: location.lat,
           lng: location.lng,
+          delivery: location.delivery ?? null,
         };
       }
     }

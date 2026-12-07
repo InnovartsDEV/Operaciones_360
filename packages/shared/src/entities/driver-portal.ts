@@ -168,6 +168,12 @@ export type DriverDisposalSite = {
     lng: number | null;
 };
 
+export type DriverDeliveryPoint = {
+    address: string | null;
+    lat: number | null;
+    lng: number | null;
+};
+
 export type DriverWasteType = {
     id: string;
     name: string;
@@ -205,6 +211,7 @@ export type DriverServiceDetail = DriverServiceItem & {
     vehicleDeparted: boolean;
     collection: DriverServiceCollection | null;
     disposalSites: DriverDisposalSite[];
+    delivery: DriverDeliveryPoint | null;
     fixedRouteId: string | null;
     fixedRouteName: string | null;
     entryAt: string | null;

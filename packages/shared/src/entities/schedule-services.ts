@@ -59,6 +59,9 @@ export type ScheduleServiceDetail = {
     disposalSiteAddress: string | null;
     disposalSiteLat: number | null;
     disposalSiteLng: number | null;
+    deliveryAddress: string | null;
+    deliveryLat: number | null;
+    deliveryLng: number | null;
     fixedRouteName: string | null;
     weekdays: string[];
     expectedWaste: ScheduleExpectedWaste[];

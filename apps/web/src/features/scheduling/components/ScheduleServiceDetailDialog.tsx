@@ -141,12 +141,29 @@ export function ScheduleServiceDetailDialog({
     data?.lat != null && data?.lng != null
       ? { lat: data.lat, lng: data.lng, label: title }
       : null;
+  const usesDelivery =
+    !!data &&
+    !data.disposalSiteName &&
+    (data.deliveryAddress !== null ||
+      (data.deliveryLat !== null && data.deliveryLng !== null));
+  const destinationName = usesDelivery
+    ? "Lugar de entrega"
+    : (data?.disposalSiteName ?? null);
+  const destinationAddress = usesDelivery
+    ? (data?.deliveryAddress ?? null)
+    : (data?.disposalSiteAddress ?? null);
+  const destinationLat = usesDelivery
+    ? (data?.deliveryLat ?? null)
+    : (data?.disposalSiteLat ?? null);
+  const destinationLng = usesDelivery
+    ? (data?.deliveryLng ?? null)
+    : (data?.disposalSiteLng ?? null);
   const sitePoint: MapPoint | null =
-    data?.disposalSiteLat != null && data?.disposalSiteLng != null
+    destinationLat != null && destinationLng != null
       ? {
-          lat: data.disposalSiteLat,
-          lng: data.disposalSiteLng,
-          label: data.disposalSiteName ?? "Sitio de disposición",
+          lat: destinationLat,
+          lng: destinationLng,
+          label: destinationName ?? "Sitio de disposición",
         }
       : null;
   const rescheduledFrom =
@@ -396,13 +413,13 @@ export function ScheduleServiceDetailDialog({
                   aria-hidden="true"
                 />
                 <span className="min-w-0">
-                  {data.disposalSiteName ?? "Sin sitio de disposición"}
-                  {data.disposalSiteAddress && (
+                  {destinationName ?? "Sin sitio de disposición"}
+                  {destinationAddress && (
                     <span className="block truncate text-xs text-muted-foreground">
-                      {data.disposalSiteAddress}
+                      {destinationAddress}
                     </span>
                   )}
-                  {data.disposalSiteName && !sitePoint && (
+                  {destinationName && !sitePoint && (
                     <span className="block text-xs text-muted-foreground">
                       Sin coordenadas.
                     </span>
