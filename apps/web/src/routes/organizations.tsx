@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ORGANIZATION_MODULE_LABELS, type Organization } from '@repo/shared';
-import { AlertCircle, CheckCircle2, Eye, LifeBuoy, Pencil, Plus, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, LifeBuoy, Pencil, Plug, Plus, SlidersHorizontal } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
 import { authClient } from '../lib/auth-client';
 import { switchOrganization } from '../lib/organization';
@@ -18,6 +18,7 @@ import { requireStaffSession } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { OrganizationConfigView } from '../components/OrganizationConfigView';
 import { OrganizationConfigForm } from '../components/forms/OrganizationConfigForm';
+import { OrganizationIntegrationsForm } from '../components/forms/OrganizationIntegrationsForm';
 import { OrganizationForm, type OrganizationTarget } from '../components/forms/OrganizationForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -80,6 +81,7 @@ function OrganizationsPage() {
         config: OrganizationConfig;
     } | null>(null);
     const [viewing, setViewing] = useState<OrganizationTarget | null>(null);
+    const [integrating, setIntegrating] = useState<{ id: string; name: string; slug: string } | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [editingOrganization, setEditingOrganization] = useState<OrganizationTarget | null>(null);
     const [search, setSearch] = useState('');
@@ -135,7 +137,7 @@ function OrganizationsPage() {
         await queryClient.invalidateQueries({ queryKey: ['admin-organizations'] });
     };
 
-    const buildActions = (org: OrganizationTarget, isActive: boolean): RowAction[] => [
+    const buildActions = (org: OrganizationTarget & { slug: string }, isActive: boolean): RowAction[] => [
         ...(!isActive
             ? [
                   {
@@ -166,6 +168,11 @@ function OrganizationsPage() {
                           const { config } = configOf(org.id);
                           if (config) setConfiguring({ organization: org, config });
                       },
+                  },
+                  {
+                      label: 'Integraciones',
+                      icon: Plug,
+                      onSelect: () => setIntegrating({ id: org.id, name: org.name, slug: org.slug }),
                   },
               ]
             : []),
@@ -217,6 +224,12 @@ function OrganizationsPage() {
                             onDone={() => setConfiguring(null)}
                         />
                     )}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+
+            <ResponsiveDialog open={!!integrating} onOpenChange={(open) => !open && setIntegrating(null)}>
+                <ResponsiveDialogContent size="form">
+                    {integrating && <OrganizationIntegrationsForm key={integrating.id} organization={integrating} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 

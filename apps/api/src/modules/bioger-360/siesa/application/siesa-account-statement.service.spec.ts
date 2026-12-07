@@ -69,7 +69,7 @@ describe('SiesaAccountStatementService.carteraStatusForClient', () => {
     const result = await service.carteraStatusForClient(ORG_ID, CLIENT_ID);
 
     expect(result).toEqual({ hasOverdue: true, checkFailed: false });
-    expect(pull).toHaveBeenCalledWith('C-001');
+    expect(pull).toHaveBeenCalledWith(ORG_ID, 'C-001');
   });
 
   it('reports up to date when no row is overdue', async () => {

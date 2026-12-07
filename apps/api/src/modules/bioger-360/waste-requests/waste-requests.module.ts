@@ -1,3 +1,5 @@
+import { AdminTemplateEngineSettingsController } from './infrastructure/http/admin-template-engine-settings.controller';
+import { TemplateEngineSettingsService } from './infrastructure/template-engine/template-engine-settings.service';
 import { ClientPortalProvisioningModule } from '../client-portal/client-portal-provisioning.module';
 import { AxleConfigurationsModule } from '../../parameters/axle-configurations/axle-configurations.module';
 import { forwardRef, Module } from '@nestjs/common';
@@ -74,6 +76,7 @@ import { DeliveryWindowExpiryScheduler } from './application/delivery-window-exp
     WasteRequestNotificationSettingsController,
     WasteRequestsController,
     WasteRequestDocumentsController,
+    AdminTemplateEngineSettingsController,
   ],
   providers: [
     WasteRequestsService,
@@ -101,6 +104,7 @@ import { DeliveryWindowExpiryScheduler } from './application/delivery-window-exp
     },
     { provide: CARTERA_CHECK_PORT, useClass: LocalCarteraCheckAdapter },
     { provide: TEMPLATE_ENGINE_PORT, useClass: HttpTemplateEngineAdapter },
+    TemplateEngineSettingsService,
     {
       provide: WASTE_REQUEST_REVALIDATION_PORT,
       useExisting: WasteRequestsService,

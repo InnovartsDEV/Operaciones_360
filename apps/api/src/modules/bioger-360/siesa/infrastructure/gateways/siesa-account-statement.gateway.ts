@@ -15,13 +15,18 @@ export class SiesaAccountStatementGateway implements SiesaAccountStatementGatewa
     private readonly siesaConfig: SiesaConfigService,
   ) {}
 
-  pullAccountStatement(idUsuario: string): Promise<SiesaAccountStatementRow[]> {
+  async pullAccountStatement(
+    organizationId: string,
+    idUsuario: string,
+  ): Promise<SiesaAccountStatementRow[]> {
+    const connection = await this.siesaConfig.forOrganization(organizationId);
     return this.httpClient.request<SiesaAccountStatementRow>({
+      connection,
       method: 'GET',
       url: '',
       params: {
-        idCompania: this.siesaConfig.idCompania,
-        descripcion: this.siesaConfig.accountStatementQueryDescription,
+        idCompania: connection.idCompania,
+        descripcion: connection.accountStatementQueryDescription,
         parametros: `idusuario='${idUsuario}'`,
       },
     });

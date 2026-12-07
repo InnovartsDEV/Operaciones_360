@@ -15,13 +15,15 @@ export class SiesaClientsGateway implements SiesaClientsGatewayPort {
     private readonly siesaConfig: SiesaConfigService,
   ) {}
 
-  pullClients(): Promise<SiesaClientPayload[]> {
+  async pullClients(organizationId: string): Promise<SiesaClientPayload[]> {
+    const connection = await this.siesaConfig.forOrganization(organizationId);
     return this.httpClient.request<SiesaClientPayload>({
+      connection,
       method: 'GET',
       url: '',
       params: {
-        idCompania: this.siesaConfig.idCompania,
-        descripcion: this.siesaConfig.clientsQueryDescription,
+        idCompania: connection.idCompania,
+        descripcion: connection.clientsQueryDescription,
       },
     });
   }

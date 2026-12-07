@@ -75,7 +75,7 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
     try {
       const clients = await this.listClients(organizationId);
       if (clients.length === 0) return;
-      const results = await this.checkAll(clients);
+      const results = await this.checkAll(organizationId, clients);
       const failures = results.filter((result) => result.failed).length;
       if (failures / results.length > MAX_FAILURE_RATIO) {
         this.logger.warn(
@@ -144,7 +144,7 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
     );
     if (missing.length === 0) return snapshot.statuses;
     if (!this.isReady()) return snapshot.statuses;
-    const results = await this.checkAll(missing);
+    const results = await this.checkAll(organizationId, missing);
     const resolved = new Map(snapshot.statuses);
     for (const result of results) {
       resolved.set(result.id, result.status);
@@ -165,6 +165,7 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
   }
 
   private async checkAll(
+    organizationId: string,
     clients: { id: string; code: string }[],
   ): Promise<CheckResult[]> {
     return this.runWithConcurrency(
@@ -173,6 +174,7 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
       async (client) => {
         try {
           const rows = await this.accountStatementGateway.pullAccountStatement(
+            organizationId,
             client.code,
           );
           return {

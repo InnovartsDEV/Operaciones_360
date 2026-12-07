@@ -5,5 +5,8 @@ export const SIESA_ACCOUNT_STATEMENT_GATEWAY = Symbol(
 );
 
 export interface SiesaAccountStatementGatewayPort {
-  pullAccountStatement(idUsuario: string): Promise<SiesaAccountStatementRow[]>;
+  pullAccountStatement(
+    organizationId: string,
+    idUsuario: string,
+  ): Promise<SiesaAccountStatementRow[]>;
 }

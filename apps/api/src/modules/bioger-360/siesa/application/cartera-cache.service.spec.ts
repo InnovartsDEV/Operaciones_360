@@ -142,7 +142,7 @@ describe('CarteraCacheService', () => {
   });
 
   it('guarda la cartera consultada en Siesa y la vuelve a leer', async () => {
-    pullAccountStatement.mockImplementation((code: string) =>
+    pullAccountStatement.mockImplementation((_organizationId: string, code: string) =>
       Promise.resolve(code === 'C1' ? [overdueRow()] : [alDiaRow()]),
     );
 
@@ -173,7 +173,7 @@ describe('CarteraCacheService', () => {
     ]);
 
     expect(statuses.get('c1')).toBe('overdue');
-    expect(pullAccountStatement.mock.calls).toContainEqual(['C1']);
+    expect(pullAccountStatement.mock.calls).toContainEqual(['org-1', 'C1']);
   });
 
   it('degrada a vacío cuando redis no está disponible', async () => {

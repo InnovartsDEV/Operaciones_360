@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import type { SiesaAuthStrategyPort } from '../../domain/ports/siesa-auth-strategy.port';
-import { SiesaConfigService } from '../http/siesa-config.service';
+import type { SiesaConnectionTarget } from '../../domain/ports/siesa-http-client.port';
 
 @Injectable()
 export class SiesaConniTokenStrategy implements SiesaAuthStrategyPort {
-  constructor(private readonly siesaConfig: SiesaConfigService) {}
-
-  getAuthHeaders(): Promise<Record<string, string>> {
+  getAuthHeaders(
+    connection: SiesaConnectionTarget,
+  ): Promise<Record<string, string>> {
     return Promise.resolve({
-      ConniKey: this.siesaConfig.conniKey,
-      ConniToken: this.siesaConfig.conniToken,
+      ConniKey: connection.conniKey,
+      ConniToken: connection.conniToken,
     });
   }
 }

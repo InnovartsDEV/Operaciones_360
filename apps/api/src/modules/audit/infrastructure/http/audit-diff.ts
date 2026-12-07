@@ -4,6 +4,11 @@ export const REDACTED_KEYS = new Set([
   'currentPassword',
   'token',
   'secret',
+  'conniKey',
+  'conniToken',
+  'apiKey',
+  'aesKey',
+  'aesIv',
 ]);
 
 export const IGNORED_KEYS = new Set([

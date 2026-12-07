@@ -82,6 +82,7 @@ import { Route as PortalPesajesTripIdRouteImport } from './routes/portal/pesajes
 import { Route as PortalServiciosIndexRouteImport } from './routes/portal/servicios.index'
 import { Route as PortalServiciosServiceIdRouteImport } from './routes/portal/servicios.$serviceId'
 import { Route as PortalSolicitudesNuevaRouteImport } from './routes/portal/solicitudes.nueva'
+import { Route as PortalRegistroSlugRouteImport } from './routes/portal_.registro_.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -451,6 +452,11 @@ const PortalSolicitudesNuevaRoute = PortalSolicitudesNuevaRouteImport.update({
   path: '/solicitudes/nueva',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalRegistroSlugRoute = PortalRegistroSlugRouteImport.update({
+  id: '/portal_/registro_/$slug',
+  path: '/portal/registro/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -524,6 +530,7 @@ export interface FileRoutesByFullPath {
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
+  '/portal/registro/$slug': typeof PortalRegistroSlugRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
   '/portal/servicios/': typeof PortalServiciosIndexRoute
 }
@@ -597,6 +604,7 @@ export interface FileRoutesByTo {
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
+  '/portal/registro/$slug': typeof PortalRegistroSlugRoute
   '/conductor/rutas': typeof ConductorRutasIndexRoute
   '/portal/servicios': typeof PortalServiciosIndexRoute
 }
@@ -673,6 +681,7 @@ export interface FileRoutesById {
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
+  '/portal_/registro_/$slug': typeof PortalRegistroSlugRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
   '/portal/servicios/': typeof PortalServiciosIndexRoute
 }
@@ -750,6 +759,7 @@ export interface FileRouteTypes {
     | '/portal/pesajes/$tripId'
     | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
+    | '/portal/registro/$slug'
     | '/conductor/rutas/'
     | '/portal/servicios/'
   fileRoutesByTo: FileRoutesByTo
@@ -823,6 +833,7 @@ export interface FileRouteTypes {
     | '/portal/pesajes/$tripId'
     | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
+    | '/portal/registro/$slug'
     | '/conductor/rutas'
     | '/portal/servicios'
   id:
@@ -898,6 +909,7 @@ export interface FileRouteTypes {
     | '/portal/pesajes/$tripId'
     | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
+    | '/portal_/registro_/$slug'
     | '/conductor/rutas/'
     | '/portal/servicios/'
   fileRoutesById: FileRoutesById
@@ -956,6 +968,7 @@ export interface RootRouteChildren {
   FormsFormIdFillRoute: typeof FormsFormIdFillRoute
   FormsFormIdSubmissionsRoute: typeof FormsFormIdSubmissionsRoute
   OrdersIdEditRoute: typeof OrdersIdEditRoute
+  PortalRegistroSlugRoute: typeof PortalRegistroSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1471,6 +1484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalSolicitudesNuevaRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal_/registro_/$slug': {
+      id: '/portal_/registro_/$slug'
+      path: '/portal/registro/$slug'
+      fullPath: '/portal/registro/$slug'
+      preLoaderRoute: typeof PortalRegistroSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1587,6 +1607,7 @@ const rootRouteChildren: RootRouteChildren = {
   FormsFormIdFillRoute: FormsFormIdFillRoute,
   FormsFormIdSubmissionsRoute: FormsFormIdSubmissionsRoute,
   OrdersIdEditRoute: OrdersIdEditRoute,
+  PortalRegistroSlugRoute: PortalRegistroSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

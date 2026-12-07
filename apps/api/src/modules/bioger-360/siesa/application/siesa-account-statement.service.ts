@@ -30,7 +30,10 @@ export class SiesaAccountStatementService {
       throw new NotFoundException('Cliente no encontrado.');
     }
     await this.siesaIntegration.assertEnabled(organizationId);
-    return this.accountStatementGateway.pullAccountStatement(client.code);
+    return this.accountStatementGateway.pullAccountStatement(
+      organizationId,
+      client.code,
+    );
   }
   async carteraStatusForClient(
     organizationId: string,
@@ -46,6 +49,7 @@ export class SiesaAccountStatementService {
     }
     try {
       const rows = await this.accountStatementGateway.pullAccountStatement(
+        organizationId,
         client.code,
       );
       return { hasOverdue: hasOverdueBalance(rows), checkFailed: false };

@@ -102,6 +102,7 @@ export class LocalCarteraCheckAdapter implements CarteraCheckPort {
     }
     try {
       const rows = await this.accountStatementGateway.pullAccountStatement(
+        organizationId,
         client.code,
       );
       return {

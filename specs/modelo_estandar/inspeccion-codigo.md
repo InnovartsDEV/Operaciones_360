@@ -14,7 +14,7 @@ Medido el 2026-12-07 sobre `feat/modelo-estandar` (commit `3461e31`), en la base
 | Aislamiento por empresa | ✅ Probado (C0) | `casos/41`: 178 rutas con ids de BIOGER desde otra empresa, 0 fugas |
 | Enums | 🟡 Parcial | Nombres de tipo viejos y valores en español (E2 pedía inglés) |
 | Capa Prisma | 🟡 Parcial | Modelos renombrados; 71 campos y muchas relaciones con nombre viejo |
-| Configuración por empresa | 🟡 Parcial | Módulos, marca y flota sí; Siesa, portal, plantillas y tiquete no |
+| Configuración por empresa | ✅ Hecho (C1, C2) | Módulos, marca, flota, tiquete, registro del portal, Siesa y plantillas por empresa |
 | Textos de pantalla y correos | 🟡 Parcial | `businessTerms` en 23 archivos; ~436 textos de residuos fijos |
 | Organización del código | ❌ No estándar | Carpetas por cliente (`bioger-360`, `route-scheduling`), no por producto |
 | Vocabulario del código | ❌ No estándar | ~13.300 usos de nombres viejos contra ~1.000 nuevos |
@@ -175,7 +175,7 @@ Los tipos compartidos siguen con nombre viejo: `WasteRequest`, `ScheduledService
 |---|---|---|---|
 | Prueba de aislamiento (C0) | ✅ Hecha | Ninguno | `casos/41`; correrla en cada fase |
 | Quitar Bioger fijo (C1) | ✅ Hecho | Bajo | TRASPASO item 50 |
-| Configuración por empresa (C2) | Medio | Bajo | Siesa, portal, plantillas, tiquete |
+| Configuración por empresa (C2) | ✅ Hecho | Bajo | TRASPASO item 52 |
 | Textos genéricos | Medio | Bajo | Extender `businessTerms` a portal, conductor, báscula, correos |
 | Campos Prisma con nombre viejo | Medio | Medio | Renombre mecánico en Prisma y en su uso; la API no cambia |
 | Enums | Medio | Medio | Requiere decisión (E2 contra "no renombrar estados") |

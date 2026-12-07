@@ -1,14 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  TemplateEngineAccessError,
   TemplateEnginePayloadError,
   TemplateEngineUnavailableError,
+  type TemplateEngineContract,
+  type TemplateEngineListedTemplate,
+  type TemplateEngineNumbering,
+  type TemplateEngineValidation,
   type TemplateEngineDocumentState,
   type TemplateEngineDocumentStatus,
   type TemplateEnginePayloadField,
   type TemplateEnginePort,
   type TemplateEngineRequestedDocument,
-  type TemplateEngineTemplate,
 } from '../../domain/ports/template-engine.port';
 
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -43,24 +47,21 @@ export class HttpTemplateEngineAdapter implements TemplateEnginePort {
     return url.replace(/\/+$/, '');
   }
 
-  private get apiKey(): string {
-    const key = this.config.get<string>('TEMPLATE_ENGINE_API_KEY');
-    if (!key) {
-      throw new TemplateEngineUnavailableError(UNAVAILABLE_MESSAGE);
-    }
-    return key;
-  }
-
   private get timeoutMs(): number {
     const value = Number(this.config.get('TEMPLATE_ENGINE_TIMEOUT_MS'));
     return Number.isFinite(value) && value > 0 ? value : DEFAULT_TIMEOUT_MS;
   }
 
-  private async send(path: string, init: RequestInit = {}): Promise<Response> {
+  private async send(
+    apiKey: string,
+    path: string,
+    init: RequestInit = {},
+  ): Promise<Response> {
     const headers = new Headers(init.headers);
-    headers.set('x-api-key', this.apiKey);
+    headers.set('x-api-key', apiKey);
+    let response: Response;
     try {
-      return await fetch(`${this.baseUrl}${path}`, {
+      response = await fetch(`${this.baseUrl}${path}`, {
         ...init,
         headers,
         signal: AbortSignal.timeout(this.timeoutMs),
@@ -68,6 +69,12 @@ export class HttpTemplateEngineAdapter implements TemplateEnginePort {
     } catch {
       throw new TemplateEngineUnavailableError(UNAVAILABLE_MESSAGE);
     }
+    if (response.status === 401 || response.status === 403) {
+      throw new TemplateEngineAccessError(
+        'El motor de plantillas rechazó la llave de esta empresa. Revisa la llave en la configuración de la organización.',
+      );
+    }
+    return response;
   }
 
   private async readEnvelope<T>(response: Response): Promise<Envelope<T>> {
@@ -86,30 +93,91 @@ export class HttpTemplateEngineAdapter implements TemplateEnginePort {
     return envelope.data;
   }
 
-  async resolveByCode(code: string): Promise<TemplateEngineTemplate> {
+  async listTemplates(apiKey: string): Promise<TemplateEngineListedTemplate[]> {
+    const response = await this.send(apiKey, '/external/plantillas');
+    const data = await this.unwrap<
+      {
+        id?: string;
+        nombre?: string;
+        codigo?: string | null;
+        versionPublicada?: { numero?: number } | null;
+      }[]
+    >(response);
+    return (Array.isArray(data) ? data : [])
+      .filter((entry) => !!entry.id)
+      .map((entry) => ({
+        id: entry.id as string,
+        code: entry.codigo ?? null,
+        name: entry.nombre ?? entry.codigo ?? (entry.id as string),
+        publishedVersion: entry.versionPublicada?.numero ?? null,
+      }));
+  }
+
+  async getContract(
+    apiKey: string,
+    templateId: string,
+  ): Promise<TemplateEngineContract> {
     const response = await this.send(
-      `/external/plantillas/por-codigo/${encodeURIComponent(code)}`,
+      apiKey,
+      `/external/plantillas/${encodeURIComponent(templateId)}/contrato`,
     );
-    const data = await this.unwrap<{ id?: string; versionNumero?: number }>(
-      response,
-    );
-    if (!data.id) {
-      throw new TemplateEngineUnavailableError(UNAVAILABLE_MESSAGE);
+    if (response.status === 404) {
+      return { id: templateId, versionNumber: null, numbering: null };
     }
-    return { id: data.id, versionNumber: data.versionNumero ?? null };
+    const data = await this.unwrap<{
+      plantillaId?: string;
+      versionNumero?: number;
+      consecutivo?: { origen?: TemplateEngineNumbering };
+    }>(response);
+    return {
+      id: data.plantillaId ?? templateId,
+      versionNumber: data.versionNumero ?? null,
+      numbering: data.consecutivo?.origen ?? null,
+    };
+  }
+
+  async validatePayload(
+    apiKey: string,
+    templateId: string,
+    payload: Record<string, unknown>,
+  ): Promise<TemplateEngineValidation> {
+    const response = await this.send(
+      apiKey,
+      `/external/plantillas/${encodeURIComponent(templateId)}/validar`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload }),
+      },
+    );
+    const data = await this.unwrap<{
+      valido?: boolean;
+      errores?: RawFieldError[];
+    }>(response);
+    return {
+      valid: data.valido === true,
+      errors: (data.errores ?? []).map((entry) => ({
+        field: entry.campo ?? '',
+        message: entry.mensaje ?? '',
+      })),
+    };
   }
 
   async requestDocument(
+    apiKey: string,
     templateId: string,
-    serieCode: string,
+    serieCode: string | null,
     payload: Record<string, unknown>,
   ): Promise<TemplateEngineRequestedDocument> {
     const response = await this.send(
+      apiKey,
       `/external/plantillas/${encodeURIComponent(templateId)}/documentos`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serieCodigo: serieCode, payload }),
+        body: JSON.stringify(
+          serieCode ? { serieCodigo: serieCode, payload } : { payload },
+        ),
       },
     );
     if (response.status === 422) {
@@ -135,9 +203,11 @@ export class HttpTemplateEngineAdapter implements TemplateEnginePort {
   }
 
   async getDocumentStatus(
+    apiKey: string,
     documentId: string,
   ): Promise<TemplateEngineDocumentStatus> {
     const response = await this.send(
+      apiKey,
       `/external/documentos/${encodeURIComponent(documentId)}`,
     );
     const data = await this.unwrap<RawRequestedDocument>(response);
@@ -147,8 +217,9 @@ export class HttpTemplateEngineAdapter implements TemplateEnginePort {
     };
   }
 
-  async downloadPdf(documentId: string): Promise<Buffer> {
+  async downloadPdf(apiKey: string, documentId: string): Promise<Buffer> {
     const response = await this.send(
+      apiKey,
       `/external/documentos/${encodeURIComponent(documentId)}/archivo`,
     );
     if (!response.ok) {

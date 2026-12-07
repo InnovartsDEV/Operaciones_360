@@ -11,6 +11,24 @@ export type TemplateEngineTemplate = {
   versionNumber: number | null;
 };
 
+export type TemplateEngineNumbering = 'AUTOMATICO' | 'CONTRATO';
+
+export type TemplateEngineContract = TemplateEngineTemplate & {
+  numbering: TemplateEngineNumbering | null;
+};
+
+export type TemplateEngineListedTemplate = {
+  id: string;
+  code: string | null;
+  name: string;
+  publishedVersion: number | null;
+};
+
+export type TemplateEngineValidation = {
+  valid: boolean;
+  errors: TemplateEnginePayloadField[];
+};
+
 export type TemplateEngineRequestedDocument = {
   documentId: string;
   printedNumber: string | null;
@@ -43,13 +61,30 @@ export class TemplateEnginePayloadError extends Error {
   }
 }
 
+export class TemplateEngineAccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TemplateEngineAccessError';
+  }
+}
+
 export interface TemplateEnginePort {
-  resolveByCode(code: string): Promise<TemplateEngineTemplate>;
-  requestDocument(
+  listTemplates(apiKey: string): Promise<TemplateEngineListedTemplate[]>;
+  getContract(apiKey: string, templateId: string): Promise<TemplateEngineContract>;
+  validatePayload(
+    apiKey: string,
     templateId: string,
-    serieCode: string,
+    payload: Record<string, unknown>,
+  ): Promise<TemplateEngineValidation>;
+  requestDocument(
+    apiKey: string,
+    templateId: string,
+    serieCode: string | null,
     payload: Record<string, unknown>,
   ): Promise<TemplateEngineRequestedDocument>;
-  getDocumentStatus(documentId: string): Promise<TemplateEngineDocumentStatus>;
-  downloadPdf(documentId: string): Promise<Buffer>;
+  getDocumentStatus(
+    apiKey: string,
+    documentId: string,
+  ): Promise<TemplateEngineDocumentStatus>;
+  downloadPdf(apiKey: string, documentId: string): Promise<Buffer>;
 }

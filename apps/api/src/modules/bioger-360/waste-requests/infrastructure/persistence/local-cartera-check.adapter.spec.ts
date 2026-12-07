@@ -134,7 +134,7 @@ describe('LocalCarteraCheckAdapter', () => {
 
     const result = await adapter.check('org-1', '900123456');
 
-    expect(pullAccountStatement).toHaveBeenCalledWith('SIESA-1');
+    expect(pullAccountStatement).toHaveBeenCalledWith('org-1', 'SIESA-1');
     expect(result).toEqual({
       found: true,
       hasOverdue: false,

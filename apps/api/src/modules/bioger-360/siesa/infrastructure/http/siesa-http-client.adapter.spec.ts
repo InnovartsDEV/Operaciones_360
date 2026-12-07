@@ -1,6 +1,5 @@
 import type { HttpService } from '@nestjs/axios';
 import { SiesaHttpClientAdapter } from './siesa-http-client.adapter';
-import type { SiesaConfigService } from './siesa-config.service';
 import type { SiesaAuthStrategyPort } from '../../domain/ports/siesa-auth-strategy.port';
 
 function makeAdapter(request: jest.Mock) {
@@ -10,15 +9,18 @@ function makeAdapter(request: jest.Mock) {
       interceptors: { request: { use: jest.fn() } },
     },
   } as unknown as HttpService;
-  const siesaConfig = {
-    baseUrl: 'http://siesa.local/EjecutarConsulta',
-    timeoutMs: 60000,
-  } as unknown as SiesaConfigService;
   const authStrategy: SiesaAuthStrategyPort = {
     getAuthHeaders: jest.fn().mockResolvedValue({}),
   };
-  return new SiesaHttpClientAdapter(httpService, siesaConfig, authStrategy);
+  return new SiesaHttpClientAdapter(httpService, authStrategy);
 }
+
+const connection = {
+  baseUrl: 'http://siesa.local/EjecutarConsulta',
+  timeoutMs: 60000,
+  conniKey: 'key',
+  conniToken: 'token',
+};
 
 describe('SiesaHttpClientAdapter', () => {
   it('unwraps detalle.Table when codigo is 0', async () => {
@@ -31,7 +33,7 @@ describe('SiesaHttpClientAdapter', () => {
     });
     const adapter = makeAdapter(request);
 
-    const result = await adapter.request({ method: 'GET', url: '' });
+    const result = await adapter.request({ connection, method: 'GET', url: '' });
 
     expect(result).toEqual([{ id: '1' }]);
   });
@@ -42,7 +44,7 @@ describe('SiesaHttpClientAdapter', () => {
     });
     const adapter = makeAdapter(request);
 
-    const result = await adapter.request({ method: 'GET', url: '' });
+    const result = await adapter.request({ connection, method: 'GET', url: '' });
 
     expect(result).toEqual([]);
   });
@@ -58,7 +60,7 @@ describe('SiesaHttpClientAdapter', () => {
     const adapter = makeAdapter(request);
 
     await expect(
-      adapter.request({ method: 'GET', url: '' }),
+      adapter.request({ connection, method: 'GET', url: '' }),
     ).rejects.toMatchObject({ message: 'descripcion inválida' });
   });
 
@@ -76,7 +78,7 @@ describe('SiesaHttpClientAdapter', () => {
     });
     const adapter = makeAdapter(request);
 
-    const result = await adapter.request({ method: 'GET', url: '' });
+    const result = await adapter.request({ connection, method: 'GET', url: '' });
 
     expect(result).toEqual([]);
   });

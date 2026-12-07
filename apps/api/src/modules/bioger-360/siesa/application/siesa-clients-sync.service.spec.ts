@@ -91,9 +91,11 @@ describe('SiesaClientsSyncService', () => {
         ...repository,
       } as ClientRepositoryPort,
       {
-        clientNitField: undefined,
+        forOrganization: jest
+          .fn()
+          .mockResolvedValue({ clientNitField: undefined }),
         ...config,
-      } as SiesaConfigService,
+      } as unknown as SiesaConfigService,
       {
         // Siesa activo para la organización, como Bioger hoy.
         assertEnabled: jest.fn().mockResolvedValue(undefined),

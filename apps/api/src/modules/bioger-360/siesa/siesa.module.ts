@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { ClientsModule } from '../clients/clients.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
 import { SiesaController } from './infrastructure/http/siesa.controller';
+import { AdminSiesaSettingsController } from './infrastructure/http/admin-siesa-settings.controller';
 import { SiesaCoreModule } from './siesa-core.module';
 import { CarteraCacheModule } from './cartera-cache.module';
 import { SiesaClientsSyncService } from './application/siesa-clients-sync.service';
@@ -15,7 +16,7 @@ import { SiesaAccountStatementService } from './application/siesa-account-statem
     ClientsModule,
     forwardRef(() => WasteRequestsModule),
   ],
-  controllers: [SiesaController],
+  controllers: [SiesaController, AdminSiesaSettingsController],
   providers: [
     SiesaClientsSyncService,
     SiesaClientsSyncScheduler,

@@ -218,6 +218,7 @@ model Organization {
 /// Sistemas externos que una organización puede conectar. Todos son opcionales.
 enum IntegrationProvider {
   SIESA
+  TEMPLATE_ENGINE
 }
 
 /// Integración de una organización con un sistema externo (modelo estándar, dominio 1).
@@ -227,7 +228,7 @@ model OrganizationIntegration {
   organizationId    String              @map("organization_id") @db.Uuid
   provider          IntegrationProvider
   enabled           Boolean             @default(true)
-  /// Ajustes no secretos del proveedor. Las credenciales siguen en variables de entorno.
+  /// Ajustes del proveedor; las credenciales van cifradas con INTEGRATIONS_SECRET_KEY.
   config            Json                @default("{}")
   lastSyncSuccessAt DateTime?           @map("last_sync_success_at") @db.Timestamptz(3)
   lastSyncErrorAt   DateTime?           @map("last_sync_error_at") @db.Timestamptz(3)

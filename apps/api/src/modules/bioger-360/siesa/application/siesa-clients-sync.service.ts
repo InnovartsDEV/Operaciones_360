@@ -62,8 +62,11 @@ export class SiesaClientsSyncService {
   async pullClients(organizationId: string): Promise<Client[]> {
     await this.siesaSyncHealth.assertEnabled(organizationId);
     let payloads: SiesaClientPayload[];
+    let nitField: string | undefined;
     try {
-      payloads = await this.siesaClientsGateway.pullClients();
+      nitField = (await this.siesaConfig.forOrganization(organizationId))
+        .clientNitField;
+      payloads = await this.siesaClientsGateway.pullClients(organizationId);
     } catch (error) {
       await this.siesaSyncHealth.recordFailure(
         organizationId,
@@ -77,7 +80,11 @@ export class SiesaClientsSyncService {
     const clients: Client[] = [];
     for (const payload of payloads) {
       try {
-        const { client } = await this.upsertFromSiesa(organizationId, payload);
+        const { client } = await this.upsertFromSiesa(
+          organizationId,
+          payload,
+          nitField,
+        );
         clients.push(client);
       } catch (error) {
         this.logger.warn(
@@ -131,8 +138,9 @@ export class SiesaClientsSyncService {
   private async upsertFromSiesa(
     organizationId: string,
     payload: SiesaClientPayload,
+    nitField: string | undefined,
   ): Promise<{ client: Client; newlyVerified: boolean }> {
-    const coreFields = this.toClientFields(payload);
+    const coreFields = this.toClientFields(payload, nitField);
     const existing =
       (await this.clientRepository.findByCode(
         organizationId,
@@ -167,8 +175,11 @@ export class SiesaClientsSyncService {
     return candidate && !candidate.siesaVerified ? candidate : null;
   }
 
-  private toClientFields(payload: SiesaClientPayload): SiesaClientFields {
-    const nitRaw = this.resolveNit(payload);
+  private toClientFields(
+    payload: SiesaClientPayload,
+    nitField: string | undefined,
+  ): SiesaClientFields {
+    const nitRaw = this.resolveNit(payload, nitField);
     const document = nitRaw || payload.id;
     return {
       code: payload.id,
@@ -187,8 +198,10 @@ export class SiesaClientsSyncService {
     };
   }
 
-  private resolveNit(payload: SiesaClientPayload): string {
-    const field = this.siesaConfig.clientNitField;
+  private resolveNit(
+    payload: SiesaClientPayload,
+    field: string | undefined,
+  ): string {
     if (!field) return '';
     const value = payload[field];
     return typeof value === 'string' ? value : '';

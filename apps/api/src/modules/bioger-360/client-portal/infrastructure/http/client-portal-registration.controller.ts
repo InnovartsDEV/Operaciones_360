@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import { ClientPortalRegistrationService } from '../../application/client-portal-registration.service';
@@ -14,5 +14,19 @@ export class ClientPortalRegistrationController {
   @Post()
   register(@Body() dto: ClientPortalRegisterDto) {
     return this.service.register(dto);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @Get(':slug')
+  findOrganization(@Param('slug') slug: string) {
+    return this.service.findRegistrationOrganization(slug);
+  }
+
+  @Post(':slug')
+  registerInOrganization(
+    @Param('slug') slug: string,
+    @Body() dto: ClientPortalRegisterDto,
+  ) {
+    return this.service.register(dto, slug);
   }
 }

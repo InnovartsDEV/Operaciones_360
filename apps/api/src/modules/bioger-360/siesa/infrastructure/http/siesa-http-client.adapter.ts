@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import {
   isSiesaNoRecordsFoundError,
@@ -14,31 +14,18 @@ import type {
   SiesaRequestConfig,
 } from '../../domain/ports/siesa-http-client.port';
 import type { SiesaQueryResponse } from '../../domain/entities/siesa-client.entity';
-import { SiesaConfigService } from './siesa-config.service';
 
 @Injectable()
-export class SiesaHttpClientAdapter
-  implements SiesaHttpClientPort, OnModuleInit
-{
+export class SiesaHttpClientAdapter implements SiesaHttpClientPort {
   constructor(
     private readonly httpService: HttpService,
-    private readonly siesaConfig: SiesaConfigService,
     @Inject(SIESA_AUTH_STRATEGY)
     private readonly authStrategy: SiesaAuthStrategyPort,
   ) {}
 
-  onModuleInit() {
-    this.httpService.axiosRef.interceptors.request.use(async (config) => {
-      const headers = await this.authStrategy.getAuthHeaders();
-      for (const [name, value] of Object.entries(headers)) {
-        config.headers.set(name, value);
-      }
-      return config;
-    });
-  }
-
   async request<T>(config: SiesaRequestConfig): Promise<T[]> {
-    const url = `${this.siesaConfig.baseUrl}${config.url}`;
+    const url = `${config.connection.baseUrl}${config.url}`;
+    const headers = await this.authStrategy.getAuthHeaders(config.connection);
     try {
       const response = await this.httpService.axiosRef.request<
         SiesaQueryResponse<T>
@@ -47,7 +34,8 @@ export class SiesaHttpClientAdapter
         url,
         params: config.params,
         data: config.data,
-        timeout: this.siesaConfig.timeoutMs,
+        headers,
+        timeout: config.connection.timeoutMs,
       });
       const body = response.data;
       if (body.codigo !== 0) {

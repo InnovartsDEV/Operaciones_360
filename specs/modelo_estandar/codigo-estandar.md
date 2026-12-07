@@ -113,6 +113,33 @@ Portería y citas de muelle no existen hoy como función: no se crea un interrup
 
 **Pruebas:** un caso nuevo prende y apaga cada servicio en una empresa de prueba y comprueba cada regla de la tabla; BIOGER con todo prendido debe dar lo mismo que hoy (casos 05 a 41).
 
+### 3.3 Diseño de C2 (2026-12-07, aprobado, hecho: TRASPASO item 52)
+
+Decisiones del dueño: (1) sin transición: todo es local; las credenciales de cada servidor las configura el dueño después, así que el código ya no lee las 9 variables `SIESA_*` de conexión. (2) Empresa sin plantillas: la cotización se bloquea con un mensaje que pide configurarlas, y la integración con el motor de plantillas queda completa (abajo). (3) Solo el superadmin edita Siesa y plantillas.
+
+**a) Portal de autorregistro por empresa**
+- Hoy: `POST /api/client-portal/register` crea clientes solo en la empresa de `CLIENT_PORTAL_ORG_SLUG`.
+- Nuevo: enlace por empresa `/portal/registro/<slug>` en la web y `POST /api/client-portal/organizations/<slug>/register` en la API. Una ruta pública devuelve nombre y logo de la empresa para la página. Si la empresa no existe o no tiene Portal de clientes: 404.
+- El enlace viejo `/portal/registro` sigue funcionando con `CLIENT_PORTAL_ORG_SLUG` (BIOGER), para no romper enlaces ya enviados.
+- Error encontrado: al registrarse, el documento se busca en **todas** las empresas. Un cliente de BIOGER no podría registrarse en otra empresa, y la respuesta deja ver que el documento existe en otra. Se corrige: solo se busca en la empresa del enlace.
+
+**b) Credenciales de Siesa por empresa (P5)**
+- Hoy: 9 variables `SIESA_*` (URL, compañía, ConniKey, ConniToken, consultas, campo NIT, tiempo de espera) valen para todas las empresas. Las 4 que eligen implementación (`SIESA_AUTH_STRATEGY`, `SIESA_HTTP_CLIENT`, `*_GATEWAY`) siguen globales.
+- Nuevo: se guardan en `organization_integrations.config` de cada empresa. ConniKey y ConniToken van cifrados (AES-256-GCM) con una llave nueva del servidor, `INTEGRATIONS_SECRET_KEY`. La pantalla nunca muestra los secretos, solo "••••••", como la llave del agente de báscula.
+- Las consultas a Siesa reciben la empresa (hoy no la reciben) y leen su configuración.
+- Pantalla: en Configurar organización (superadmin), sección "Siesa": activar o desactivar, y los campos de conexión.
+
+**c) Plantillas de cotización y contrato por empresa**
+- Hoy: códigos fijos `COTIZACION_PAB`, `CONTRATO_CICLO_COMPLETO`, `CONTRATO_DISPOSICION_FINAL` con sus series (`COT-`, `BIO-`).
+- Nuevo, integración completa con el motor de plantillas (sus rutas `external/plantillas`, `…/contrato`, `…/validar`):
+  - Cada empresa tiene su propia llave del motor (aplicación externa del motor), guardada cifrada. Con ella el motor solo le muestra sus plantillas. La URL del motor sigue global.
+  - En Configurar organización → "Plantillas", el superadmin carga la lista de plantillas que esa llave puede usar y elige una para cotización, otra para contrato con transporte y otra para contrato sin transporte, con su serie (obligatoria cuando la plantilla numera sola).
+  - Botón "Probar": arma el contenido de una cotización de ejemplo y lo valida contra cada plantilla elegida; muestra los campos que faltan o sobran.
+  - Al cotizar: sin plantillas configuradas, 422 con "Configura las plantillas de cotización y contrato…". Antes de generar se valida el contenido; si no cumple, 422 con los campos.
+  - Se elimina `TEMPLATE_ENGINE_API_KEY` global y los códigos fijos dejan de usarse para elegir plantilla (siguen como nombre del formato de datos).
+
+**Pruebas:** un caso nuevo con dos empresas: registro por enlace de cada una, credenciales distintas (sin llamar a Siesa real: se comprueba qué configuración se usa) y plantillas distintas.
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.
@@ -121,7 +148,7 @@ Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles e
 |---|---|---|---|
 | **C0** ✅ | Prueba de aislamiento (hecha el 2026-12-07, `casos/41`, 0 fugas en 178 rutas): segunda empresa de prueba con datos propios; cada `GET`/`PATCH`/`DELETE` por id de la otra empresa debe responder 404. Revisar las 20 consultas solo por id | Bajo | No (si aparece una fuga, se corrige y se reporta) |
 | **C1** ✅ | Quitar Bioger del código (hecho el 2026-12-07, TRASPASO item 50): textos con el nombre de la empresa activa, `owner: 'bioger'` → `'own'` (aceptando `'bioger'` un tiempo), tiquete de báscula desde la marca de la empresa | Bajo | Solo `owner` admite `'own'` |
-| **C2** | Configuración por empresa: autorregistro del portal por slug en la URL (`/portal/:slug/registro`, `CLIENT_PORTAL_ORG_SLUG` queda como valor por defecto), credenciales de Siesa en `organization_integrations` cifradas (P5), códigos de plantilla por empresa | Medio | Rutas nuevas, las viejas siguen |
+| **C2** ✅ | Configuración por empresa: autorregistro del portal por slug en la URL (`/portal/:slug/registro`, `CLIENT_PORTAL_ORG_SLUG` queda como valor por defecto), credenciales de Siesa en `organization_integrations` cifradas (P5), códigos de plantilla por empresa | Medio | Rutas nuevas, las viejas siguen |
 | **C3** | Contexto de empresa por petición (AsyncLocalStorage) y extensión de Prisma que exige `organization_id` en los modelos de empresa; falla en pruebas si una consulta no lo trae | Medio | No |
 | **C4** ✅ | Servicios POM y YMS que se prenden uno a uno (§3.1), BIOGER con todos; `RESOURCE_MODULE` y menú los usan. Ningún servicio bloquea a otro: si falta el que da un dato, el que lo pide sigue funcionando sin él | Medio | Solo el catálogo de servicios |
 | **C5** | Mover código de la API a la estructura destino, sin cambiar comportamiento, y renombrar sus rutas a nombres estándar (K-E): primero lo de residuos (sacar sus reglas de `waste-requests.service.ts`), luego `pom`, `yms`, `tms`. Las rutas viejas quedan como alias temporales. Prueba de arquitectura | Alto por tamaño, bajo por lógica | Sí: rutas nuevas, las viejas como alias |

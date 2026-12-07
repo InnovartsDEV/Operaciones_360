@@ -31,10 +31,15 @@ import {
 } from '../domain/ports/waste-request-document.repository.port';
 import {
   TEMPLATE_ENGINE_PORT,
+  TemplateEngineAccessError,
   TemplateEnginePayloadError,
   TemplateEngineUnavailableError,
   type TemplateEnginePort,
 } from '../domain/ports/template-engine.port';
+import {
+  TemplateEngineSettingsService,
+  type TemplateEngineCredentials,
+} from '../infrastructure/template-engine/template-engine-settings.service';
 import {
   QUOTE_TEMPLATE_PAYLOAD_BUILDERS,
   missingClientContractFields,
@@ -82,7 +87,46 @@ export class QuoteDocumentGenerationService {
     @Inject(WASTE_REQUEST_DOCUMENT_REPOSITORY)
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
     private readonly fileStorage: FileStorageService,
+    private readonly templateSettings: TemplateEngineSettingsService,
   ) {}
+
+  private async credentialsFor(
+    organizationId: string,
+    codes: SystemTemplateCode[],
+  ): Promise<TemplateEngineCredentials> {
+    return this.templateSettings.credentials(
+      organizationId,
+      codes.map((code) => SYSTEM_TEMPLATES[code].operation),
+    );
+  }
+
+  private selectedFor(credentials: TemplateEngineCredentials, code: SystemTemplateCode) {
+    const selected = credentials.templates[SYSTEM_TEMPLATES[code].operation];
+    if (!selected) {
+      throw new UnprocessableEntityException(
+        'Configura las plantillas de cotización y contrato de esta empresa antes de cotizar.',
+      );
+    }
+    return selected;
+  }
+
+  private async assertPayloadFits(
+    credentials: TemplateEngineCredentials,
+    templateId: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const validation = await this.templateEngine.validatePayload(
+      credentials.apiKey,
+      templateId,
+      payload,
+    );
+    if (!validation.valid) {
+      throw new TemplateEnginePayloadError(
+        'El contenido no cumple la plantilla.',
+        validation.errors,
+      );
+    }
+  }
 
   templateCodesFor(requiresTransport: boolean): SystemTemplateCode[] {
     return [
@@ -120,6 +164,7 @@ export class QuoteDocumentGenerationService {
     const { wasteRequest, client } = input;
     const codes = this.templateCodesFor(wasteRequest.requiresTransport);
     this.assertClientData(client, wasteRequest, codes);
+    const credentials = await this.credentialsFor(wasteRequest.organizationId, codes);
 
     const today = isoDate(bogotaTodayDate());
     const deadline = Date.now() + TEMPLATE_ENGINE_TIMEOUT_MS;
@@ -129,7 +174,7 @@ export class QuoteDocumentGenerationService {
       const requested: RequestedDocument[] = [];
       let quoteNumber: string | null = null;
       for (const code of codes) {
-        const template = await this.templateEngine.resolveByCode(code);
+        const selected = this.selectedFor(credentials, code);
         const payload = QUOTE_TEMPLATE_PAYLOAD_BUILDERS[code]({
           wasteRequest,
           client,
@@ -140,8 +185,9 @@ export class QuoteDocumentGenerationService {
           quoteNumber,
         });
         const document = await this.templateEngine.requestDocument(
-          template.id,
-          SYSTEM_TEMPLATES[code].serie,
+          credentials.apiKey,
+          selected.templateId,
+          selected.serie,
           payload,
         );
         if (isQuoteTemplate(code)) {
@@ -160,10 +206,13 @@ export class QuoteDocumentGenerationService {
       }
       generated = await Promise.all(
         requested.map(async (entry) => {
-          await this.waitUntilGenerated(entry.documentId, deadline);
+          await this.waitUntilGenerated(credentials.apiKey, entry.documentId, deadline);
           return {
             ...entry,
-            pdf: await this.templateEngine.downloadPdf(entry.documentId),
+            pdf: await this.templateEngine.downloadPdf(
+              credentials.apiKey,
+              entry.documentId,
+            ),
           };
         }),
       );
@@ -189,31 +238,38 @@ export class QuoteDocumentGenerationService {
     const { wasteRequest, client } = input;
     const codes = this.templateCodesFor(wasteRequest.requiresTransport);
     this.assertClientData(client, wasteRequest, codes);
+    const credentials = await this.credentialsFor(wasteRequest.organizationId, codes);
     const today = isoDate(bogotaTodayDate());
 
     try {
       return await Promise.all(
         codes.map(async (code) => {
-          const template = await this.templateEngine.resolveByCode(code);
+          const selected = this.selectedFor(credentials, code);
+          const template = await this.templateEngine.getContract(
+            credentials.apiKey,
+            selected.templateId,
+          );
           if (template.versionNumber === null) {
             throw new TemplateEngineUnavailableError(
-              `La plantilla ${code} no tiene una versión publicada.`,
+              `La plantilla ${selected.name ?? selected.templateId} no tiene una versión publicada.`,
             );
           }
+          const payload = QUOTE_TEMPLATE_PAYLOAD_BUILDERS[code]({
+            wasteRequest,
+            client,
+            breakdown: input.breakdown,
+            today,
+            contract: input.contract,
+            billingUnitNames: input.billingUnitNames,
+            quoteNumber: QUOTE_PREVIEW_NUMBER,
+          });
+          await this.assertPayloadFits(credentials, template.id, payload);
           return {
             templateCode: code,
             label: isQuoteTemplate(code) ? 'Cotización' : 'Contrato',
             templateId: template.id,
             versionNumber: template.versionNumber,
-            payload: QUOTE_TEMPLATE_PAYLOAD_BUILDERS[code]({
-              wasteRequest,
-              client,
-              breakdown: input.breakdown,
-              today,
-              contract: input.contract,
-              billingUnitNames: input.billingUnitNames,
-              quoteNumber: QUOTE_PREVIEW_NUMBER,
-            }),
+            payload,
           };
         }),
       );
@@ -252,11 +308,15 @@ export class QuoteDocumentGenerationService {
   }
 
   private async waitUntilGenerated(
+    apiKey: string,
     documentId: string,
     deadline: number,
   ): Promise<void> {
     for (;;) {
-      const status = await this.templateEngine.getDocumentStatus(documentId);
+      const status = await this.templateEngine.getDocumentStatus(
+        apiKey,
+        documentId,
+      );
       if (status.state === 'GENERADO') return;
       if (status.state === 'ERROR' || status.state === 'ANULADO') {
         throw new TemplateEngineUnavailableError(
@@ -311,6 +371,9 @@ export class QuoteDocumentGenerationService {
         message: `Los datos de la cotización o del contrato no cumplen la plantilla (${detail}). Corrígelos e intenta de nuevo.`,
         fields: error.fields,
       });
+    }
+    if (error instanceof TemplateEngineAccessError) {
+      return new UnprocessableEntityException(error.message);
     }
     if (error instanceof TemplateEngineUnavailableError) {
       this.logger.error(`Template engine: ${error.message}`);

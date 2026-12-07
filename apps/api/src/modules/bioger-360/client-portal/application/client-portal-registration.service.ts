@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -10,8 +11,10 @@ import { AuthService } from '@thallesp/nestjs-better-auth';
 import { APIError } from 'better-auth/api';
 import {
   normalizeDocumentNumber,
+  parseBranding,
   type ClientPortalRegister,
 } from '@repo/shared';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { initialSiesaVerified } from '../../siesa/application/siesa-sync-health.service';
 import type { Auth } from '../../../../lib/Auth';
@@ -26,12 +29,20 @@ export class ClientPortalRegistrationService {
     private readonly config: ConfigService,
   ) {}
 
-  private async resolveOrganization() {
-    const slug = this.config.get<string>('CLIENT_PORTAL_ORG_SLUG');
-    const organization = slug
-      ? await this.prisma.organization.findUnique({ where: { slug } })
+  private async resolveOrganization(slug?: string) {
+    const target = slug?.trim() || this.config.get<string>('CLIENT_PORTAL_ORG_SLUG');
+    const organization = target
+      ? await this.prisma.organization.findUnique({ where: { slug: target } })
       : null;
-    if (!organization) {
+    const portalEnabled = organization
+      ? await isModuleEnabled(this.prisma, organization.id, 'CUSTOMER_PORTAL')
+      : false;
+    if (!organization || !portalEnabled) {
+      if (slug) {
+        throw new NotFoundException(
+          'Esta empresa no tiene registro de clientes en el portal.',
+        );
+      }
       throw new ServiceUnavailableException(
         'El registro de clientes no está disponible en este momento.',
       );
@@ -39,8 +50,24 @@ export class ClientPortalRegistrationService {
     return organization;
   }
 
-  async register(dto: ClientPortalRegister): Promise<{ email: string }> {
-    const organization = await this.resolveOrganization();
+  async findRegistrationOrganization(slug: string): Promise<{
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+  }> {
+    const organization = await this.resolveOrganization(slug);
+    return {
+      name: organization.name,
+      slug: organization.slug,
+      logoUrl: parseBranding(organization.metadata).logoUrl,
+    };
+  }
+
+  async register(
+    dto: ClientPortalRegister,
+    slug?: string,
+  ): Promise<{ email: string }> {
+    const organization = await this.resolveOrganization(slug);
     const document = dto.documentNumber.trim();
     const documentNumber = normalizeDocumentNumber(document);
     if (!documentNumber) {
@@ -49,11 +76,12 @@ export class ClientPortalRegistrationService {
 
     const existingClient = await this.prisma.client.findFirst({
       where: {
+        organizationId: organization.id,
         OR: [
           { document },
           { document: documentNumber },
-          { organizationId: organization.id, documentNumber, deletedAt: null },
-          { organizationId: organization.id, code: documentNumber },
+          { documentNumber, deletedAt: null },
+          { code: documentNumber },
         ],
       },
       select: { id: true },
