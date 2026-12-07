@@ -13,7 +13,7 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { ApiResponseDto } from '../../../../../common/res/response';
 import { RouteScheduleService } from '../../application/route-schedule.service';
 import { PlannedRouteService } from '../../application/planned-route.service';

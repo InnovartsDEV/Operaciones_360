@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AuditModule } from '../../audit/audit.module';
+import { AuditModule } from '../../core/audit/audit.module';
 import { WeighingSettingsService } from './application/weighing-settings.service';
 import { WeighingSettingsController } from './infrastructure/http/weighing-settings.controller';
 

@@ -18,7 +18,7 @@ import {
   type TemplateEngineTestResult,
   type UpdateTemplateEngineSettings,
 } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import {
   openSecret,
   sealSecret,

@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { CreateGenerator } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { ClientGeneratorsService } from '../../../route-scheduling/fleets/client-generators/application/client-generators.service';
 
 @Injectable()

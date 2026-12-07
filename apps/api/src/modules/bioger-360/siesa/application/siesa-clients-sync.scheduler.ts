@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { SiesaClientsSyncService } from './siesa-clients-sync.service';
 import { SiesaSyncHealthService } from './siesa-sync-health.service';
 

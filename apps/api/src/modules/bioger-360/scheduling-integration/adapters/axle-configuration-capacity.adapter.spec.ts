@@ -1,6 +1,6 @@
 import { AxleConfigurationCapacityAdapter } from './axle-configuration-capacity.adapter';
 import { invalidateOrganizationModules } from '../../../../lib/organization-modules';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { Vehicle } from '../../../route-scheduling/vehicles/domain/entities/vehicle.entity';
 
 function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {

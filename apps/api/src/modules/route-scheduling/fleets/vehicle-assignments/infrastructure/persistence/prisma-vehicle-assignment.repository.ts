@@ -3,7 +3,7 @@ import type {
   CreateVehicleAssignment,
   UpdateVehicleAssignment,
 } from '@repo/shared';
-import { PrismaService } from '../../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../../platform/prisma/prisma.service';
 import { VehicleAssignment } from '../../domain/entities/vehicle-assignment.entity';
 import { VehicleAssignmentRepositoryPort } from '../../domain/ports/vehicle-assignment.repository.port';
 

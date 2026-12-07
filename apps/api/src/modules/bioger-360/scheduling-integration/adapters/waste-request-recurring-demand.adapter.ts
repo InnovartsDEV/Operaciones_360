@@ -3,7 +3,7 @@ import {
   ORDER_PICKUP_SELECT,
   orderPickupFields,
 } from '../../../../lib/order-pickup';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type {
   ClientRecurringReference,
   RecurringDemandPort,

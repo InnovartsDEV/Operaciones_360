@@ -5,10 +5,10 @@ import {
   WASTE_REQUEST_CATALOG_CODES,
   type WasteRequestCatalogs as SharedWasteRequestCatalogs,
 } from '@repo/shared';
-import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
-import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
-import { ParametersService } from '../../../parameters/application/parameters.service';
-import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import type { Parameter } from '../../../core/parameters/domain/entities/parameter.entity';
+import type { ParameterType } from '../../../core/parameters/domain/entities/parameter-type.entity';
+import { ParametersService } from '../../../core/parameters/application/parameters.service';
+import { ParameterTypesService } from '../../../core/parameters/application/parameter-types.service';
 import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
 import { mimeTypeForPath } from '../../../../common/storage/mime-types';
 import {

@@ -6,7 +6,7 @@ import {
   type UpdateWasteType,
   type WasteTypeListQuery,
 } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import {
   WITH_WASTE_PROFILE,
   createWasteProfile,

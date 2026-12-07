@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { DisposalSitesModule } from '../../parameters/disposal-sites/disposal-sites.module';
-import { ZonesModule } from '../../parameters/zones/zones.module';
+import { ZonesModule } from '../../core/zones/zones.module';
 import { DriversModule } from '../fleets/drivers/drivers.module';
 import { VehicleAssignmentsModule } from '../fleets/vehicle-assignments/vehicle-assignments.module';
-import { AuditModule } from '../../audit/audit.module';
+import { AuditModule } from '../../core/audit/audit.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FixedRoutesController } from './infrastructure/http/fixed-routes.controller';
 import { RouteScheduleController } from './infrastructure/http/route-schedule.controller';

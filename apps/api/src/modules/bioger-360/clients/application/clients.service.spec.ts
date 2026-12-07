@@ -8,7 +8,7 @@ import type {
   ClientBasicInfo,
   ClientPage,
 } from '../domain/ports/client.repository.port';
-import type { MemberRepositoryPort } from '../../../members/domain/ports/member.repository.port';
+import type { MemberRepositoryPort } from '../../../core/members/domain/ports/member.repository.port';
 import type { ClientPortalProvisioningPort } from '../../waste-requests/domain/ports/client-portal-provisioning.port';
 import type { Client } from '../domain/entities/client.entity';
 

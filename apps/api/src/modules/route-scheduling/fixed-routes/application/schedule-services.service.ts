@@ -45,7 +45,7 @@ import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
 import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
 import type { VehicleAssignment } from '../../fleets/vehicle-assignments/domain/entities/vehicle-assignment.entity';
-import { ZonesService } from '../../../parameters/zones/application/zones.service';
+import { ZonesService } from '../../../core/zones/application/zones.service';
 import { DisposalSitesService } from '../../../parameters/disposal-sites/application/disposal-sites.service';
 import { RouteScheduleService } from './route-schedule.service';
 import { ServiceAddressResolver } from './service-address.resolver';

@@ -6,7 +6,7 @@ import {
   TARIFF_GENERATION_PENDING_MESSAGE,
   type TariffGenerationPending,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { asItemUnit } from '../../../../lib/tariff-rows';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';

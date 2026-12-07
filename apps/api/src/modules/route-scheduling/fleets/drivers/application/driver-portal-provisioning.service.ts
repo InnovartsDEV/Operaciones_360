@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '@thallesp/nestjs-better-auth';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import type { Auth } from '../../../../../lib/Auth';
 import { createResetPasswordLink } from '../../../../../lib/reset-password-link';
 import { getSystemSettings } from '../../../../../lib/system-settings-cache';

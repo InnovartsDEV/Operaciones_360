@@ -14,7 +14,7 @@ import {
   type ListDeliveryProposalsQuery,
   type WeekdayCode,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 import { ClientRecurringDeliveriesService } from '../../../route-scheduling/fixed-routes/application/client-recurring-deliveries.service';
 import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';

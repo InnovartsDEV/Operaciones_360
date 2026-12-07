@@ -1,7 +1,7 @@
 import { forwardRef, Global, Module } from '@nestjs/common';
 import { ClientsModule } from '../clients/clients.module';
 import { TreatmentsModule } from '../treatments/treatments.module';
-import { MailModule } from '../../mail/mail.module';
+import { MailModule } from '../../platform/mail/mail.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
 import { SERVICE_COMPLETION_PORT } from '../../route-scheduling/domain/ports/service-completion.port';
 import { WasteRequestCompletionAdapter } from './adapters/waste-request-completion.adapter';

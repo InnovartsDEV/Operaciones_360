@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import type { CollectionEvidence, WeighingTripEvidence } from '@repo/shared';
 import { FileStorageService } from '../../../../common/storage/file-storage.service';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,

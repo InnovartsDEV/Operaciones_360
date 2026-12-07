@@ -5,7 +5,7 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { WasteRequestNotificationsService } from '../../application/waste-request-notifications.service';
 import { UpdateWasteRequestNotificationSettingsDto } from './dto/waste-request-notification-settings.dto';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';

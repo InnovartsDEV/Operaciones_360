@@ -5,14 +5,14 @@ import {
   type UpdateWasteRequestNotificationSettings,
   type WasteRequestProgressNotice,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   MAIL_PORT,
   type MailPort,
   type QuotationReadyBreakdown,
   type QuotationReadyCreditStudy,
   type QuotationReadyDocumentLink,
-} from '../../../mail/domain/ports/mail.port';
+} from '../../../platform/mail/domain/ports/mail.port';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 
 @Injectable()

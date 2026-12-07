@@ -1,7 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MAIL_PORT, type MailPort } from '../../../mail/domain/ports/mail.port';
-import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  MAIL_PORT,
+  type MailPort,
+} from '../../../platform/mail/domain/ports/mail.port';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type {
   CollectionNotificationPort,
   CollectionRecordedNotification,

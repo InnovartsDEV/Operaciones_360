@@ -1,4 +1,7 @@
-import type { DisposalTripTicketStage, ResolvedTicketHeader } from '@repo/shared';
+import type {
+  DisposalTripTicketStage,
+  ResolvedTicketHeader,
+} from '@repo/shared';
 
 export type { DisposalTripTicketStage };
 

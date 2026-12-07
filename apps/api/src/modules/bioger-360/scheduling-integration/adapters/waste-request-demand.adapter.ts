@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { convertQuantity } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { ExclusiveDemandPort } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
 
 @Injectable()

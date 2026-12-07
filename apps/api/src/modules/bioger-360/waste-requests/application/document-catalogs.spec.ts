@@ -4,10 +4,10 @@ import {
   DONDE_SE_VE_VALUES,
   isSupportDocument,
 } from '@repo/shared';
-import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
-import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
-import type { ParametersService } from '../../../parameters/application/parameters.service';
-import type { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import type { Parameter } from '../../../core/parameters/domain/entities/parameter.entity';
+import type { ParameterType } from '../../../core/parameters/domain/entities/parameter-type.entity';
+import type { ParametersService } from '../../../core/parameters/application/parameters.service';
+import type { ParameterTypesService } from '../../../core/parameters/application/parameter-types.service';
 import {
   deriveDocumentCatalogs,
   effectiveCuando,

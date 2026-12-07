@@ -12,7 +12,7 @@ import type {
   TripCrewMember as PrismaScheduledServiceCrewMember,
   TripStopLine as PrismaScheduledServiceWasteType,
 } from '@prisma/client';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import {
   RouteExclusion,
   ScheduledService,

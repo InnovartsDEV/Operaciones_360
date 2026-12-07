@@ -21,7 +21,7 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { WasteRequestDisplayStatus } from '@repo/shared';
 import type { Response } from 'express';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { ApiResponseDto } from '../../../../../common/res/response';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { WasteRequestsService } from '../../application/waste-requests.service';

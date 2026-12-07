@@ -16,7 +16,7 @@ import {
   type DeliveryWindowStatus,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { ScheduledServiceNumberService } from '../../fixed-routes/application/scheduled-service-number.service';
 import { upsertResultInTx } from '../../fixed-routes/infrastructure/persistence/prisma-scheduled-service-result.repository';
 import { nextRequestSequence } from '../../fixed-routes/infrastructure/persistence/request-sequence';

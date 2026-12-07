@@ -65,7 +65,7 @@ import {
 import {
   ZONE_REPOSITORY,
   type ZoneRepositoryPort,
-} from '../../../parameters/zones/domain/ports/zone.repository.port';
+} from '../../../core/zones/domain/ports/zone.repository.port';
 import {
   DRIVER_REPOSITORY,
   type DriverRepositoryPort,

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { TreatmentsService } from '../../treatments/application/treatments.service';
 import type { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
 import type { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';

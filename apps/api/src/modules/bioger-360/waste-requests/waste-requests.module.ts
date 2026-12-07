@@ -9,11 +9,11 @@ import { SiesaModule } from '../siesa/siesa.module';
 import { RouteSchedulingModule } from '../../route-scheduling/route-scheduling.module';
 import { TariffsModule } from '../tariffs/tariffs.module';
 import { TreatmentsModule } from '../treatments/treatments.module';
-import { ParametersModule } from '../../parameters/parameters.module';
+import { ParametersModule } from '../../core/parameters/parameters.module';
 import { WasteTypesModule } from '../../parameters/waste-types/waste-types.module';
-import { PrismaModule } from '../../prisma/prisma.module';
-import { MailModule } from '../../mail/mail.module';
-import { AuditModule } from '../../audit/audit.module';
+import { PrismaModule } from '../../platform/prisma/prisma.module';
+import { MailModule } from '../../platform/mail/mail.module';
+import { AuditModule } from '../../core/audit/audit.module';
 import { DeliveryProposalsCoreModule } from '../delivery-proposals/delivery-proposals-core.module';
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import {

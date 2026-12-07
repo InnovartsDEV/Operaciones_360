@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { Roles } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { TemplateEngineSettingsService } from '../template-engine/template-engine-settings.service';
 import {
   ListTemplateEngineTemplatesDto,

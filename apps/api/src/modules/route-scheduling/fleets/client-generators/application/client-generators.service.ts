@@ -16,7 +16,7 @@ import {
   type GeneratorRef,
   type UpdateGenerator,
 } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { isUniqueViolation } from '../../../domain/unique-violation';
 
 type GeneratorRow = {

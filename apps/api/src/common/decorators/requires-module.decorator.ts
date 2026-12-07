@@ -12,7 +12,7 @@ import {
   ORGANIZATION_MODULE_LABELS,
   type OrganizationModuleCode,
 } from '@repo/shared';
-import { PrismaService } from '../../modules/prisma/prisma.service';
+import { PrismaService } from '../../modules/platform/prisma/prisma.service';
 import { getEnabledModules } from '../../lib/organization-modules';
 
 export const REQUIRED_MODULES = 'required_organization_modules';

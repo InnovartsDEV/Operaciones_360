@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { AuthService } from '@thallesp/nestjs-better-auth';
-import type { PrismaService } from '../../../../prisma/prisma.service';
+import type { PrismaService } from '../../../../platform/prisma/prisma.service';
 import type { Auth } from '../../../../../lib/Auth';
 import type { SchedulingNotificationPort } from '../../../domain/ports/scheduling-notification.port';
 import { DriverPortalProvisioningService } from './driver-portal-provisioning.service';

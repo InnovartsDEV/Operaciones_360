@@ -7,7 +7,7 @@ import type {
   UpdateTarifaVehiculo,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import {
   isClientTariffInRange,
   isTariffExpired,

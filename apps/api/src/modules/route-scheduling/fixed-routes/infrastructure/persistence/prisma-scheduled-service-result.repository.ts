@@ -5,7 +5,7 @@ import type {
   StopCollection as PrismaScheduledServiceDischarge,
   StopEvidence as PrismaScheduledServiceResultPhoto,
 } from '@prisma/client';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { nextSequence } from '../../../../../common/sequence/next-sequence';
 import { ScheduledServiceResult } from '../../domain/entities/scheduled-service-result.entity';
 import {

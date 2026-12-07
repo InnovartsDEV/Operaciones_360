@@ -11,7 +11,7 @@ import {
   type UpdateAxleConfiguration,
 } from '@repo/shared';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   AXLE_CONFIGURATION_REPOSITORY,
   type AxleConfigurationListFilters,

@@ -5,7 +5,7 @@ import {
   type PortalClientProfile,
   type WasteTypeListQuery,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { WasteTypesService } from '../../../parameters/waste-types/application/waste-types.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDraftsService } from '../../waste-requests/application/waste-request-drafts.service';

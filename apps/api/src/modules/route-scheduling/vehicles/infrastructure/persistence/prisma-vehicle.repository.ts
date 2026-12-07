@@ -7,7 +7,7 @@ import type {
   VehicleDocumentType,
 } from '@repo/shared';
 import { isModuleEnabled } from '../../../../../lib/organization-modules';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { Vehicle } from '../../domain/entities/vehicle.entity';
 import type {
   AxleConfigurationRef,

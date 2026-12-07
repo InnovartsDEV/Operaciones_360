@@ -4,7 +4,7 @@ import type {
   RouteTemplateRun as PrismaRouteDeparture,
 } from '@prisma/client';
 import { DEPARTURE_CHECKLIST_KEYS } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import {
   RouteDepartureAlreadyExistsError,
   type RouteDeparture,

@@ -9,8 +9,11 @@ import {
   type SiesaSettings,
   type UpdateSiesaSettings,
 } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
-import { openSecret, sealSecret } from '../../../../../common/crypto/secret-box';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
+import {
+  openSecret,
+  sealSecret,
+} from '../../../../../common/crypto/secret-box';
 import { SiesaIntegrationException } from '../../domain/errors/siesa-integration.exception';
 
 export type SiesaConnection = {
@@ -57,11 +60,15 @@ export class SiesaConfigService {
     organizationId: string,
   ): Promise<{ enabled: boolean; config: StoredSiesaConfig }> {
     const row = await this.prisma.organizationIntegration.findUnique({
-      where: { organizationId_provider: { organizationId, provider: PROVIDER } },
+      where: {
+        organizationId_provider: { organizationId, provider: PROVIDER },
+      },
       select: { enabled: true, config: true },
     });
     const config =
-      row?.config && typeof row.config === 'object' && !Array.isArray(row.config)
+      row?.config &&
+      typeof row.config === 'object' &&
+      !Array.isArray(row.config)
         ? (row.config as StoredSiesaConfig)
         : {};
     return { enabled: row?.enabled ?? false, config };
@@ -155,12 +162,17 @@ export class SiesaConfigService {
         config.accountStatementQueryDescription,
         input.accountStatementQueryDescription,
       ),
-      clientNitField: this.nextText(config.clientNitField, input.clientNitField),
+      clientNitField: this.nextText(
+        config.clientNitField,
+        input.clientNitField,
+      ),
       timeoutMs: input.timeoutMs ?? config.timeoutMs ?? null,
     };
     const nextEnabled = input.enabled ?? enabled;
     await this.prisma.organizationIntegration.upsert({
-      where: { organizationId_provider: { organizationId, provider: PROVIDER } },
+      where: {
+        organizationId_provider: { organizationId, provider: PROVIDER },
+      },
       create: {
         organizationId,
         provider: PROVIDER,

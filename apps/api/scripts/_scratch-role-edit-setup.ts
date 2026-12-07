@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import type { ConfigService } from '@nestjs/config';
-import type { MailPort } from '../src/modules/mail/domain/ports/mail.port';
+import type { MailPort } from '../src/modules/platform/mail/domain/ports/mail.port';
 import { createAuth } from '../src/lib/Auth';
 
 const noopMailer: MailPort = {

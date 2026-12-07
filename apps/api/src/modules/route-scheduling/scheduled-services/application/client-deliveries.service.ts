@@ -10,7 +10,7 @@ import {
   scheduledServiceTimeConflictMessage,
   type ScheduledServiceStatus,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
 import { ScheduledServiceNumberService } from '../../fixed-routes/application/scheduled-service-number.service';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';

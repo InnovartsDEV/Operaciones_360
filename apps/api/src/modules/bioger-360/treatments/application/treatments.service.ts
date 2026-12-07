@@ -13,7 +13,7 @@ import type {
   TreatmentWithWasteTypes,
   UpdateTreatment,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   TREATMENT_REPOSITORY,
   type TreatmentRepositoryPort,

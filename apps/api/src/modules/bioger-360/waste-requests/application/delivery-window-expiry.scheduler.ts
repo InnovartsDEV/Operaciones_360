@@ -5,7 +5,7 @@ import {
   DELIVERY_WINDOW_EXPIRED_REASON,
   deliveryWindowExpiredNotice,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   DeliveryWindowsService,
   type DeliveryWindowRow,

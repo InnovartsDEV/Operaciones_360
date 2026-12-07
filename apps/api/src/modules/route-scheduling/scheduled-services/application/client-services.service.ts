@@ -4,7 +4,7 @@ import type {
   CollectionEvidence,
   ScheduledServiceStatus,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { CollectionEvidenceService } from './collection-evidence.service';
 
 const ACTIVE_STATUSES: ScheduledServiceStatus[] = [

@@ -15,7 +15,7 @@ import {
   type ClientPortalRegister,
 } from '@repo/shared';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { initialSiesaVerified } from '../../siesa/application/siesa-sync-health.service';
 import type { Auth } from '../../../../lib/Auth';
 

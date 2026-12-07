@@ -14,7 +14,7 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 import { AxleConfigurationsService } from '../../application/axle-configurations.service';
 import { CreateAxleConfigurationDto } from './dto/create-axle-configuration.dto';

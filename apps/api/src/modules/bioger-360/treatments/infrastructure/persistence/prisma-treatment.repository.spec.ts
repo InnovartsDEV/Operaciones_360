@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../../../prisma/prisma.service';
+import type { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { PrismaTreatmentRepository } from './prisma-treatment.repository';
 
 function build() {

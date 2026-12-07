@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
-import { ParametersService } from '../../../parameters/application/parameters.service';
-import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import { ParametersService } from '../../../core/parameters/application/parameters.service';
+import { ParameterTypesService } from '../../../core/parameters/application/parameter-types.service';
 import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
 
 @Injectable()

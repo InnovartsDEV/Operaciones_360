@@ -1,4 +1,4 @@
-import type { PrismaService } from '../modules/prisma/prisma.service';
+import type { PrismaService } from '../modules/platform/prisma/prisma.service';
 import { withoutOrganizationScope } from '../common/organization-scope/organization-scope.context';
 
 export async function isExclusiveAccount(

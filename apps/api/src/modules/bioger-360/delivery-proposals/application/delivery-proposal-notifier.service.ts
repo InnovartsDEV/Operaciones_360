@@ -9,8 +9,8 @@ import {
   MAIL_PORT,
   type DeliveryProposalStaffAlertDetails,
   type MailPort,
-} from '../../../mail/domain/ports/mail.port';
-import { PrismaService } from '../../../prisma/prisma.service';
+} from '../../../platform/mail/domain/ports/mail.port';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 
 const DECISION_NOTIFICATION_TYPE = 'DELIVERY_PROPOSAL_DECISION';
 

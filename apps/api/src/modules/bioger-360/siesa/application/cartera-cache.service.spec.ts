@@ -1,7 +1,7 @@
 import { CarteraCacheService } from './cartera-cache.service';
 import type { SiesaAccountStatementRow } from '../domain/entities/siesa-account-statement.entity';
 import type { SiesaAccountStatementGatewayPort } from '../domain/ports/siesa-account-statement-gateway.port';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { SiesaSyncHealthService } from './siesa-sync-health.service';
 
 class FakePipeline {

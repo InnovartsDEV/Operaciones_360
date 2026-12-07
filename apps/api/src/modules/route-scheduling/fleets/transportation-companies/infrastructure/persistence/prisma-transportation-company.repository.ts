@@ -3,7 +3,7 @@ import type {
   CreateTransportationCompany,
   UpdateTransportationCompany,
 } from '@repo/shared';
-import { PrismaService } from '../../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../../platform/prisma/prisma.service';
 import { TransportationCompany } from '../../domain/entities/transportation-company.entity';
 import { TransportationCompanyRepositoryPort } from '../../domain/ports/transportation-company.repository.port';
 

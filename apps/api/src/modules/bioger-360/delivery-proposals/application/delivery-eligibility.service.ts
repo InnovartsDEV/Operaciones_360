@@ -9,7 +9,7 @@ import {
   WASTE_REQUEST_CATALOG_CODES,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 
 export const ELIGIBLE_REFERENCE_STATUSES = [
   'PROGRAMADA',

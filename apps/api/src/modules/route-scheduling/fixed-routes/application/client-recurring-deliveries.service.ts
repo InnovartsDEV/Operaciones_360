@@ -13,7 +13,7 @@ import type {
   WeekdayCode,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { parseServiceDate } from '../domain/parse-service-date';
 
 export type ClientRecurringDeliveryWasteInput = {

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { Roles } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { SiesaConfigService } from './siesa-config.service';
 import { UpdateSiesaSettingsDto } from './dto/update-siesa-settings.dto';
 import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';

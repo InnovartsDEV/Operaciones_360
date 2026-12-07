@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../modules/prisma/prisma.service';
+import type { PrismaService } from '../../modules/platform/prisma/prisma.service';
 
 export const ORGANIZATION_NAME_FALLBACK = 'la empresa';
 

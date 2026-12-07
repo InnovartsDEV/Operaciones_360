@@ -14,7 +14,7 @@ import type {
 import {
   MEMBER_REPOSITORY,
   type MemberRepositoryPort,
-} from '../../../members/domain/ports/member.repository.port';
+} from '../../../core/members/domain/ports/member.repository.port';
 import {
   CLIENT_PORTAL_PROVISIONING_PORT,
   type ClientPortalProvisioningPort,

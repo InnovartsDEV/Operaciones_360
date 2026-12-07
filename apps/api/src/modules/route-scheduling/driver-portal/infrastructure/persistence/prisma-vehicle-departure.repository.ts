@@ -4,7 +4,7 @@ import type {
   VehicleDeparture as PrismaVehicleDeparture,
 } from '@prisma/client';
 import { DEPARTURE_CHECKLIST_KEYS } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import type { RouteDepartureChecklist } from '../../domain/ports/route-departure.repository.port';
 import {
   VehicleDepartureAlreadyExistsError,

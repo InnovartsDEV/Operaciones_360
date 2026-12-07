@@ -5,7 +5,7 @@ import {
   type CreateClient,
   type UpdateClient,
 } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import {
   WITH_CLIENT_WASTE_PROFILE,
   createClientWasteProfile,

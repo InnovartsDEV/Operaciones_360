@@ -3,7 +3,7 @@ import type {
   CreateDriverCrewMember,
   UpdateDriverCrewMember,
 } from '@repo/shared';
-import { PrismaService } from '../../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../../platform/prisma/prisma.service';
 import { DriverCrewMember } from '../../domain/entities/driver-crew-member.entity';
 import { DriverCrewMemberRepositoryPort } from '../../domain/ports/driver-crew-member.repository.port';
 

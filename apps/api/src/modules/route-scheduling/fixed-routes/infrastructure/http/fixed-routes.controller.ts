@@ -14,7 +14,7 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { ApiResponseDto } from '../../../../../common/res/response';
 import { FixedRoutesService } from '../../application/fixed-routes.service';
 import { CreateFixedRouteDto } from './dto/create-fixed-route.dto';

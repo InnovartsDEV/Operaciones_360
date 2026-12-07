@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ParametersModule } from '../../parameters/parameters.module';
+import { ParametersModule } from '../../core/parameters/parameters.module';
 import { TreatmentsController } from './infrastructure/http/treatments.controller';
 import { PrismaTreatmentRepository } from './infrastructure/persistence/prisma-treatment.repository';
 import { TreatmentsService } from './application/treatments.service';

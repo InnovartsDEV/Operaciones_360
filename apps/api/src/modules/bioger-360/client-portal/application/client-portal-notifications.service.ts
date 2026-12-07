@@ -4,7 +4,7 @@ import type {
   ClientPortalNotificationList,
   ClientPortalNotificationType,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 
 const MAX_NOTIFICATIONS = 30;
 

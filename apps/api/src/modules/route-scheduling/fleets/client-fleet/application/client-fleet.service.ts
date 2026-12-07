@@ -19,7 +19,7 @@ import {
   type UpdateStaffClientVehicle,
 } from '@repo/shared';
 import { organizationName } from '../../../../../common/organization/organization-name';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { isModuleEnabled } from '../../../../../lib/organization-modules';
 import { isUniqueViolation } from '../../../domain/unique-violation';
 

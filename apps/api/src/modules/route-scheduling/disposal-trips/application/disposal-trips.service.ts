@@ -48,7 +48,7 @@ import {
   type WeighingVehicle,
   type WeighingWasteTypeOption,
 } from '@repo/shared';
-import { AuditLogService } from '../../../audit/application/audit-log.service';
+import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import {
   SERVICE_COMPLETION_PORT,

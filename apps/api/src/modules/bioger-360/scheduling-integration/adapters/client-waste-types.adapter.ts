@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { isHazardousWasteType, isOrdinaryWasteType } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { escapeLike } from '../../../../common/sql/search-sql';
 import {
   WASTE_PROFILE_SELECT,

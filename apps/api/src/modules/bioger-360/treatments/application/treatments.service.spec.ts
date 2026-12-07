@@ -3,7 +3,7 @@ import {
   setTreatmentWasteTypesSchema,
   type TreatmentWasteTypeItem,
 } from '@repo/shared';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { TreatmentRepositoryPort } from '../domain/ports/treatment.repository.port';
 import { TreatmentsService } from './treatments.service';
 

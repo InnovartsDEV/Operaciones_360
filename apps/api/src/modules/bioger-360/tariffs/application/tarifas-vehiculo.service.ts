@@ -12,7 +12,7 @@ import type {
   UpdateTarifaVehiculo,
 } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { ClientsService } from '../../clients/application/clients.service';
 import {
   TARIFA_VEHICULO_REPOSITORY,

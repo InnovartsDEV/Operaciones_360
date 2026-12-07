@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { VehicleTechnicalSheet as VehicleTechnicalSheetRow } from '@prisma/client';
 import type { VehicleTechnicalSheetValues } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import type {
   StoredVehicleRegistrationCard,
   VehicleTechnicalSheet,

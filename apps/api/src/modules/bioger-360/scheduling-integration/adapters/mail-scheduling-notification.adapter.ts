@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { MAIL_PORT, type MailPort } from '../../../mail/domain/ports/mail.port';
+import {
+  MAIL_PORT,
+  type MailPort,
+} from '../../../platform/mail/domain/ports/mail.port';
 import type {
   AssignmentNotification,
   SchedulingNotificationPort,

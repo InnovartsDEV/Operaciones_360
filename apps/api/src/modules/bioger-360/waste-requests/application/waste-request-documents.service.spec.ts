@@ -1,9 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { FileStorageService } from '../../../../common/storage/file-storage.service';
-import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
-import type { ParametersService } from '../../../parameters/application/parameters.service';
-import type { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import type { Parameter } from '../../../core/parameters/domain/entities/parameter.entity';
+import type { ParametersService } from '../../../core/parameters/application/parameters.service';
+import type { ParameterTypesService } from '../../../core/parameters/application/parameter-types.service';
 import type { WasteRequestDocument } from '../domain/entities/waste-request-document.entity';
 import type { WasteRequestDocumentRepositoryPort } from '../domain/ports/waste-request-document.repository.port';
 import { deriveDocumentCatalogs } from './document-catalogs';

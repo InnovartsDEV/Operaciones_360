@@ -6,7 +6,7 @@
     "deleteOutDir": true,
     "assets": [
       {
-        "include": "modules/mail/infrastructure/assets/*.png",
+        "include": "modules/platform/mail/infrastructure/assets/*.png",
         "outDir": "dist/src"
       },
       {

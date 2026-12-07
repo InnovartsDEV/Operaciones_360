@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { DeliveryWindowProgress } from '@repo/shared';
 import type { DeliveryWindowProgressPort } from '../../../route-scheduling/domain/ports/delivery-window-progress.port';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { totalRequestedKg } from '../../waste-requests/domain/waste-request-progress';
 
 @Injectable()

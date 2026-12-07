@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { WasteRequestDraftCreated } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { FileStorageService } from '../../../../common/storage/file-storage.service';
 import {
   WASTE_REQUEST_DOCUMENT_REPOSITORY,

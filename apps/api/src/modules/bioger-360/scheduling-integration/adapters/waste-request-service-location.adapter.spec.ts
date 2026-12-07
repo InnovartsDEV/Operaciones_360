@@ -1,5 +1,5 @@
 import { WasteRequestServiceLocationAdapter } from './waste-request-service-location.adapter';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 
 function makeAdapter(findMany?: jest.Mock) {
   const prisma = {

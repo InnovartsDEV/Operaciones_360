@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AuditModule } from '../../audit/audit.module';
+import { AuditModule } from '../../core/audit/audit.module';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { ScheduledServicesModule } from '../scheduled-services/scheduled-services.module';

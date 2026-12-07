@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { MembersModule } from '../../members/members.module';
+import { MembersModule } from '../../core/members/members.module';
 import { ClientPortalProvisioningModule } from '../client-portal/client-portal-provisioning.module';
 import { RouteSchedulingModule } from '../../route-scheduling/route-scheduling.module';
 import { CarteraCacheModule } from '../siesa/cartera-cache.module';

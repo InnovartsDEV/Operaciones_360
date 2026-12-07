@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ScheduleExpectedWaste } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { ServiceWasteDetailPort } from '../../../route-scheduling/domain/ports/service-waste-detail.port';
 
 const UUID_PATTERN =

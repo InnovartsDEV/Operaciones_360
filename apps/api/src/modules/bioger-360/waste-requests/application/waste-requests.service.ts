@@ -128,7 +128,7 @@ import {
 } from '../../clients/domain/ports/client.repository.port';
 import type { Client } from '../../clients/domain/entities/client.entity';
 import { organizationName } from '../../../../common/organization/organization-name';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { VehicleAvailabilityService } from '../../../route-scheduling/availability/application/vehicle-availability.service';
 import { ScheduledServicesService } from '../../../route-scheduling/scheduled-services/application/scheduled-services.service';
 import {
@@ -141,7 +141,7 @@ import {
   type DeliveryWindowRow,
 } from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
 import { ClientGeneratorsService } from '../../../route-scheduling/fleets/client-generators/application/client-generators.service';
-import { AuditLogService } from '../../../audit/application/audit-log.service';
+import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 

@@ -1,5 +1,5 @@
 import { WasteRequestDemandAdapter } from './waste-request-demand.adapter';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 
 function makePrisma(overrides: { groupBy?: jest.Mock; findMany?: jest.Mock }) {
   return {

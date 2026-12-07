@@ -14,7 +14,7 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { ClientGeneratorsService } from '../../../../route-scheduling/fleets/client-generators/application/client-generators.service';
 import {
   CreateGeneratorDto,

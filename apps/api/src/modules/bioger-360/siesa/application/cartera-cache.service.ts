@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import type Redis from 'ioredis';
-import { PrismaService } from '../../../prisma/prisma.service';
-import { REDIS_CLIENT } from '../../../redis/redis.module';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { REDIS_CLIENT } from '../../../platform/redis/redis.module';
 import {
   isClientCarteraValue,
   type ClientCarteraValue,

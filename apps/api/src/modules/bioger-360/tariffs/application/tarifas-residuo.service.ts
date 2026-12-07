@@ -12,7 +12,7 @@ import type {
   UpdateTarifaResiduo,
 } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { ClientsService } from '../../clients/application/clients.service';
 import {

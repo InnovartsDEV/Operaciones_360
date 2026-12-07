@@ -154,6 +154,24 @@ Se midieron 618 consultas de Prisma a tablas con `organization_id`; 301 no la es
 - **Fuera del filtro:** procesos de fondo (colas, tareas programadas) y SQL crudo (`$queryRaw`). Siguen dependiendo del filtro escrito a mano y de `casos/41`.
 - **Modo:** `ORGANIZATION_SCOPE_MODE` = `strict` (por defecto: el error responde 500 y queda en el log), `warn` (solo registra) u `off`.
 
+### 3.5 Diseño de C5 (2026-12-07, aprobado)
+
+Mover la API a la estructura de §3 sin cambiar comportamiento, por partes con commit y revisión del dueño en cada una. Las clases y archivos conservan su nombre (`WasteRequestsService` sigue así); solo cambian carpetas y rutas.
+
+| Carpeta | Contenido |
+|---|---|
+| `platform/` | prisma, redis, correo, health (infraestructura) |
+| `core/` | organizaciones, servicios de empresa, marca, miembros, roles, permisos, auditoría, parámetros, áreas, zonas, usuarios, ajustes del sistema, formularios, registro de correos, asistente IA, auth (`me`), preferencias |
+| `tms/` | clientes, productos (`waste-types`), tarifas, configuraciones de ejes, flota, rutas fijas, viajes y programación, disponibilidad, portal del conductor |
+| `pom/` | solicitudes, cotización y contrato, cartera, portal del cliente, adaptadores de `scheduling-integration` |
+| `yms/` | propuestas de entrega, ventanas de recibo, báscula y pesajes, ajustes de báscula |
+| `waste/` | tratamientos, celdas, perfiles y reglas de residuos (sacadas de `waste-requests.service.ts` detrás de un puerto) |
+| `integrations/` | Siesa, motor de plantillas |
+
+Rutas nuevas (las viejas quedan como alias en el mismo controlador; cada uso de una ruta vieja queda en el log, y se quitan cuando la web, C6, y el portal del conductor ya no las usen): `waste-requests` → `orders`, `waste-types` → `items`, `tarifas-residuo`/`tarifas-vehiculo` → `tariffs/items`/`tariffs/vehicles` (también bajo `clients/:id/`), `fixed-routes` → `route-templates`, `scheduled-services` → `trip-stops`, `route-schedule` → `schedule`, `transportation-companies` → `carriers`, `driver-crew-members` → `crew-members`, `weighing` → `weighings`, `client-portal/*` → `customer-portal/*`, `siesa` → `integrations/siesa`. Sin cambio: `me` y `permissions` (los usa el motor de plantillas) y el resto.
+
+Partes: C5.1 `platform/` + `core/` ✅ (TRASPASO item 54) · C5.2 `tms/` · C5.3 `yms/` · C5.4 `pom/` · C5.5 `waste/` (única que toca lógica) · C5.6 `integrations/` · C5.7 rutas nuevas con alias y prueba de arquitectura. La prueba arranca con la lista de excepciones de hoy (solicitudes ↔ propuestas, clientes → solicitudes, Siesa → solicitudes y clientes) y la lista solo puede bajar.
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.

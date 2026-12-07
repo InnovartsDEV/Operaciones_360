@@ -11,7 +11,7 @@ import {
 import { RouteSchedulingModule } from '../../route-scheduling/route-scheduling.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
 import { WasteTypesModule } from '../../parameters/waste-types/waste-types.module';
-import { PrismaModule } from '../../prisma/prisma.module';
+import { PrismaModule } from '../../platform/prisma/prisma.module';
 import { ClientPortalRequestsController } from './infrastructure/http/client-portal-requests.controller';
 import { ClientPortalRegistrationController } from './infrastructure/http/client-portal-registration.controller';
 import { ClientPortalRequestsService } from './application/client-portal-requests.service';
@@ -26,7 +26,7 @@ import { ClientPortalFleetController } from './infrastructure/http/client-portal
 import { ClientPortalFleetService } from './application/client-portal-fleet.service';
 import { ClientPortalDeliveriesController } from './infrastructure/http/client-portal-deliveries.controller';
 import { ClientPortalDeliveriesService } from './application/client-portal-deliveries.service';
-import { MailModule } from '../../mail/mail.module';
+import { MailModule } from '../../platform/mail/mail.module';
 import { DeliveryProposalsCoreModule } from '../delivery-proposals/delivery-proposals-core.module';
 import { ClientPortalServicesController } from './infrastructure/http/client-portal-services.controller';
 import { ClientPortalServicesService } from './application/client-portal-services.service';

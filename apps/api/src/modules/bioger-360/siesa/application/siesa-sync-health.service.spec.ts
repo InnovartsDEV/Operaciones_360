@@ -3,7 +3,7 @@ import {
   SiesaSyncHealthService,
   initialSiesaVerified,
 } from './siesa-sync-health.service';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 
 type IntegrationMocks = {
   findUnique?: jest.Mock<Promise<unknown>, [unknown]>;

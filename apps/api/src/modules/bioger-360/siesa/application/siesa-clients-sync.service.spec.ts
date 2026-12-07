@@ -6,7 +6,7 @@ import type { ClientRepositoryPort } from '../../clients/domain/ports/client.rep
 import type { Client } from '../../clients/domain/entities/client.entity';
 import type { SiesaClientPayload } from '../domain/entities/siesa-client.entity';
 import type { SiesaConfigService } from '../infrastructure/http/siesa-config.service';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { WasteRequestRevalidationPort } from '../../waste-requests/domain/ports/waste-request-revalidation.port';
 
 function makeClient(overrides: Partial<Client> = {}): Client {

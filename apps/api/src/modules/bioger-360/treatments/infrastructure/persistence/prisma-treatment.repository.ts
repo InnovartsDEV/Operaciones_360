@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, WasteTreatment as PrismaTratamiento } from '@prisma/client';
+import type {
+  Prisma,
+  WasteTreatment as PrismaTratamiento,
+} from '@prisma/client';
 import type {
   CreateTreatment,
   Treatment,
   TreatmentWasteTypeItem,
   UpdateTreatment,
 } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import {
   TreatmentEntity,
   TreatmentWithDisposalSiteEntity,

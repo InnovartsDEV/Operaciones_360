@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import type { RegisterEntry } from '@repo/shared';
 import { DisposalTripsService } from './disposal-trips.service';
-import type { AuditLogService } from '../../../audit/application/audit-log.service';
+import type { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
 import type { WasteTreatmentCatalogPort } from '../../domain/ports/waste-treatment-catalog.port';
 import type { ScheduledServiceRepositoryPort } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';

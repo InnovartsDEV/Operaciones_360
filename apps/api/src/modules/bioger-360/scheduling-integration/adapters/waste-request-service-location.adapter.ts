@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ORDER_STOPS_SELECT } from '../../../../lib/order-pickup';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type {
   ExternalServiceLocation,
   ExternalServicePoint,

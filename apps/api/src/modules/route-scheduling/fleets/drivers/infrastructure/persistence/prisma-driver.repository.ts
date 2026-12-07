@@ -4,7 +4,7 @@ import type {
   FleetOwnerFilter,
   UpdateDriver,
 } from '@repo/shared';
-import { PrismaService } from '../../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../../platform/prisma/prisma.service';
 import { Driver } from '../../domain/entities/driver.entity';
 import { DriverRepositoryPort } from '../../domain/ports/driver.repository.port';
 

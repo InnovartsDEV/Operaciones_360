@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 import type { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
 import type { QuoteAuthorizationDocumentsService } from '../../waste-requests/application/quote-authorization-documents.service';

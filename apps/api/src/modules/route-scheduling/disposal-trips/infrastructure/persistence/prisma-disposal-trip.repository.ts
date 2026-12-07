@@ -14,7 +14,7 @@ import {
   isHazardousWasteType,
   normalizePlate,
 } from '@repo/shared';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { nextSequence } from '../../../../../common/sequence/next-sequence';
 import { allocateNetWeight } from '../../domain/net-weight-allocation';
 import type {

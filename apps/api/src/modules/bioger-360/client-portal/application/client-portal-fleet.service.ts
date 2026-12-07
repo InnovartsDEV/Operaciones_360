@@ -5,7 +5,7 @@ import type {
   UpdateClientDriver,
   UpdateClientVehicle,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { ClientFleetService } from '../../../route-scheduling/fleets/client-fleet/application/client-fleet.service';
 
 @Injectable()

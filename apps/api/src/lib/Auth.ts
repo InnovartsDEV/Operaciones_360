@@ -4,7 +4,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { twoFactor, username, admin, organization } from 'better-auth/plugins';
 import type { PrismaClient } from '@prisma/client';
 import type { ConfigService } from '@nestjs/config';
-import type { MailPort } from '../modules/mail/domain/ports/mail.port';
+import type { MailPort } from '../modules/platform/mail/domain/ports/mail.port';
 import {
   ac,
   adminRole,
@@ -18,7 +18,10 @@ import {
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
 import { ensureStandardMeasurementUnits } from './measurement-units';
-import { ensureDefaultModules, getEnabledModules } from './organization-modules';
+import {
+  ensureDefaultModules,
+  getEnabledModules,
+} from './organization-modules';
 import {
   MAX_SESSION_MINUTES,
   arePermissionsInEnabledModules,

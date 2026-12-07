@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 import type { ConfigService } from '@nestjs/config';
-import type { PrismaService } from '../modules/prisma/prisma.service';
+import type { PrismaService } from '../modules/platform/prisma/prisma.service';
 
 const RESET_PASSWORD_TOKEN_TTL_SECONDS = 3600;
 

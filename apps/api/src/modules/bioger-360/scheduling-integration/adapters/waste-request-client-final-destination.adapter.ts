@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { ClientFinalDestinationPort } from '../../../route-scheduling/domain/ports/client-final-destination.port';
 
 @Injectable()

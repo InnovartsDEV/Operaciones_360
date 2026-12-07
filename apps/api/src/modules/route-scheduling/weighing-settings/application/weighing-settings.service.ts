@@ -5,8 +5,8 @@ import {
   type OrganizationWeighingSettings,
   type UpdateOrganizationWeighing,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
-import { AuditLogService } from '../../../audit/application/audit-log.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 
 const SECRET_MASK = '••••••';
 

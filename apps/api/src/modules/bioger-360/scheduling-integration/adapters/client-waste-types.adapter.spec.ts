@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import { ClientWasteTypesAdapter } from './client-waste-types.adapter';
 
 const ORG = 'org-1';

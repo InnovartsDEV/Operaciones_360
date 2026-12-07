@@ -1,5 +1,5 @@
 import { WasteRequestRecurringDemandAdapter } from './waste-request-recurring-demand.adapter';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
 
 function makeAdapter(overrides: {
   clients?: unknown[];

@@ -7,7 +7,7 @@ import type {
   ClientPortalWeighingRequest,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { RouteScheduleService } from '../../../route-scheduling/fixed-routes/application/route-schedule.service';
 import {
   ClientServicesService,

@@ -16,7 +16,7 @@ import {
   type ListDeliveryProposalsQuery,
   type WeekdayCode,
 } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { nextSequence } from '../../../../common/sequence/next-sequence';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
 

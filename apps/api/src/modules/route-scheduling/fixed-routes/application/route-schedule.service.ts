@@ -46,7 +46,7 @@ import {
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
-import { AuditLogService } from '../../../audit/application/audit-log.service';
+import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
 import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity';
 import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';

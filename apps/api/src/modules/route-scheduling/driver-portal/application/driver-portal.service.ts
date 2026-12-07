@@ -58,7 +58,7 @@ import {
   isScheduledServiceCompleted,
 } from '@repo/shared';
 import { parseBranding } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { FileStorageService } from '../../../../common/storage/file-storage.service';
 import {
   FIXED_ROUTE_REPOSITORY,
