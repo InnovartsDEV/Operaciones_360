@@ -1,4 +1,4 @@
-import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
+import type { ScheduledService } from '../../../tms/fixed-routes/domain/entities/scheduled-service.entity';
 
 export function roundWeight(value: number): number {
   return Math.round(value * 100) / 100;

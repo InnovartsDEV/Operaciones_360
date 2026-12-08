@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
-import { ScalesService } from '../../../../parameters/scales/application/scales.service';
+import { ScalesService } from '../../../../yms/scales/application/scales.service';
 import { PermissionGate } from './permission-gate';
 
 @Injectable()

@@ -13,7 +13,7 @@ import {
   ClientServicesService,
   type ClientServiceSummary,
 } from '../../../tms/scheduled-services/application/client-services.service';
-import { ClientTripSummaryService } from '../../../tms/disposal-trips/application/client-trip-summary.service';
+import { ClientTripSummaryService } from '../../../yms/disposal-trips/application/client-trip-summary.service';
 import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 
 type ServiceEnrichment = {

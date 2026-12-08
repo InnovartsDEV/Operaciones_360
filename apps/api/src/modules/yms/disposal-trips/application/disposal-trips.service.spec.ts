@@ -6,10 +6,10 @@ import {
 import type { RegisterEntry } from '@repo/shared';
 import { DisposalTripsService } from './disposal-trips.service';
 import type { AuditLogService } from '../../../core/audit/application/audit-log.service';
-import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
-import type { WasteTreatmentCatalogPort } from '../../domain/ports/waste-treatment-catalog.port';
-import type { ScheduledServiceRepositoryPort } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
-import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
+import type { ClientDirectoryPort } from '../../../tms/domain/ports/client-directory.port';
+import type { WasteTreatmentCatalogPort } from '../../../tms/domain/ports/waste-treatment-catalog.port';
+import type { ScheduledServiceRepositoryPort } from '../../../tms/fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../../tms/fixed-routes/domain/entities/scheduled-service.entity';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
   DisposalTripConflictError,

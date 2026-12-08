@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { WeighingTripEvidence } from '@repo/shared';
-import { CollectionEvidenceService } from '../../scheduled-services/application/collection-evidence.service';
+import { CollectionEvidenceService } from '../../../tms/scheduled-services/application/collection-evidence.service';
 import {
   DISPOSAL_TRIP_REPOSITORY,
   type DisposalTripRepositoryPort,

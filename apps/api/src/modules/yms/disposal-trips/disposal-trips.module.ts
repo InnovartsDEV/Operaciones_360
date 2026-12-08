@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../../core/audit/audit.module';
-import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
-import { VehiclesModule } from '../vehicles/vehicles.module';
-import { ScheduledServicesModule } from '../scheduled-services/scheduled-services.module';
-import { ClientGeneratorsModule } from '../fleets/client-generators/client-generators.module';
+import { FixedRoutesModule } from '../../tms/fixed-routes/fixed-routes.module';
+import { VehiclesModule } from '../../tms/vehicles/vehicles.module';
+import { ScheduledServicesModule } from '../../tms/scheduled-services/scheduled-services.module';
+import { ClientGeneratorsModule } from '../../tms/fleets/client-generators/client-generators.module';
 import { TripEvidenceService } from './application/trip-evidence.service';
 import { ClientTripSummaryService } from './application/client-trip-summary.service';
 import { DisposalTripExportService } from './application/disposal-trip-export.service';

@@ -24,9 +24,9 @@ import { ClientDeliveriesService } from '../../../tms/scheduled-services/applica
 import {
   DeliveryEligibilityService,
   ELIGIBLE_REFERENCE_STATUSES,
-} from '../../delivery-proposals/application/delivery-eligibility.service';
-import { DeliveryProposalNotifier } from '../../delivery-proposals/application/delivery-proposal-notifier.service';
-import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
+} from '../../../yms/delivery-proposals/application/delivery-eligibility.service';
+import { DeliveryProposalNotifier } from '../../../yms/delivery-proposals/application/delivery-proposal-notifier.service';
+import { DeliveryProposalStore } from '../../../yms/delivery-proposals/application/delivery-proposal-store.service';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 import {
   CARTERA_CHECK_PORT,

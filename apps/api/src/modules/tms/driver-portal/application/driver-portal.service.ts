@@ -95,7 +95,7 @@ import {
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
 import { VehicleDocumentsService } from '../../vehicles/application/vehicle-documents.service';
-import { DisposalTripsService } from '../../disposal-trips/application/disposal-trips.service';
+import { DisposalTripsService } from '../../../yms/disposal-trips/application/disposal-trips.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import {
   bogotaToday,

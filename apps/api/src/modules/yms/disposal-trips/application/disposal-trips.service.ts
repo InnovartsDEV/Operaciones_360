@@ -49,38 +49,38 @@ import {
   type WeighingWasteTypeOption,
 } from '@repo/shared';
 import { AuditLogService } from '../../../core/audit/application/audit-log.service';
-import { VehiclesService } from '../../vehicles/application/vehicles.service';
+import { VehiclesService } from '../../../tms/vehicles/application/vehicles.service';
 import {
   SERVICE_COMPLETION_PORT,
   type ServiceCompletionPort,
   type ServiceCompletionReason,
-} from '../../domain/ports/service-completion.port';
+} from '../../../tms/domain/ports/service-completion.port';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
   type DirectoryClient,
-} from '../../domain/ports/client-directory.port';
+} from '../../../tms/domain/ports/client-directory.port';
 import {
   WASTE_TREATMENT_CATALOG_PORT,
   type CatalogTreatment,
   type WasteTreatmentCatalogPort,
-} from '../../domain/ports/waste-treatment-catalog.port';
+} from '../../../tms/domain/ports/waste-treatment-catalog.port';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
-} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
-import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
-import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
+} from '../../../tms/fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../../tms/fixed-routes/domain/entities/scheduled-service.entity';
+import { parseServiceDate } from '../../../tms/fixed-routes/domain/parse-service-date';
 import {
   CLIENT_WASTE_TYPES_PORT,
   type ClientWasteTypesPort,
-} from '../../domain/ports/client-waste-types.port';
+} from '../../../tms/domain/ports/client-waste-types.port';
 import {
   findServiceWasteTypes,
   findWasteEligibilityError,
   plannedWasteTypeIdsOf,
-} from '../../domain/waste-eligibility';
-import { bogotaToday } from '../../driver-portal/domain/driver-kpis';
+} from '../../../tms/domain/waste-eligibility';
+import { bogotaToday } from '../../../tms/driver-portal/domain/driver-kpis';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
   DISPOSAL_TRIP_REPOSITORY,
@@ -105,8 +105,8 @@ import {
   planAllocationAdjustment,
   type AllocationAdjustmentIssue,
 } from '../domain/allocation-adjustment';
-import { ClientGeneratorsService } from '../../fleets/client-generators/application/client-generators.service';
-import { DeliveryWindowsService } from '../../scheduled-services/application/delivery-windows.service';
+import { ClientGeneratorsService } from '../../../tms/fleets/client-generators/application/client-generators.service';
+import { DeliveryWindowsService } from '../../../tms/scheduled-services/application/delivery-windows.service';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;

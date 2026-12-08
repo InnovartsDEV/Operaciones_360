@@ -142,7 +142,7 @@ import {
 } from '../../../tms/scheduled-services/application/delivery-windows.service';
 import { ClientGeneratorsService } from '../../../tms/fleets/client-generators/application/client-generators.service';
 import { AuditLogService } from '../../../core/audit/application/audit-log.service';
-import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
+import { DeliveryProposalStore } from '../../../yms/delivery-proposals/application/delivery-proposal-store.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 
 const MAX_LIMIT = 500;

@@ -5,11 +5,11 @@ import {
   FileStorageService,
   MAX_DOCUMENT_SIZE_BYTES,
 } from '../../../common/storage/file-storage.service';
-import { DisposalTripsModule } from '../disposal-trips/disposal-trips.module';
+import { DisposalTripsModule } from '../../yms/disposal-trips/disposal-trips.module';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { ScheduledServicesModule } from '../scheduled-services/scheduled-services.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
-import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
+import { WeighingSettingsModule } from '../../yms/weighing-settings/weighing-settings.module';
 import { DriverPortalController } from './infrastructure/http/driver-portal.controller';
 import { DriverPortalService } from './application/driver-portal.service';
 import { ROUTE_DEPARTURE_REPOSITORY } from './domain/ports/route-departure.repository.port';

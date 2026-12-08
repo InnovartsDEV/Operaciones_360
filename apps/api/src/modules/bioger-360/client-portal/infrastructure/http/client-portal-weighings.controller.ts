@@ -11,7 +11,7 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { contentDisposition } from '../../../../../common/http/content-disposition';
-import { DisposalTripTicketQueryDto } from '../../../../tms/disposal-trips/infrastructure/http/dto/disposal-trip-ticket-query.dto';
+import { DisposalTripTicketQueryDto } from '../../../../yms/disposal-trips/infrastructure/http/dto/disposal-trip-ticket-query.dto';
 import { ClientPortalWeighingsService } from '../../application/client-portal-weighings.service';
 import { streamFile } from '../../../../../common/http/stream-file';
 import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';

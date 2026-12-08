@@ -11,9 +11,9 @@ import {
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
-} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
-import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
-import { CollectionEvidenceService } from '../../scheduled-services/application/collection-evidence.service';
+} from '../../../tms/fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../../tms/fixed-routes/domain/entities/scheduled-service.entity';
+import { CollectionEvidenceService } from '../../../tms/scheduled-services/application/collection-evidence.service';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
   DisposalTripTicketService,

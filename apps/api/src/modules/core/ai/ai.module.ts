@@ -7,7 +7,7 @@ import { RolesModule } from '../roles/roles.module';
 import { ParametersModule } from '../parameters/parameters.module';
 import { WasteTypesModule } from '../../tms/waste-types/waste-types.module';
 import { ZonesModule } from '../zones/zones.module';
-import { ScalesModule } from '../../parameters/scales/scales.module';
+import { ScalesModule } from '../../yms/scales/scales.module';
 import { DisposalSitesModule } from '../../parameters/disposal-sites/disposal-sites.module';
 import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { ClientsModule } from '../../tms/clients/clients.module';

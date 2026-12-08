@@ -20,7 +20,7 @@ import { ClientRespondDto } from './dto/client-respond.dto';
 import {
   ProposeRequestDeliveryDto,
   RequestDeliveryWindowChangeDto,
-} from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
+} from '../../../../yms/delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
 import { streamFile } from '../../../../../common/http/stream-file';
 import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 

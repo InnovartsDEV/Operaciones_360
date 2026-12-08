@@ -14,7 +14,7 @@ import { WasteTypesModule } from '../../tms/waste-types/waste-types.module';
 import { PrismaModule } from '../../platform/prisma/prisma.module';
 import { MailModule } from '../../platform/mail/mail.module';
 import { AuditModule } from '../../core/audit/audit.module';
-import { DeliveryProposalsCoreModule } from '../delivery-proposals/delivery-proposals-core.module';
+import { DeliveryProposalsCoreModule } from '../../yms/delivery-proposals/delivery-proposals-core.module';
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import {
   FileStorageService,

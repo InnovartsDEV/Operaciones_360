@@ -19,7 +19,7 @@ import {
 import {
   CancelDeliveryProposalDto,
   CreateDeliveryReplacementDto,
-} from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
+} from '../../../../yms/delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @Roles(['client'])

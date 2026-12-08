@@ -4,7 +4,7 @@ import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { AvailabilityModule } from '../availability/availability.module';
 import { FleetsModule } from '../fleets/fleets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
-import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
+import { WeighingSettingsModule } from '../../yms/weighing-settings/weighing-settings.module';
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import { ClientServicesService } from './application/client-services.service';
 import { ClientDeliveriesService } from './application/client-deliveries.service';

@@ -23,19 +23,19 @@ import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
   type DirectoryClient,
-} from '../../domain/ports/client-directory.port';
+} from '../../../tms/domain/ports/client-directory.port';
 import {
   VEHICLE_CAPACITY_PORT,
   type VehicleCapacityPort,
-} from '../../domain/ports/vehicle-capacity.port';
+} from '../../../tms/domain/ports/vehicle-capacity.port';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
-} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
-import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
-import { bogotaToday } from '../../driver-portal/domain/driver-kpis';
-import { RouteScheduleService } from '../../fixed-routes/application/route-schedule.service';
-import { VehiclesService } from '../../vehicles/application/vehicles.service';
+} from '../../../tms/fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../../tms/fixed-routes/domain/entities/scheduled-service.entity';
+import { bogotaToday } from '../../../tms/driver-portal/domain/driver-kpis';
+import { RouteScheduleService } from '../../../tms/fixed-routes/application/route-schedule.service';
+import { VehiclesService } from '../../../tms/vehicles/application/vehicles.service';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
   DISPOSAL_TRIP_REPOSITORY,
@@ -45,11 +45,11 @@ import { DisposalTripsService } from './disposal-trips.service';
 import {
   DeliveryWindowsService,
   deliveryWindowOutsideReason,
-} from '../../scheduled-services/application/delivery-windows.service';
+} from '../../../tms/scheduled-services/application/delivery-windows.service';
 import {
   DELIVERY_WINDOW_PROGRESS_PORT,
   type DeliveryWindowProgressPort,
-} from '../../domain/ports/delivery-window-progress.port';
+} from '../../../tms/domain/ports/delivery-window-progress.port';
 
 const HISTORY_SIZE = 10;
 const UPCOMING_STATUSES: ScheduledServiceStatus[] = [

@@ -19,7 +19,7 @@ import { atVehiclePosition } from '../../../../common/http/vehicle-position-erro
 import { ClientRecurringDeliveriesService } from '../../../tms/fixed-routes/application/client-recurring-deliveries.service';
 import { ClientDeliveriesService } from '../../../tms/scheduled-services/application/client-deliveries.service';
 import { DeliveryWindowsService } from '../../../tms/scheduled-services/application/delivery-windows.service';
-import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
+import { WasteRequestsService } from '../../../bioger-360/waste-requests/application/waste-requests.service';
 import { DeliveryEligibilityService } from './delivery-eligibility.service';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
 import {

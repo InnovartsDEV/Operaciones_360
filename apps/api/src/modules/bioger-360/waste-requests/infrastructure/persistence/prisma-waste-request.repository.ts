@@ -71,7 +71,7 @@ import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { FolioService } from '../../application/folio.service';
-import { DeliveryProposalStore } from '../../../delivery-proposals/application/delivery-proposal-store.service';
+import { DeliveryProposalStore } from '../../../../yms/delivery-proposals/application/delivery-proposal-store.service';
 import {
   WasteRequest,
   type WasteRequestService,

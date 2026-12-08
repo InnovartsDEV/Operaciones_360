@@ -21,19 +21,19 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
-} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
-import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
+} from '../../../tms/fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../../tms/fixed-routes/domain/entities/scheduled-service.entity';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
   type DirectoryClient,
-} from '../../domain/ports/client-directory.port';
+} from '../../../tms/domain/ports/client-directory.port';
 import {
   VEHICLE_CAPACITY_PORT,
   type VehicleCapacityPort,
-} from '../../domain/ports/vehicle-capacity.port';
-import { VehiclesService } from '../../vehicles/application/vehicles.service';
-import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
+} from '../../../tms/domain/ports/vehicle-capacity.port';
+import { VehiclesService } from '../../../tms/vehicles/application/vehicles.service';
+import type { Vehicle } from '../../../tms/vehicles/domain/entities/vehicle.entity';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
   DISPOSAL_TRIP_REPOSITORY,

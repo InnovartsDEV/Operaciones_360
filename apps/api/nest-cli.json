@@ -10,7 +10,7 @@
         "outDir": "dist/src"
       },
       {
-        "include": "modules/tms/disposal-trips/infrastructure/assets/*.png",
+        "include": "modules/yms/disposal-trips/infrastructure/assets/*.png",
         "outDir": "dist/src"
       }
     ]

@@ -11,7 +11,7 @@ import {
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { CollectionEvidenceService } from '../../../tms/scheduled-services/application/collection-evidence.service';
-import { ClientTripSummaryService } from '../../../tms/disposal-trips/application/client-trip-summary.service';
+import { ClientTripSummaryService } from '../../../yms/disposal-trips/application/client-trip-summary.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
