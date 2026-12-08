@@ -13,7 +13,7 @@ import {
   type TemplateEnginePayloadField,
   type TemplateEnginePort,
   type TemplateEngineRequestedDocument,
-} from '../../domain/ports/template-engine.port';
+} from '../../../pom/waste-requests/domain/ports/template-engine.port';
 
 const DEFAULT_TIMEOUT_MS = 15000;
 const UNAVAILABLE_MESSAGE =

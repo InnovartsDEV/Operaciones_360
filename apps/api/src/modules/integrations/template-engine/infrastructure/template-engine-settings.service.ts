@@ -18,17 +18,17 @@ import {
   type TemplateEngineTestResult,
   type UpdateTemplateEngineSettings,
 } from '@repo/shared';
-import { PrismaService } from '../../../../platform/prisma/prisma.service';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   openSecret,
   sealSecret,
-} from '../../../../../common/crypto/secret-box';
+} from '../../../../common/crypto/secret-box';
 import {
   TEMPLATE_ENGINE_PORT,
   TemplateEngineAccessError,
   TemplateEngineUnavailableError,
   type TemplateEnginePort,
-} from '../../domain/ports/template-engine.port';
+} from '../../../pom/waste-requests/domain/ports/template-engine.port';
 
 export const TEMPLATES_NOT_CONFIGURED_MESSAGE =
   'Configura las plantillas de cotización y contrato de esta empresa antes de cotizar: un superadministrador las elige en Configurar organización → Plantillas.';

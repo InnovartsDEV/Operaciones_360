@@ -4,17 +4,17 @@ import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../../../../tms/clients/domain/ports/client.repository.port';
-import { SiesaSyncHealthService } from '../../../../bioger-360/siesa/application/siesa-sync-health.service';
+import { SiesaSyncHealthService } from '../../application/siesa-sync-health.service';
 import {
   SIESA_ACCOUNT_STATEMENT_GATEWAY,
   type SiesaAccountStatementGatewayPort,
-} from '../../../../bioger-360/siesa/domain/ports/siesa-account-statement-gateway.port';
-import { hasOverdueBalance } from '../../../../bioger-360/siesa/domain/account-statement-cartera';
+} from '../../domain/ports/siesa-account-statement-gateway.port';
+import { hasOverdueBalance } from '../../domain/account-statement-cartera';
 import type {
   CarteraCheckOptions,
   CarteraCheckPort,
   CarteraCheckResult,
-} from '../../domain/ports/cartera-check.port';
+} from '../../../../pom/waste-requests/domain/ports/cartera-check.port';
 
 const CARTERA_CACHE_TTL_MS = 2 * 60 * 1000;
 

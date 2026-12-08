@@ -1,11 +1,11 @@
-import { AdminTemplateEngineSettingsController } from './infrastructure/http/admin-template-engine-settings.controller';
-import { TemplateEngineSettingsService } from './infrastructure/template-engine/template-engine-settings.service';
+import { AdminTemplateEngineSettingsController } from '../../integrations/template-engine/infrastructure/http/admin-template-engine-settings.controller';
+import { TemplateEngineSettingsService } from '../../integrations/template-engine/infrastructure/template-engine-settings.service';
 import { ClientPortalProvisioningModule } from '../client-portal/client-portal-provisioning.module';
 import { AxleConfigurationsModule } from '../../tms/axle-configurations/axle-configurations.module';
 import { forwardRef, Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ClientsModule } from '../../tms/clients/clients.module';
-import { SiesaModule } from '../../bioger-360/siesa/siesa.module';
+import { SiesaModule } from '../../integrations/siesa/siesa.module';
 import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { TariffsModule } from '../../tms/tariffs/tariffs.module';
 import { TreatmentsModule } from '../../waste/treatments/treatments.module';
@@ -25,8 +25,8 @@ import { WasteRequestDocumentsController } from './infrastructure/http/waste-req
 import { WasteRequestNotificationSettingsController } from './infrastructure/http/waste-request-notification-settings.controller';
 import { PrismaWasteRequestRepository } from './infrastructure/persistence/prisma-waste-request.repository';
 import { PrismaWasteRequestDocumentRepository } from './infrastructure/persistence/prisma-waste-request-document.repository';
-import { LocalCarteraCheckAdapter } from './infrastructure/persistence/local-cartera-check.adapter';
-import { HttpTemplateEngineAdapter } from './infrastructure/template-engine/http-template-engine.adapter';
+import { LocalCarteraCheckAdapter } from '../../integrations/siesa/infrastructure/cartera/local-cartera-check.adapter';
+import { HttpTemplateEngineAdapter } from '../../integrations/template-engine/infrastructure/http-template-engine.adapter';
 import { WasteRequestsService } from './application/waste-requests.service';
 import { WasteRequestDocumentsService } from './application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from './application/waste-request-catalogs.service';

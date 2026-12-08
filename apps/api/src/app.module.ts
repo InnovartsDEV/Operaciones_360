@@ -33,7 +33,7 @@ import { WasteTypesModule } from './modules/tms/waste-types/waste-types.module';
 import { AxleConfigurationsModule } from './modules/tms/axle-configurations/axle-configurations.module';
 import { ScalesModule } from './modules/yms/scales/scales.module';
 import { ClientsModule } from './modules/tms/clients/clients.module';
-import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
+import { SiesaModule } from './modules/integrations/siesa/siesa.module';
 import { TariffsModule } from './modules/tms/tariffs/tariffs.module';
 import { TreatmentsModule } from './modules/waste/treatments/treatments.module';
 import { WasteOrderRulesModule } from './modules/waste/order-rules/waste-order-rules.module';

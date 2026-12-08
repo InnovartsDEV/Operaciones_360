@@ -39,7 +39,7 @@ import {
 import {
   TemplateEngineSettingsService,
   type TemplateEngineCredentials,
-} from '../infrastructure/template-engine/template-engine-settings.service';
+} from '../../../integrations/template-engine/infrastructure/template-engine-settings.service';
 import {
   QUOTE_TEMPLATE_PAYLOAD_BUILDERS,
   missingClientContractFields,

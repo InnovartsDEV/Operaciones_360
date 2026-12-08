@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { MembersModule } from '../../core/members/members.module';
 import { ClientPortalProvisioningModule } from '../../pom/client-portal/client-portal-provisioning.module';
 import { RouteSchedulingModule } from '../route-scheduling.module';
-import { CarteraCacheModule } from '../../bioger-360/siesa/cartera-cache.module';
+import { CarteraCacheModule } from '../../integrations/siesa/cartera-cache.module';
 import { ClientFleetController } from './infrastructure/http/client-fleet.controller';
 import { ClientGeneratorsController } from './infrastructure/http/client-generators.controller';
 import { ClientsController } from './infrastructure/http/clients.controller';
