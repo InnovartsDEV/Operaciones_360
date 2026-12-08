@@ -1,6 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../../platform/prisma/prisma.service';
-import type { TreatmentsService } from '../../../waste/treatments/application/treatments.service';
+import { WasteOrderRulesService } from '../../../waste/order-rules/waste-order-rules.service';
 import type { TarifasResiduoService } from '../../../tms/tariffs/application/tarifas-residuo.service';
 import type { TarifasVehiculoService } from '../../../tms/tariffs/application/tarifas-vehiculo.service';
 import type { CarteraCheckPort } from '../domain/ports/cartera-check.port';
@@ -10,42 +9,8 @@ jest.mock('../../../../lib/role-permissions', () => ({
   getEffectiveRoles: jest.fn(),
 }));
 
-const MISMATCH_MESSAGE =
-  'La celda de disposición no corresponde al tipo de residuo seleccionado.';
-
-const LINKS: Record<string, string | null> = {
-  'T01:aceite': 'celda-04',
-  'T02:aceite': 'celda-02',
-  'T03:aceite': null,
-};
-
-type Resolver = (
-  wasteTypeId: string,
-  treatmentId: string | null,
-  clientValue: string | null | undefined,
-) => Promise<string | null>;
-
 function build() {
-  const findUnique = jest.fn(
-    ({
-      where,
-    }: {
-      where: {
-        tratamientoId_wasteTypeId: {
-          tratamientoId: string;
-          wasteTypeId: string;
-        };
-      };
-    }) => {
-      const { tratamientoId, wasteTypeId } = where.tratamientoId_wasteTypeId;
-      const key = `${tratamientoId}:${wasteTypeId}`;
-      return Promise.resolve(
-        key in LINKS ? { disposalSiteId: LINKS[key] } : null,
-      );
-    },
-  );
   const prisma = {
-    wasteTreatmentRule: { findUnique },
     organizationModule: {
       findMany: jest.fn().mockResolvedValue([{ module: 'WASTE' }]),
     },
@@ -76,7 +41,7 @@ function build() {
     {} as never,
     tariffsService as unknown as TarifasResiduoService,
     vehicleTariffsService as unknown as TarifasVehiculoService,
-    treatmentsService as unknown as TreatmentsService,
+    new WasteOrderRulesService(prisma as never, treatmentsService as never),
     prisma as unknown as PrismaService,
     {
       findById: jest
@@ -97,16 +62,8 @@ function build() {
     {} as never,
     {} as never,
   );
-  const target = service as unknown as { resolveDisposalSiteId: Resolver };
-  const resolveDisposalSiteId: Resolver = (
-    wasteTypeId,
-    treatmentId,
-    clientValue,
-  ) => target.resolveDisposalSiteId(wasteTypeId, treatmentId, clientValue);
   return {
     service,
-    findUnique,
-    resolveDisposalSiteId,
     treatments,
     tariffs,
     treatmentsService,
@@ -114,96 +71,6 @@ function build() {
     carteraCheckPort,
   };
 }
-
-describe('WasteRequestsService.resolveDisposalSiteId', () => {
-  it('derives celda-04 for Aceite + T01', async () => {
-    const { resolveDisposalSiteId, findUnique } = build();
-
-    await expect(resolveDisposalSiteId('aceite', 'T01', null)).resolves.toBe(
-      'celda-04',
-    );
-    expect(findUnique).toHaveBeenCalledWith({
-      where: {
-        tratamientoId_wasteTypeId: {
-          tratamientoId: 'T01',
-          wasteTypeId: 'aceite',
-        },
-      },
-      select: { disposalSiteId: true },
-    });
-  });
-
-  it('derives celda-02 for Aceite + T02', async () => {
-    const { resolveDisposalSiteId } = build();
-
-    await expect(resolveDisposalSiteId('aceite', 'T02', null)).resolves.toBe(
-      'celda-02',
-    );
-  });
-
-  it('returns null and does not query without a treatment', async () => {
-    const { resolveDisposalSiteId, findUnique } = build();
-
-    await expect(
-      resolveDisposalSiteId('aceite', null, undefined),
-    ).resolves.toBeNull();
-    expect(findUnique).not.toHaveBeenCalled();
-  });
-
-  it('rejects with 400 when the client sends a different cell than the derived one', async () => {
-    const { resolveDisposalSiteId } = build();
-
-    await expect(
-      resolveDisposalSiteId('aceite', 'T01', 'celda-02'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      resolveDisposalSiteId('aceite', 'T01', 'celda-02'),
-    ).rejects.toThrow(MISMATCH_MESSAGE);
-  });
-
-  it('rejects with 400 when the client sends a cell but there is no treatment', async () => {
-    const { resolveDisposalSiteId } = build();
-
-    await expect(
-      resolveDisposalSiteId('aceite', null, 'celda-04'),
-    ).rejects.toThrow(MISMATCH_MESSAGE);
-  });
-
-  it('accepts a client cell equal to the derived one', async () => {
-    const { resolveDisposalSiteId } = build();
-
-    await expect(
-      resolveDisposalSiteId('aceite', 'T01', 'celda-04'),
-    ).resolves.toBe('celda-04');
-  });
-
-  it.each([null, undefined])(
-    'returns the derived cell when the client sends %s',
-    async (clientValue) => {
-      const { resolveDisposalSiteId } = build();
-
-      await expect(
-        resolveDisposalSiteId('aceite', 'T02', clientValue),
-      ).resolves.toBe('celda-02');
-    },
-  );
-
-  it('returns null for a pair without a cell when the client sends null', async () => {
-    const { resolveDisposalSiteId } = build();
-
-    await expect(
-      resolveDisposalSiteId('aceite', 'T03', null),
-    ).resolves.toBeNull();
-  });
-
-  it('returns null when the treatment is not linked to the waste type', async () => {
-    const { resolveDisposalSiteId } = build();
-
-    await expect(
-      resolveDisposalSiteId('aceite', 'T99', null),
-    ).resolves.toBeNull();
-  });
-});
 
 describe('WasteRequestsService.findCatalogByWasteType', () => {
   it('returns treatments from the treatments service and tariffs without a disposalSite key', async () => {

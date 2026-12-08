@@ -121,7 +121,11 @@ import {
 } from './quote-document-generation.service';
 import { TarifasResiduoService } from '../../../tms/tariffs/application/tarifas-residuo.service';
 import { TarifasVehiculoService } from '../../../tms/tariffs/application/tarifas-vehiculo.service';
-import { TreatmentsService } from '../../../waste/treatments/application/treatments.service';
+import {
+  ORDER_LINE_RULES,
+  type OrderLineRulesPort,
+} from '../domain/ports/order-line-rules.port';
+import { NEUTRAL_ORDER_LINE_RULES } from '../domain/neutral-order-line-rules';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
@@ -140,7 +144,6 @@ import {
   DeliveryWindowsService,
   type DeliveryWindowRow,
 } from '../../../tms/scheduled-services/application/delivery-windows.service';
-import { ClientGeneratorsService } from '../../../tms/fleets/client-generators/application/client-generators.service';
 import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import { DeliveryProposalStore } from '../../../yms/delivery-proposals/application/delivery-proposal-store.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
@@ -250,7 +253,9 @@ export class WasteRequestsService {
     private readonly notificationsService: WasteRequestNotificationsService,
     private readonly tarifasResiduoService: TarifasResiduoService,
     private readonly tarifasVehiculoService: TarifasVehiculoService,
-    private readonly treatmentsService: TreatmentsService,
+    @Optional()
+    @Inject(ORDER_LINE_RULES)
+    private readonly orderLineRules: OrderLineRulesPort | undefined,
     private readonly prisma: PrismaService,
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
@@ -266,82 +271,14 @@ export class WasteRequestsService {
     private readonly progressService: WasteRequestProgressService,
     private readonly clientTariffGeneration: ClientTariffGenerationService,
     @Optional()
-    private readonly clientGenerators?: ClientGeneratorsService,
-    @Optional()
     private readonly deliveryWindows?: DeliveryWindowsService,
     @Optional()
     @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
     private readonly clientPortalProvisioning?: ClientPortalProvisioningPort,
   ) {}
 
-  private async resolveGeneratorIds(
-    organizationId: string,
-    clientId: string,
-    ids: readonly string[] | undefined,
-  ): Promise<string[]> {
-    if (!(await isModuleEnabled(this.prisma, organizationId, 'WASTE'))) {
-      return [];
-    }
-    const requested = [...new Set(ids ?? [])];
-    if (!this.clientGenerators) return requested;
-    if (requested.length === 0) {
-      const own = await this.clientGenerators.ensureClientGenerator(
-        organizationId,
-        clientId,
-      );
-      if (!own) {
-        throw new BadRequestException('Selecciona al menos un generador.');
-      }
-      return [own];
-    }
-    await this.clientGenerators.assertAllowed(
-      organizationId,
-      clientId,
-      requested,
-    );
-    return requested;
-  }
-
-  private async scopeToModules<T extends CreateWasteRequest>(
-    organizationId: string,
-    dto: T,
-  ): Promise<T> {
-    const noDropoff = {
-      dropoffAddress: null,
-      dropoffDepartment: null,
-      dropoffCity: null,
-      dropoffLat: null,
-      dropoffLng: null,
-    };
-    if (await isModuleEnabled(this.prisma, organizationId, 'WASTE')) {
-      if (!dto.contractType) {
-        throw new BadRequestException(
-          'contractType: Selecciona el tipo de recurso (público, privado o ambos).',
-        );
-      }
-      return { ...dto, ...noDropoff };
-    }
-    if (
-      dto.requiresTransport &&
-      (!dto.dropoffAddress || !dto.dropoffDepartment || !dto.dropoffCity)
-    ) {
-      throw new BadRequestException(
-        'Indica la dirección, el departamento y la ciudad de entrega.',
-      );
-    }
-    return {
-      ...dto,
-      ...(dto.requiresTransport ? {} : noDropoff),
-      isPublicUtility: false,
-      nuapCode: null,
-      contractType: null,
-      generatorIds: [],
-      items: dto.items.map((item) => ({
-        ...item,
-        treatmentId: null,
-        disposalSiteId: null,
-      })),
-    };
+  private get lineRules(): OrderLineRulesPort {
+    return this.orderLineRules ?? NEUTRAL_ORDER_LINE_RULES;
   }
 
   private todayIso(): string {
@@ -1157,16 +1094,10 @@ export class WasteRequestsService {
     clientId: string,
   ): Promise<WasteTypeCatalog> {
     const client = await this.requireClient(organizationId, clientId);
-    const treatments = (await isModuleEnabled(
-      this.prisma,
+    const treatments = await this.lineRules.lineCatalog(
       organizationId,
-      'WASTE',
-    ))
-      ? await this.treatmentsService.findByWasteType(
-          organizationId,
-          wasteTypeId,
-        )
-      : [];
+      wasteTypeId,
+    );
     const tariffs = await this.tarifasResiduoService.findSelectable(
       organizationId,
       client.id,
@@ -1196,11 +1127,11 @@ export class WasteRequestsService {
     actorUserId: string | null = null,
   ) {
     const client = await this.requireActiveClient(organizationId, clientId);
-    const dto = await this.scopeToModules(
+    const dto = await this.lineRules.scopeRequest(
       organizationId,
       this.withClientRequester(input, client),
     );
-    dto.generatorIds = await this.resolveGeneratorIds(
+    dto.generatorIds = await this.lineRules.resolveGenerators(
       organizationId,
       client.id,
       dto.generatorIds,
@@ -1251,11 +1182,11 @@ export class WasteRequestsService {
       organizationId,
       draft.clientId,
     );
-    const dto = await this.scopeToModules(
+    const dto = await this.lineRules.scopeRequest(
       organizationId,
       this.withClientRequester(input, client),
     );
-    dto.generatorIds = await this.resolveGeneratorIds(
+    dto.generatorIds = await this.lineRules.resolveGenerators(
       organizationId,
       client.id,
       dto.generatorIds,
@@ -1324,7 +1255,7 @@ export class WasteRequestsService {
     input: UpdateWasteRequest,
     actorUserId: string,
   ): Promise<WasteRequest> {
-    const dto = await this.scopeToModules(organizationId, input);
+    const dto = await this.lineRules.scopeRequest(organizationId, input);
     const catalogs = await this.catalogsService.forOrganization(organizationId);
     this.assertRutRule(catalogs, dto);
     this.assertDocumentNumberRule(catalogs, dto);
@@ -1341,7 +1272,7 @@ export class WasteRequestsService {
       dto.items,
       keptItemPrices(existing),
     );
-    const generatorIds = await this.resolveGeneratorIds(
+    const generatorIds = await this.lineRules.resolveGenerators(
       organizationId,
       existing.clientId,
       dto.generatorIds,
@@ -1459,23 +1390,17 @@ export class WasteRequestsService {
   ): Promise<WasteRequestItemToCreate[]> {
     const resolved = await Promise.all(
       items.map(async (item) => {
-        const treatmentId = await this.resolveTreatmentId(
+        const { treatmentId, disposalSiteId } =
+          await this.lineRules.resolveLine(organizationId, {
+            wasteTypeId: item.wasteTypeId,
+            treatmentId: item.treatmentId,
+            disposalSiteId: item.disposalSiteId,
+          });
+        const measurementUnitId = await this.resolveMeasurementUnitId(
           organizationId,
           item.wasteTypeId,
-          item.treatmentId,
+          item.measurementUnitId,
         );
-        const [disposalSiteId, measurementUnitId] = await Promise.all([
-          this.resolveDisposalSiteId(
-            item.wasteTypeId,
-            treatmentId,
-            item.disposalSiteId,
-          ),
-          this.resolveMeasurementUnitId(
-            organizationId,
-            item.wasteTypeId,
-            item.measurementUnitId,
-          ),
-        ]);
         const pricing = await this.resolveItemPricing(
           organizationId,
           clientId,
@@ -1688,22 +1613,14 @@ export class WasteRequestsService {
     if (!tarifaResiduoId) {
       return { tariffValue: null, listTariffValue: null, lineValue: null };
     }
-    const wasteEnabled = await isModuleEnabled(
-      this.prisma,
-      organizationId,
-      'WASTE',
-    );
-    if (wasteEnabled && !treatmentId) {
-      throw new BadRequestException(
-        'Seleccione un tratamiento para aplicar la tarifa de residuo.',
-      );
-    }
+    const filter = await this.lineRules.tariffFilter(organizationId, {
+      wasteTypeId,
+      treatmentId,
+    });
     const selectable = await this.tarifasResiduoService.findSelectable(
       organizationId,
       clientId,
-      wasteEnabled
-        ? { wasteTypeId, tratamientoId: treatmentId }
-        : { wasteTypeId },
+      filter,
     );
     const tariff = selectable.find((t) => t.id === tarifaResiduoId);
     if (!tariff) {
@@ -1918,49 +1835,6 @@ export class WasteRequestsService {
       return 'Cliente con cartera pendiente en Siesa.';
     }
     return null;
-  }
-
-  private async resolveDisposalSiteId(
-    wasteTypeId: string,
-    treatmentId: string | null,
-    clientValue: string | null | undefined,
-  ): Promise<string | null> {
-    const link = treatmentId
-      ? await this.prisma.wasteTreatmentRule.findUnique({
-          where: {
-            tratamientoId_wasteTypeId: {
-              tratamientoId: treatmentId,
-              wasteTypeId,
-            },
-          },
-          select: { disposalSiteId: true },
-        })
-      : null;
-    const derived = link?.disposalSiteId ?? null;
-    if (clientValue && clientValue !== derived) {
-      throw new BadRequestException(
-        'La celda de disposición no corresponde al tipo de residuo seleccionado.',
-      );
-    }
-    return derived;
-  }
-
-  private async resolveTreatmentId(
-    organizationId: string,
-    wasteTypeId: string,
-    clientValue: string | null | undefined,
-  ): Promise<string | null> {
-    if (!clientValue) return null;
-    const applicable = await this.treatmentsService.findByWasteType(
-      organizationId,
-      wasteTypeId,
-    );
-    if (!applicable.some((t) => t.id === clientValue)) {
-      throw new BadRequestException(
-        'El tratamiento seleccionado no aplica al tipo de residuo.',
-      );
-    }
-    return clientValue;
   }
 
   private async resolveMeasurementUnitId(
@@ -2397,14 +2271,15 @@ export class WasteRequestsService {
         }
         continue;
       }
-      const treatmentId = item.treatmentId ?? tariff.tratamientoId;
-      const disposalSiteId = item.treatmentId
-        ? item.disposalSiteId
-        : await this.resolveDisposalSiteId(
-            item.wasteTypeId,
-            treatmentId,
-            undefined,
-          );
+      const { treatmentId, disposalSiteId } =
+        await this.lineRules.completeFromTariff(
+          {
+            wasteTypeId: item.wasteTypeId,
+            treatmentId: item.treatmentId,
+            disposalSiteId: item.disposalSiteId,
+          },
+          tariff.tratamientoId,
+        );
       const converted = await this.convertToTariffUnit(
         Number(item.approximateQuantity),
         item.measurementUnitId,
