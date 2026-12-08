@@ -6,7 +6,7 @@ import { CrossOrganization } from '../../../../../common/organization-scope/cros
 
 @Roles(['client'])
 @CrossOrganization()
-@Controller('client-portal/notifications')
+@Controller(['customer-portal/notifications', 'client-portal/notifications'])
 export class ClientPortalNotificationsController {
   constructor(private readonly service: ClientPortalNotificationsService) {}
 

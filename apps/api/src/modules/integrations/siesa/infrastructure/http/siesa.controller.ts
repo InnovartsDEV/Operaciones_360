@@ -10,7 +10,7 @@ import { SiesaClientsSyncService } from '../../application/siesa-clients-sync.se
 import { SiesaAccountStatementService } from '../../application/siesa-account-statement.service';
 
 @RequireActiveOrg()
-@Controller('siesa')
+@Controller(['integrations/siesa', 'siesa'])
 export class SiesaController {
   constructor(
     private readonly siesaClientsSyncService: SiesaClientsSyncService,

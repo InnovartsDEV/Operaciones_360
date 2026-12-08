@@ -51,7 +51,7 @@ export class QuoteAuthorizationDocumentsService {
       code: SIGNED_CONTRACT_DOCUMENT_CODE,
       name: 'Contrato firmado',
       maxFiles: 1,
-      templateUrl: `${apiBase}/api/client-portal/waste-requests/${wasteRequestId}/documents/${contract.id}`,
+      templateUrl: `${apiBase}/api/customer-portal/waste-requests/${wasteRequestId}/documents/${contract.id}`,
     };
   }
 

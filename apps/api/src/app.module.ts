@@ -48,6 +48,7 @@ import { UserPreferencesModule } from './modules/core/user-preferences/user-pref
 import { FormsModule } from './modules/core/forms/forms.module';
 import { NotificationsModule } from './modules/core/notifications/notifications.module';
 import { PermissionsModule } from './modules/core/permissions/permissions.module';
+import { LegacyRouteMiddleware } from './common/legacy-routes/legacy-route.middleware';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { OrganizationScopeInterceptor } from './common/organization-scope/organization-scope.interceptor';
@@ -116,7 +117,15 @@ export class AppModule implements NestModule {
       .apply(RequestContextMiddleware)
       .exclude(
         {
+          path: 'orders/:wasteRequestId/documents',
+          method: RequestMethod.POST,
+        },
+        {
           path: 'waste-requests/:wasteRequestId/documents',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'orders/drafts/:draftId/documents',
           method: RequestMethod.POST,
         },
         {
@@ -124,7 +133,15 @@ export class AppModule implements NestModule {
           method: RequestMethod.POST,
         },
         {
+          path: 'customer-portal/organizations/:organizationId/drafts/:draftId/documents',
+          method: RequestMethod.POST,
+        },
+        {
           path: 'client-portal/organizations/:organizationId/drafts/:draftId/documents',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'customer-portal/waste-requests/:id/documents',
           method: RequestMethod.POST,
         },
         {
@@ -157,5 +174,6 @@ export class AppModule implements NestModule {
         },
       )
       .forRoutes('*');
+    consumer.apply(LegacyRouteMiddleware).forRoutes('{*path}');
   }
 }

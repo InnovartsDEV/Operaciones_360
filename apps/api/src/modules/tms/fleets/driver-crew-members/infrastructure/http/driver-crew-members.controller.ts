@@ -19,7 +19,7 @@ import { CreateDriverCrewMemberDto } from './dto/create-driver-crew-member.dto';
 import { UpdateDriverCrewMemberDto } from './dto/update-driver-crew-member.dto';
 
 @RequireActiveOrg()
-@Controller('driver-crew-members')
+@Controller(['crew-members', 'driver-crew-members'])
 export class DriverCrewMembersController {
   constructor(
     private readonly driverCrewMembersService: DriverCrewMembersService,

@@ -55,7 +55,7 @@ import { RequiresModule } from '../../../../../common/decorators/requires-module
 
 @RequireActiveOrg()
 @RequiresModule('ORDERS')
-@Controller('waste-requests')
+@Controller(['orders', 'waste-requests'])
 export class WasteRequestsController {
   constructor(
     private readonly wasteRequestsService: WasteRequestsService,

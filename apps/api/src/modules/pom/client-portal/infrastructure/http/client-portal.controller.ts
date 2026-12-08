@@ -26,7 +26,7 @@ import { CrossOrganization } from '../../../../../common/organization-scope/cros
 
 @Roles(['client'])
 @CrossOrganization()
-@Controller('client-portal')
+@Controller(['customer-portal', 'client-portal'])
 export class ClientPortalController {
   constructor(private readonly service: ClientPortalService) {}
 

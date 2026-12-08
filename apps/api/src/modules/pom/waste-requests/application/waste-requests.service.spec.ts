@@ -1,5 +1,5 @@
 import type { PrismaService } from '../../../platform/prisma/prisma.service';
-import { WasteOrderRulesService } from '../../../waste/order-rules/waste-order-rules.service';
+import type { OrderLineRulesPort } from '../domain/ports/order-line-rules.port';
 import type { TarifasResiduoService } from '../../../tms/tariffs/application/tarifas-residuo.service';
 import type { TarifasVehiculoService } from '../../../tms/tariffs/application/tarifas-vehiculo.service';
 import type { CarteraCheckPort } from '../domain/ports/cartera-check.port';
@@ -41,7 +41,10 @@ function build() {
     {} as never,
     tariffsService as unknown as TarifasResiduoService,
     vehicleTariffsService as unknown as TarifasVehiculoService,
-    new WasteOrderRulesService(prisma as never, treatmentsService as never),
+    {
+      lineCatalog: (organizationId: string, wasteTypeId: string) =>
+        treatmentsService.findByWasteType(organizationId, wasteTypeId),
+    } as unknown as OrderLineRulesPort,
     prisma as unknown as PrismaService,
     {
       findById: jest
@@ -320,7 +323,12 @@ function buildClosing(
   const scheduledServicesService = {
     cancelRequestService: jest.fn().mockResolvedValue(undefined),
   };
-  const prisma = { user: { findUnique: jest.fn() } };
+  const prisma = {
+    user: { findUnique: jest.fn() },
+    organizationModule: {
+      findMany: jest.fn().mockResolvedValue([{ module: 'WASTE' }]),
+    },
+  };
   const service = new WasteRequestsService(
     wasteRequestRepository as never,
     {} as never,

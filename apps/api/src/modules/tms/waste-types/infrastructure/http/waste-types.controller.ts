@@ -22,7 +22,7 @@ import { WasteTypeListQueryDto } from './dto/waste-type-list-query.dto';
 import { SetWasteTypeActiveDto } from './dto/set-waste-type-active.dto';
 
 @RequireActiveOrg()
-@Controller('waste-types')
+@Controller(['items', 'waste-types'])
 export class WasteTypesController {
   constructor(private readonly wasteTypesService: WasteTypesService) {}
 

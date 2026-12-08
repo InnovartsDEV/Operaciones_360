@@ -9,7 +9,7 @@ import { CrossOrganization } from '../../../../../common/organization-scope/cros
 @UseGuards(ThrottlerGuard)
 @Throttle({ default: { limit: 5, ttl: 60000 } })
 @CrossOrganization()
-@Controller('client-portal/register')
+@Controller(['customer-portal/register', 'client-portal/register'])
 export class ClientPortalRegistrationController {
   constructor(private readonly service: ClientPortalRegistrationService) {}
 

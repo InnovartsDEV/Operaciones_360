@@ -39,7 +39,7 @@ import { streamFile } from '../../../../../common/http/stream-file';
 
 @RequireActiveOrg()
 @RequiresModule('WEIGHING')
-@Controller('weighing')
+@Controller(['weighings', 'weighing'])
 export class WeighingController {
   constructor(
     private readonly disposalTripsService: DisposalTripsService,

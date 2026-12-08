@@ -136,8 +136,8 @@ walk(join(ROOT, 'apps', 'api', 'src'));
 const routes = [];
 for (const f of files) {
   const src = readFileSync(f, 'utf8');
-  const ctrl = /@Controller\(\s*(?:'([^']*)')?/.exec(src);
-  const base = ctrl?.[1] ?? '';
+  const ctrl = /@Controller\(([^)]*)\)/.exec(src);
+  const base = [...(ctrl?.[1] ?? '').matchAll(/'([^']*)'/g)].map((x) => x[1]).at(-1) ?? '';
   const re = /@(Get|Post|Patch|Put|Delete)\(\s*(?:'([^']*)')?\s*\)/g;
   let m;
   while ((m = re.exec(src))) routes.push({ method: m[1].toUpperCase(), path: '/' + [base, m[2] ?? ''].filter(Boolean).join('/') });

@@ -24,7 +24,7 @@ import { FixedRoutesQueryDto } from './dto/fixed-routes-query.dto';
 import { FixedRouteWasteTypesQueryDto } from './dto/fixed-route-waste-types-query.dto';
 
 @RequireActiveOrg()
-@Controller('fixed-routes')
+@Controller(['route-templates', 'fixed-routes'])
 export class FixedRoutesController {
   constructor(private readonly fixedRoutesService: FixedRoutesService) {}
 

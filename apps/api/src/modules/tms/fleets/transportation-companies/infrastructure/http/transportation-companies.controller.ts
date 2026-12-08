@@ -20,7 +20,7 @@ import { UpdateTransportationCompanyDto } from './dto/update-transportation-comp
 import { SetTransportationCompanyActiveDto } from './dto/set-transportation-company-active.dto';
 
 @RequireActiveOrg()
-@Controller('transportation-companies')
+@Controller(['carriers', 'transportation-companies'])
 export class TransportationCompaniesController {
   constructor(
     private readonly companiesService: TransportationCompaniesService,
