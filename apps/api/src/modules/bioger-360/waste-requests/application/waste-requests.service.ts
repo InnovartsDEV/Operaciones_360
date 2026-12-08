@@ -17,10 +17,10 @@ import {
   CLIENT_PORTAL_PROVISIONING_PORT,
   type ClientPortalProvisioningPort,
 } from '../domain/ports/client-portal-provisioning.port';
-import { isTariffExpired } from '../../tariffs/domain/tariff-validity';
+import { isTariffExpired } from '../../../tms/tariffs/domain/tariff-validity';
 import { vehicleCapacityKg } from '@repo/shared';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
-import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
+import { AxleConfigurationsService } from '../../../tms/axle-configurations/application/axle-configurations.service';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
@@ -119,28 +119,28 @@ import {
   QuoteDocumentGenerationService,
   type QuoteDocumentGenerationInput,
 } from './quote-document-generation.service';
-import { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
-import { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';
+import { TarifasResiduoService } from '../../../tms/tariffs/application/tarifas-residuo.service';
+import { TarifasVehiculoService } from '../../../tms/tariffs/application/tarifas-vehiculo.service';
 import { TreatmentsService } from '../../treatments/application/treatments.service';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
-} from '../../clients/domain/ports/client.repository.port';
-import type { Client } from '../../clients/domain/entities/client.entity';
+} from '../../../tms/clients/domain/ports/client.repository.port';
+import type { Client } from '../../../tms/clients/domain/entities/client.entity';
 import { organizationName } from '../../../../common/organization/organization-name';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { VehicleAvailabilityService } from '../../../route-scheduling/availability/application/vehicle-availability.service';
-import { ScheduledServicesService } from '../../../route-scheduling/scheduled-services/application/scheduled-services.service';
+import { VehicleAvailabilityService } from '../../../tms/availability/application/vehicle-availability.service';
+import { ScheduledServicesService } from '../../../tms/scheduled-services/application/scheduled-services.service';
 import {
   EXCLUSIVE_DEMAND_PORT,
   type ExclusiveDemandPort,
-} from '../../../route-scheduling/domain/ports/exclusive-demand.port';
-import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
+} from '../../../tms/domain/ports/exclusive-demand.port';
+import { ClientDeliveriesService } from '../../../tms/scheduled-services/application/client-deliveries.service';
 import {
   DeliveryWindowsService,
   type DeliveryWindowRow,
-} from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
-import { ClientGeneratorsService } from '../../../route-scheduling/fleets/client-generators/application/client-generators.service';
+} from '../../../tms/scheduled-services/application/delivery-windows.service';
+import { ClientGeneratorsService } from '../../../tms/fleets/client-generators/application/client-generators.service';
 import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';

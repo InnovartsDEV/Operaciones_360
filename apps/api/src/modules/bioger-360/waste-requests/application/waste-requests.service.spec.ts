@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../../platform/prisma/prisma.service';
 import type { TreatmentsService } from '../../treatments/application/treatments.service';
-import type { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
-import type { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';
+import type { TarifasResiduoService } from '../../../tms/tariffs/application/tarifas-residuo.service';
+import type { TarifasVehiculoService } from '../../../tms/tariffs/application/tarifas-vehiculo.service';
 import type { CarteraCheckPort } from '../domain/ports/cartera-check.port';
 import { WasteRequestsService } from './waste-requests.service';
 

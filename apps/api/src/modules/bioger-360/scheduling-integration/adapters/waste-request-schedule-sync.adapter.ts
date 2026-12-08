@@ -5,7 +5,7 @@ import type {
   ScheduledServiceCancellation,
   ScheduledServiceChange,
   ScheduledServiceChangePort,
-} from '../../../route-scheduling/domain/ports/scheduled-service-change.port';
+} from '../../../tms/domain/ports/scheduled-service-change.port';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 

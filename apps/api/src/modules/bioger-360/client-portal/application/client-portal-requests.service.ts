@@ -6,7 +6,7 @@ import {
   type WasteTypeListQuery,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { WasteTypesService } from '../../../parameters/waste-types/application/waste-types.service';
+import { WasteTypesService } from '../../../tms/waste-types/application/waste-types.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDraftsService } from '../../waste-requests/application/waste-request-drafts.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';

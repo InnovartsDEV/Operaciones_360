@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import type { ClientFinalDestinationPort } from '../../../route-scheduling/domain/ports/client-final-destination.port';
+import type { ClientFinalDestinationPort } from '../../../tms/domain/ports/client-final-destination.port';
 
 @Injectable()
 export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDestinationPort {

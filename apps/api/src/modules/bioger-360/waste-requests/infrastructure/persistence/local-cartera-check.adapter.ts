@@ -3,7 +3,7 @@ import { normalizeDocumentNumber } from '@repo/shared';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
-} from '../../../clients/domain/ports/client.repository.port';
+} from '../../../../tms/clients/domain/ports/client.repository.port';
 import { SiesaSyncHealthService } from '../../../siesa/application/siesa-sync-health.service';
 import {
   SIESA_ACCOUNT_STATEMENT_GATEWAY,

@@ -13,7 +13,7 @@ import {
   withClientWasteFields,
   type ClientWasteFields,
 } from '../../../../../lib/client-waste-profile';
-import { initialSiesaVerified } from '../../../siesa/application/siesa-sync-health.service';
+import { initialSiesaVerified } from '../../../../bioger-360/siesa/application/siesa-sync-health.service';
 import { Client } from '../../domain/entities/client.entity';
 import {
   ClientBasicInfo,

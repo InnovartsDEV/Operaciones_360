@@ -8,7 +8,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type {
   CollectionNotificationPort,
   CollectionRecordedNotification,
-} from '../../../route-scheduling/domain/ports/collection-notification.port';
+} from '../../../tms/domain/ports/collection-notification.port';
 import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 
 const COLLECTION_RECORDED_TYPE = 'COLLECTION_RECORDED';

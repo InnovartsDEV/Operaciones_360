@@ -8,7 +8,7 @@ import type {
   SchedulingNotificationPort,
   UpcomingServiceNotification,
   UrgentServiceCrewNotification,
-} from '../../../route-scheduling/domain/ports/scheduling-notification.port';
+} from '../../../tms/domain/ports/scheduling-notification.port';
 
 @Injectable()
 export class MailSchedulingNotificationAdapter implements SchedulingNotificationPort {

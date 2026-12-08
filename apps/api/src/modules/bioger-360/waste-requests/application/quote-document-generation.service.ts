@@ -22,7 +22,7 @@ import {
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { safeFileName } from '../../../../common/http/content-disposition';
 import { FileStorageService } from '../../../../common/storage/file-storage.service';
-import type { Client } from '../../clients/domain/entities/client.entity';
+import type { Client } from '../../../tms/clients/domain/entities/client.entity';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import type { WasteRequestDocument } from '../domain/entities/waste-request-document.entity';
 import {

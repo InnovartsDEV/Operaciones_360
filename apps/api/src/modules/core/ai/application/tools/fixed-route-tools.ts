@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { WEEKDAY_CODES, type WeekdayCode } from '@repo/shared';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
-import { FixedRoutesService } from '../../../../route-scheduling/fixed-routes/application/fixed-routes.service';
-import { RouteScheduleService } from '../../../../route-scheduling/fixed-routes/application/route-schedule.service';
+import { FixedRoutesService } from '../../../../tms/fixed-routes/application/fixed-routes.service';
+import { RouteScheduleService } from '../../../../tms/fixed-routes/application/route-schedule.service';
 import { PermissionGate } from './permission-gate';
 
 @Injectable()

@@ -1,7 +1,7 @@
 import type { AiToolContext } from '../../domain/models/chat.types';
 import { VehicleTools } from './vehicle-tools';
 import type { PermissionGate } from './permission-gate';
-import type { VehiclesService } from '../../../../route-scheduling/vehicles/application/vehicles.service';
+import type { VehiclesService } from '../../../../tms/vehicles/application/vehicles.service';
 
 jest.mock('./permission-gate', () => ({ PermissionGate: class {} }));
 

@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { vehicleCapacityKg } from '@repo/shared';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import type { Vehicle } from '../../../route-scheduling/vehicles/domain/entities/vehicle.entity';
+import type { Vehicle } from '../../../tms/vehicles/domain/entities/vehicle.entity';
 import type {
   VehicleCapacity,
   VehicleCapacityPort,
-} from '../../../route-scheduling/domain/ports/vehicle-capacity.port';
+} from '../../../tms/domain/ports/vehicle-capacity.port';
 
 @Injectable()
 export class AxleConfigurationCapacityAdapter implements VehicleCapacityPort {

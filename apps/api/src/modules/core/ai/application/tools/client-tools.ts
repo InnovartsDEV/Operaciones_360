@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { createClientSchema } from '@repo/shared';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
-import { ClientsService } from '../../../../bioger-360/clients/application/clients.service';
+import { ClientsService } from '../../../../tms/clients/application/clients.service';
 import { PermissionGate } from './permission-gate';
 
 function normalizeLoginEmail(value: string | undefined): string | null {

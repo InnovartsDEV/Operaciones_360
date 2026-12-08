@@ -10,7 +10,7 @@ import {
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
-import { CreateGeneratorDto } from '../../../clients/infrastructure/http/dto/generators.dto';
+import { CreateGeneratorDto } from '../../../../tms/clients/infrastructure/http/dto/generators.dto';
 import { ClientPortalGeneratorsService } from '../../application/client-portal-generators.service';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 

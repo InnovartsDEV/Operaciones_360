@@ -9,7 +9,7 @@ import type {
   ClientPage,
 } from '../domain/ports/client.repository.port';
 import type { MemberRepositoryPort } from '../../../core/members/domain/ports/member.repository.port';
-import type { ClientPortalProvisioningPort } from '../../waste-requests/domain/ports/client-portal-provisioning.port';
+import type { ClientPortalProvisioningPort } from '../../../bioger-360/waste-requests/domain/ports/client-portal-provisioning.port';
 import type { Client } from '../domain/entities/client.entity';
 
 function buildClient(overrides: Partial<Client> & { id: string }): Client {

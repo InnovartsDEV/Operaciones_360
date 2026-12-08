@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../../core/audit/audit.module';
 import { PrismaModule } from '../../platform/prisma/prisma.module';
-import { RouteSchedulingModule } from '../../route-scheduling/route-scheduling.module';
+import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
 import { DeliveryProposalsService } from './application/delivery-proposals.service';
 import { DeliveryProposalsCoreModule } from './delivery-proposals-core.module';

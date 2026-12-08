@@ -3,7 +3,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type {
   ClientContractCoveragePort,
   ContractWindow,
-} from '../../../route-scheduling/domain/ports/client-contract-coverage.port';
+} from '../../../tms/domain/ports/client-contract-coverage.port';
 
 const CONTRACT_STATUSES = ['PROGRAMADA', 'EN_EJECUCION', 'CERRADA'] as const;
 

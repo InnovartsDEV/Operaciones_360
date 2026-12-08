@@ -1,4 +1,4 @@
-import { AxleConfigurationsModule } from '../../parameters/axle-configurations/axle-configurations.module';
+import { AxleConfigurationsModule } from '../../tms/axle-configurations/axle-configurations.module';
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -8,9 +8,9 @@ import {
   FileStorageService,
   MAX_DOCUMENT_SIZE_BYTES,
 } from '../../../common/storage/file-storage.service';
-import { RouteSchedulingModule } from '../../route-scheduling/route-scheduling.module';
+import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
-import { WasteTypesModule } from '../../parameters/waste-types/waste-types.module';
+import { WasteTypesModule } from '../../tms/waste-types/waste-types.module';
 import { PrismaModule } from '../../platform/prisma/prisma.module';
 import { ClientPortalRequestsController } from './infrastructure/http/client-portal-requests.controller';
 import { ClientPortalRegistrationController } from './infrastructure/http/client-portal-registration.controller';

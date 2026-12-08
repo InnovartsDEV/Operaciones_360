@@ -5,7 +5,7 @@ import {
   type QuoteContract,
   type SystemTemplateCode,
 } from '@repo/shared';
-import type { Client } from '../../clients/domain/entities/client.entity';
+import type { Client } from '../../../tms/clients/domain/entities/client.entity';
 import type { WasteRequest } from './entities/waste-request.entity';
 
 const MONTHS_ES = [

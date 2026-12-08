@@ -1,22 +1,22 @@
 import { forwardRef, Global, Module } from '@nestjs/common';
-import { ClientsModule } from '../clients/clients.module';
+import { ClientsModule } from '../../tms/clients/clients.module';
 import { TreatmentsModule } from '../treatments/treatments.module';
 import { MailModule } from '../../platform/mail/mail.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
-import { SERVICE_COMPLETION_PORT } from '../../route-scheduling/domain/ports/service-completion.port';
+import { SERVICE_COMPLETION_PORT } from '../../tms/domain/ports/service-completion.port';
 import { WasteRequestCompletionAdapter } from './adapters/waste-request-completion.adapter';
-import { EXCLUSIVE_DEMAND_PORT } from '../../route-scheduling/domain/ports/exclusive-demand.port';
-import { CLIENT_DIRECTORY_PORT } from '../../route-scheduling/domain/ports/client-directory.port';
-import { VEHICLE_CAPACITY_PORT } from '../../route-scheduling/domain/ports/vehicle-capacity.port';
-import { SCHEDULING_NOTIFICATION_PORT } from '../../route-scheduling/domain/ports/scheduling-notification.port';
-import { RECURRING_DEMAND_PORT } from '../../route-scheduling/domain/ports/recurring-demand.port';
-import { CLIENT_FINAL_DESTINATION_PORT } from '../../route-scheduling/domain/ports/client-final-destination.port';
-import { SERVICE_LOCATION_PORT } from '../../route-scheduling/domain/ports/service-location.port';
-import { WASTE_TREATMENT_CATALOG_PORT } from '../../route-scheduling/domain/ports/waste-treatment-catalog.port';
-import { SERVICE_WASTE_DETAIL_PORT } from '../../route-scheduling/domain/ports/service-waste-detail.port';
-import { SCHEDULED_SERVICE_CHANGE_PORT } from '../../route-scheduling/domain/ports/scheduled-service-change.port';
-import { CLIENT_WASTE_TYPES_PORT } from '../../route-scheduling/domain/ports/client-waste-types.port';
-import { COLLECTION_NOTIFICATION_PORT } from '../../route-scheduling/domain/ports/collection-notification.port';
+import { EXCLUSIVE_DEMAND_PORT } from '../../tms/domain/ports/exclusive-demand.port';
+import { CLIENT_DIRECTORY_PORT } from '../../tms/domain/ports/client-directory.port';
+import { VEHICLE_CAPACITY_PORT } from '../../tms/domain/ports/vehicle-capacity.port';
+import { SCHEDULING_NOTIFICATION_PORT } from '../../tms/domain/ports/scheduling-notification.port';
+import { RECURRING_DEMAND_PORT } from '../../tms/domain/ports/recurring-demand.port';
+import { CLIENT_FINAL_DESTINATION_PORT } from '../../tms/domain/ports/client-final-destination.port';
+import { SERVICE_LOCATION_PORT } from '../../tms/domain/ports/service-location.port';
+import { WASTE_TREATMENT_CATALOG_PORT } from '../../tms/domain/ports/waste-treatment-catalog.port';
+import { SERVICE_WASTE_DETAIL_PORT } from '../../tms/domain/ports/service-waste-detail.port';
+import { SCHEDULED_SERVICE_CHANGE_PORT } from '../../tms/domain/ports/scheduled-service-change.port';
+import { CLIENT_WASTE_TYPES_PORT } from '../../tms/domain/ports/client-waste-types.port';
+import { COLLECTION_NOTIFICATION_PORT } from '../../tms/domain/ports/collection-notification.port';
 import { ClientWasteTypesAdapter } from './adapters/client-waste-types.adapter';
 import { WasteRequestScheduleSyncAdapter } from './adapters/waste-request-schedule-sync.adapter';
 import { WasteRequestWasteDetailAdapter } from './adapters/waste-request-waste-detail.adapter';
@@ -29,9 +29,9 @@ import { WasteRequestClientFinalDestinationAdapter } from './adapters/waste-requ
 import { WasteRequestServiceLocationAdapter } from './adapters/waste-request-service-location.adapter';
 import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
 import { PortalCollectionNotificationAdapter } from './adapters/portal-collection-notification.adapter';
-import { CLIENT_CONTRACT_COVERAGE_PORT } from '../../route-scheduling/domain/ports/client-contract-coverage.port';
+import { CLIENT_CONTRACT_COVERAGE_PORT } from '../../tms/domain/ports/client-contract-coverage.port';
 import { ClientContractCoverageAdapter } from './adapters/client-contract-coverage.adapter';
-import { DELIVERY_WINDOW_PROGRESS_PORT } from '../../route-scheduling/domain/ports/delivery-window-progress.port';
+import { DELIVERY_WINDOW_PROGRESS_PORT } from '../../tms/domain/ports/delivery-window-progress.port';
 import { WasteRequestDeliveryWindowProgressAdapter } from './adapters/waste-request-delivery-window-progress.adapter';
 
 @Global()

@@ -4,7 +4,7 @@ import {
   SIESA_NOT_ENABLED_MESSAGE,
   type SiesaSyncHealthService,
 } from './siesa-sync-health.service';
-import type { ClientRepositoryPort } from '../../clients/domain/ports/client.repository.port';
+import type { ClientRepositoryPort } from '../../../tms/clients/domain/ports/client.repository.port';
 import type { SiesaAccountStatementGatewayPort } from '../domain/ports/siesa-account-statement-gateway.port';
 
 const ORG_ID = 'org-1';

@@ -6,11 +6,11 @@ import { REDIS_CLIENT } from '../../../platform/redis/redis.module';
 import {
   isClientCarteraValue,
   type ClientCarteraValue,
-} from '../../clients/domain/entities/client-list-filter.entity';
+} from '../../../tms/clients/domain/entities/client-list-filter.entity';
 import type {
   ClientCarteraPort,
   ClientCarteraSnapshot,
-} from '../../clients/domain/ports/client-cartera.port';
+} from '../../../tms/clients/domain/ports/client-cartera.port';
 import { hasOverdueBalance } from '../domain/account-statement-cartera';
 import {
   SIESA_ACCOUNT_STATEMENT_GATEWAY,

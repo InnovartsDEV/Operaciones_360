@@ -7,7 +7,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type {
   ClientRecurringReference,
   RecurringDemandPort,
-} from '../../../route-scheduling/domain/ports/recurring-demand.port';
+} from '../../../tms/domain/ports/recurring-demand.port';
 
 @Injectable()
 export class WasteRequestRecurringDemandAdapter implements RecurringDemandPort {

@@ -13,7 +13,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
-import { WasteTypeListQueryDto } from '../../../../parameters/waste-types/infrastructure/http/dto/waste-type-list-query.dto';
+import { WasteTypeListQueryDto } from '../../../../tms/waste-types/infrastructure/http/dto/waste-type-list-query.dto';
 import { CreateWasteRequestDto } from '../../../waste-requests/infrastructure/http/dto/create-waste-request.dto';
 import { ClientPortalRequestsService } from '../../application/client-portal-requests.service';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';

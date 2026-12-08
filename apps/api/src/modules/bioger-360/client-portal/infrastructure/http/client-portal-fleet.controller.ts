@@ -8,7 +8,7 @@ import {
   SetClientFleetActiveDto,
   UpdateClientDriverDto,
   UpdateClientVehicleDto,
-} from '../../../clients/infrastructure/http/dto/client-fleet.dto';
+} from '../../../../tms/clients/infrastructure/http/dto/client-fleet.dto';
 import { ClientPortalFleetService } from '../../application/client-portal-fleet.service';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 

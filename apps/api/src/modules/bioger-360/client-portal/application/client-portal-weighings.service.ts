@@ -5,7 +5,7 @@ import type {
   ClientPortalWeighingRequest,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
+import { ClientTripSummaryService } from '../../../tms/disposal-trips/application/client-trip-summary.service';
 import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 
 @Injectable()

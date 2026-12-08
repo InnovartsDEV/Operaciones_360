@@ -7,7 +7,7 @@ import type {
 } from '../../domain/models/chat.types';
 import { WasteRequestsService } from '../../../../bioger-360/waste-requests/application/waste-requests.service';
 import { WasteRequestCatalogsService } from '../../../../bioger-360/waste-requests/application/waste-request-catalogs.service';
-import { WasteTypesService } from '../../../../parameters/waste-types/application/waste-types.service';
+import { WasteTypesService } from '../../../../tms/waste-types/application/waste-types.service';
 import { PermissionGate } from './permission-gate';
 
 const WASTE_REQUEST_STATUSES = [

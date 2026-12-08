@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { TariffStatusInput } from '@repo/shared';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
-import { TarifasResiduoService } from '../../../../bioger-360/tariffs/application/tarifas-residuo.service';
-import { TarifasVehiculoService } from '../../../../bioger-360/tariffs/application/tarifas-vehiculo.service';
+import { TarifasResiduoService } from '../../../../tms/tariffs/application/tarifas-residuo.service';
+import { TarifasVehiculoService } from '../../../../tms/tariffs/application/tarifas-vehiculo.service';
 import type {
   TarifaResiduo,
   TarifaVehiculo,
-} from '../../../../bioger-360/tariffs/domain/entities/tarifa.entity';
+} from '../../../../tms/tariffs/domain/entities/tarifa.entity';
 import { PermissionGate } from './permission-gate';
 
 const TARIFF_STATUSES = ['ACTIVA', 'INACTIVA', 'VENCIDA'];

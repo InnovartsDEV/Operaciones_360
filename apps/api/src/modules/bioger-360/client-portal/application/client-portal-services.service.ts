@@ -8,12 +8,12 @@ import type {
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { RouteScheduleService } from '../../../route-scheduling/fixed-routes/application/route-schedule.service';
+import { RouteScheduleService } from '../../../tms/fixed-routes/application/route-schedule.service';
 import {
   ClientServicesService,
   type ClientServiceSummary,
-} from '../../../route-scheduling/scheduled-services/application/client-services.service';
-import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
+} from '../../../tms/scheduled-services/application/client-services.service';
+import { ClientTripSummaryService } from '../../../tms/disposal-trips/application/client-trip-summary.service';
 import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 
 type ServiceEnrichment = {

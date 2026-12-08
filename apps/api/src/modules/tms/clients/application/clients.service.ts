@@ -18,7 +18,7 @@ import {
 import {
   CLIENT_PORTAL_PROVISIONING_PORT,
   type ClientPortalProvisioningPort,
-} from '../../waste-requests/domain/ports/client-portal-provisioning.port';
+} from '../../../bioger-360/waste-requests/domain/ports/client-portal-provisioning.port';
 import {
   CLIENT_CARTERA_PORT,
   type ClientCarteraPort,

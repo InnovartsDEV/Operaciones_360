@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CarteraCacheService } from './application/cartera-cache.service';
 import { SiesaCoreModule } from './siesa-core.module';
-import { CLIENT_CARTERA_PORT } from '../clients/domain/ports/client-cartera.port';
+import { CLIENT_CARTERA_PORT } from '../../tms/clients/domain/ports/client-cartera.port';
 
 /**
  * Cache de cartera en Redis. Se publica aparte de `SiesaModule` para que el

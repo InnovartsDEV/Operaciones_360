@@ -2,7 +2,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
-} from '../../clients/domain/ports/client.repository.port';
+} from '../../../tms/clients/domain/ports/client.repository.port';
 import { hasOverdueBalance } from '../domain/account-statement-cartera';
 import type { SiesaAccountStatementRow } from '../domain/entities/siesa-account-statement.entity';
 import {

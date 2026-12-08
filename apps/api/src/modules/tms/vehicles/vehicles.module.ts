@@ -15,7 +15,7 @@ import { PrismaVehicleTechnicalSheetRepository } from './infrastructure/persiste
 import { VehicleTechnicalSheetService } from './application/vehicle-technical-sheet.service';
 import { VehicleCatalogsService } from './application/vehicle-catalogs.service';
 import { ParametersModule } from '../../core/parameters/parameters.module';
-import { AxleConfigurationsModule } from '../../parameters/axle-configurations/axle-configurations.module';
+import { AxleConfigurationsModule } from '../axle-configurations/axle-configurations.module';
 
 @Module({
   imports: [

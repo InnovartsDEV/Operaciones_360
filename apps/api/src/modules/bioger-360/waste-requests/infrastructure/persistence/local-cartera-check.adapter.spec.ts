@@ -1,6 +1,6 @@
 import { LocalCarteraCheckAdapter } from './local-cartera-check.adapter';
-import type { ClientRepositoryPort } from '../../../clients/domain/ports/client.repository.port';
-import type { Client } from '../../../clients/domain/entities/client.entity';
+import type { ClientRepositoryPort } from '../../../../tms/clients/domain/ports/client.repository.port';
+import type { Client } from '../../../../tms/clients/domain/entities/client.entity';
 import type { SiesaSyncHealthService } from '../../../siesa/application/siesa-sync-health.service';
 import type { SiesaAccountStatementGatewayPort } from '../../../siesa/domain/ports/siesa-account-statement-gateway.port';
 

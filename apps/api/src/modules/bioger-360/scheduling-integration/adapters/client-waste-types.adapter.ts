@@ -14,7 +14,7 @@ import type {
   ClientWasteTypeOptionsQuery,
   ClientWasteTypesPort,
   WasteTypeRejection,
-} from '../../../route-scheduling/domain/ports/client-waste-types.port';
+} from '../../../tms/domain/ports/client-waste-types.port';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

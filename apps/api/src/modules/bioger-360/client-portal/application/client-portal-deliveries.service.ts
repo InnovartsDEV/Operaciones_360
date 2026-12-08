@@ -19,8 +19,8 @@ import {
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { ClientRecurringDeliveriesService } from '../../../route-scheduling/fixed-routes/application/client-recurring-deliveries.service';
-import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
+import { ClientRecurringDeliveriesService } from '../../../tms/fixed-routes/application/client-recurring-deliveries.service';
+import { ClientDeliveriesService } from '../../../tms/scheduled-services/application/client-deliveries.service';
 import {
   DeliveryEligibilityService,
   ELIGIBLE_REFERENCE_STATUSES,

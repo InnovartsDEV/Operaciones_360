@@ -16,9 +16,9 @@ import {
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
-import { ClientRecurringDeliveriesService } from '../../../route-scheduling/fixed-routes/application/client-recurring-deliveries.service';
-import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
-import { DeliveryWindowsService } from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
+import { ClientRecurringDeliveriesService } from '../../../tms/fixed-routes/application/client-recurring-deliveries.service';
+import { ClientDeliveriesService } from '../../../tms/scheduled-services/application/client-deliveries.service';
+import { DeliveryWindowsService } from '../../../tms/scheduled-services/application/delivery-windows.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { DeliveryEligibilityService } from './delivery-eligibility.service';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';

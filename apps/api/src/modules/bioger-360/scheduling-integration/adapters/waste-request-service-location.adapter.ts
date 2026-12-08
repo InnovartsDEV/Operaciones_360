@@ -5,7 +5,7 @@ import type {
   ExternalServiceLocation,
   ExternalServicePoint,
   ServiceLocationPort,
-} from '../../../route-scheduling/domain/ports/service-location.port';
+} from '../../../tms/domain/ports/service-location.port';
 
 type StopPoint = {
   kind?: string;

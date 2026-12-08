@@ -9,7 +9,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   DeliveryWindowsService,
   type DeliveryWindowRow,
-} from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
+} from '../../../tms/scheduled-services/application/delivery-windows.service';
 import { totalRequestedKg } from '../domain/waste-request-progress';
 import { WasteRequestProgressService } from './waste-request-progress.service';
 

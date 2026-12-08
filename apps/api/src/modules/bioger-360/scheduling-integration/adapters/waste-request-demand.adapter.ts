@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { convertQuantity } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import type { ExclusiveDemandPort } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
+import type { ExclusiveDemandPort } from '../../../tms/domain/ports/exclusive-demand.port';
 
 @Injectable()
 export class WasteRequestDemandAdapter implements ExclusiveDemandPort {

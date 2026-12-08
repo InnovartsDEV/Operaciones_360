@@ -5,11 +5,11 @@ import { searchCondition } from '../../../../common/sql/search-sql';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
-} from '../../clients/domain/ports/client.repository.port';
+} from '../../../tms/clients/domain/ports/client.repository.port';
 import type {
   ClientDirectoryPort,
   DirectoryClient,
-} from '../../../route-scheduling/domain/ports/client-directory.port';
+} from '../../../tms/domain/ports/client-directory.port';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

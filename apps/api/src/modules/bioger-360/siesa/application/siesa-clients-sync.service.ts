@@ -9,8 +9,8 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
-} from '../../clients/domain/ports/client.repository.port';
-import type { Client } from '../../clients/domain/entities/client.entity';
+} from '../../../tms/clients/domain/ports/client.repository.port';
+import type { Client } from '../../../tms/clients/domain/entities/client.entity';
 import type { SiesaClientPayload } from '../domain/entities/siesa-client.entity';
 import {
   SIESA_CLIENTS_GATEWAY,

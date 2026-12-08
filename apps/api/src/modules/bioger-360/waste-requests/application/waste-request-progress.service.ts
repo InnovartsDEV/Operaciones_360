@@ -16,7 +16,7 @@ import {
   type ComputedProgress,
 } from '../domain/waste-request-progress';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
-import { DeliveryWindowsService } from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
+import { DeliveryWindowsService } from '../../../tms/scheduled-services/application/delivery-windows.service';
 
 type StoredProgressRequest = {
   id: string;
