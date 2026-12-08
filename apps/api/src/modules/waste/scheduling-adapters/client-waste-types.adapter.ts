@@ -1,20 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { isHazardousWasteType, isOrdinaryWasteType } from '@repo/shared';
-import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { escapeLike } from '../../../../common/sql/search-sql';
+import { PrismaService } from '../../platform/prisma/prisma.service';
+import { escapeLike } from '../../../common/sql/search-sql';
 import {
   WASTE_PROFILE_SELECT,
   wasteFlags,
-} from '../../../../lib/item-type-waste-profile';
-import { asItemUnit } from '../../../../lib/tariff-rows';
+} from '../../../lib/item-type-waste-profile';
+import { asItemUnit } from '../../../lib/tariff-rows';
 import type {
   ClientWasteType,
   ClientWasteTypeOptionsPage,
   ClientWasteTypeOptionsQuery,
   ClientWasteTypesPort,
   WasteTypeRejection,
-} from '../../../tms/domain/ports/client-waste-types.port';
+} from '../../tms/domain/ports/client-waste-types.port';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

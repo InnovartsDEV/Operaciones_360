@@ -9,7 +9,7 @@ import {
   orderWasteFields,
   type OrderLineWasteRow,
   type OrderWasteFields,
-} from '../../../../../lib/order-waste-profile';
+} from '../../../../waste/domain/order-waste-profile';
 import {
   createOrderStops,
   ORDER_STOPS_SELECT,

@@ -1,6 +1,6 @@
 import { forwardRef, Global, Module } from '@nestjs/common';
 import { ClientsModule } from '../../tms/clients/clients.module';
-import { TreatmentsModule } from '../../bioger-360/treatments/treatments.module';
+import { TreatmentsModule } from '../../waste/treatments/treatments.module';
 import { MailModule } from '../../platform/mail/mail.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
 import { SERVICE_COMPLETION_PORT } from '../../tms/domain/ports/service-completion.port';
@@ -17,7 +17,7 @@ import { SERVICE_WASTE_DETAIL_PORT } from '../../tms/domain/ports/service-waste-
 import { SCHEDULED_SERVICE_CHANGE_PORT } from '../../tms/domain/ports/scheduled-service-change.port';
 import { CLIENT_WASTE_TYPES_PORT } from '../../tms/domain/ports/client-waste-types.port';
 import { COLLECTION_NOTIFICATION_PORT } from '../../tms/domain/ports/collection-notification.port';
-import { ClientWasteTypesAdapter } from './adapters/client-waste-types.adapter';
+import { ClientWasteTypesAdapter } from '../../waste/scheduling-adapters/client-waste-types.adapter';
 import { WasteRequestScheduleSyncAdapter } from './adapters/waste-request-schedule-sync.adapter';
 import { WasteRequestWasteDetailAdapter } from './adapters/waste-request-waste-detail.adapter';
 import { WasteRequestDemandAdapter } from './adapters/waste-request-demand.adapter';
@@ -27,7 +27,7 @@ import { MailSchedulingNotificationAdapter } from './adapters/mail-scheduling-no
 import { WasteRequestRecurringDemandAdapter } from './adapters/waste-request-recurring-demand.adapter';
 import { WasteRequestClientFinalDestinationAdapter } from './adapters/waste-request-client-final-destination.adapter';
 import { WasteRequestServiceLocationAdapter } from './adapters/waste-request-service-location.adapter';
-import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
+import { TreatmentCatalogAdapter } from '../../waste/scheduling-adapters/treatment-catalog.adapter';
 import { PortalCollectionNotificationAdapter } from './adapters/portal-collection-notification.adapter';
 import { CLIENT_CONTRACT_COVERAGE_PORT } from '../../tms/domain/ports/client-contract-coverage.port';
 import { ClientContractCoverageAdapter } from './adapters/client-contract-coverage.adapter';

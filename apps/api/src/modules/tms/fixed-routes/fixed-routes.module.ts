@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { VehiclesModule } from '../vehicles/vehicles.module';
-import { DisposalSitesModule } from '../../parameters/disposal-sites/disposal-sites.module';
+import { DisposalSitesModule } from '../../waste/disposal-sites/disposal-sites.module';
 import { ZonesModule } from '../../core/zones/zones.module';
 import { DriversModule } from '../fleets/drivers/drivers.module';
 import { VehicleAssignmentsModule } from '../fleets/vehicle-assignments/vehicle-assignments.module';

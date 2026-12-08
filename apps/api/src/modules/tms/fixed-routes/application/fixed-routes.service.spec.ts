@@ -1,7 +1,7 @@
 import { FixedRoutesService } from './fixed-routes.service';
 import type { FixedRouteRepositoryPort } from '../domain/ports/fixed-route.repository.port';
 import type { VehicleRepositoryPort } from '../../vehicles/domain/ports/vehicle.repository.port';
-import type { DisposalSiteRepositoryPort } from '../../../parameters/disposal-sites/domain/ports/disposal-site.repository.port';
+import type { DisposalSiteRepositoryPort } from '../../../waste/disposal-sites/domain/ports/disposal-site.repository.port';
 import type { DriverRepositoryPort } from '../../fleets/drivers/domain/ports/driver.repository.port';
 import type { ZoneRepositoryPort } from '../../../core/zones/domain/ports/zone.repository.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';

@@ -28,14 +28,14 @@ import { OrganizationBrandingModule } from './modules/core/organization-branding
 import { OrganizationModulesModule } from './modules/core/organization-modules/organization-modules.module';
 import { UsersModule } from './modules/core/users/users.module';
 import { ZonesModule } from './modules/core/zones/zones.module';
-import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
+import { DisposalSitesModule } from './modules/waste/disposal-sites/disposal-sites.module';
 import { WasteTypesModule } from './modules/tms/waste-types/waste-types.module';
 import { AxleConfigurationsModule } from './modules/tms/axle-configurations/axle-configurations.module';
 import { ScalesModule } from './modules/yms/scales/scales.module';
 import { ClientsModule } from './modules/tms/clients/clients.module';
 import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
 import { TariffsModule } from './modules/tms/tariffs/tariffs.module';
-import { TreatmentsModule } from './modules/bioger-360/treatments/treatments.module';
+import { TreatmentsModule } from './modules/waste/treatments/treatments.module';
 import { WasteRequestsModule } from './modules/pom/waste-requests/waste-requests.module';
 import { ClientPortalModule } from './modules/pom/client-portal/client-portal.module';
 import { DeliveryProposalsModule } from './modules/yms/delivery-proposals/delivery-proposals.module';

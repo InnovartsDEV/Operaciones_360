@@ -172,6 +172,61 @@ Rutas nuevas (las viejas quedan como alias en el mismo controlador; cada uso de 
 
 Partes: C5.1 `platform/` + `core/` ✅ (TRASPASO item 54) · C5.2 `tms/` ✅ (TRASPASO item 55) · C5.3 `yms/` ✅ (TRASPASO item 56) · C5.4 `pom/` ✅ (TRASPASO item 57) · C5.5 `waste/` (única que toca lógica) · C5.6 `integrations/` · C5.7 rutas nuevas con alias y prueba de arquitectura. La prueba arranca con la lista de excepciones de hoy (solicitudes ↔ propuestas, clientes → solicitudes, Siesa → solicitudes y clientes) y la lista solo puede bajar.
 
+### 3.6 Diseño de C5.5 `waste/` (2026-12-08, aprobado)
+
+**Qué hay hoy.** Las reglas de residuos están repartidas. La mayoría vive dentro de `pom/waste-requests/application/waste-requests.service.ts` (3961 líneas), cada una detrás de un `isModuleEnabled(..., 'WASTE')`:
+
+| Regla (método de hoy) | Qué hace |
+|---|---|
+| `scopeToModules` | Con Residuos: exige tipo de recurso (`contractType`) y borra la dirección de entrega. Sin Residuos: exige dirección de entrega si hay transporte y borra servicio público, NUAP, tipo de recurso, generadores, tratamiento y celda |
+| `resolveGeneratorIds` | Con Residuos: generadores del cliente (crea el propio si no manda ninguno). Sin Residuos: ninguno |
+| `resolveTreatmentId` | El tratamiento debe aplicar al tipo de residuo |
+| `resolveDisposalSiteId` | La celda sale de la regla tratamiento + residuo (`waste_treatment_rules`); si el cliente manda otra, 400 |
+| `resolveItemPricing` (parte) | Con Residuos: tarifa con tratamiento obligatorio y filtrada por tratamiento |
+| `findCatalogByWasteType` (parte) | Tratamientos que aplican al residuo (vacío sin Residuos) |
+| `refreshQuoteTariffs` (parte) | Si la línea no tenía tratamiento, toma el de la tarifa y recalcula la celda |
+
+Fuera de solicitudes: `bioger-360/treatments` (CRUD de tratamientos y reglas tratamiento + residuo), `parameters/disposal-sites` (celdas), dos adaptadores de residuos en `pom/scheduling-integration` (`treatment-catalog`, `client-waste-types`) y `lib/order-waste-profile.ts` (campos de residuos de la solicitud y de la línea).
+
+**Qué se propone.**
+
+1. **Traslado (commit 1, sin lógica):** a `apps/api/src/modules/waste/` pasan `treatments` (desde `bioger-360/`), `disposal-sites` (desde `parameters/`), los adaptadores `treatment-catalog` y `client-waste-types` (a `waste/scheduling-adapters/`, siguen ligados a los puertos de `tms/domain/ports/`) y `lib/order-waste-profile.ts` (a `waste/domain/`). `parameters/` queda vacía y se borra.
+
+2. **Puerto de reglas (commit 2, el único con lógica):** las 7 reglas de la tabla salen de `waste-requests.service.ts` a `waste/order-rules/waste-order-rules.service.ts`, que implementa un puerto declarado del lado de pedidos:
+
+   ```ts
+   // pom/waste-requests/domain/ports/order-line-rules.port.ts
+   export const ORDER_LINE_RULES = Symbol('ORDER_LINE_RULES');
+   export interface OrderLineRulesPort {
+     scopeRequest<T extends CreateWasteRequest>(organizationId: string, dto: T): Promise<T>;
+     resolveGenerators(organizationId: string, clientId: string, ids?: readonly string[]): Promise<string[]>;
+     resolveLine(organizationId: string, line: LineInput): Promise<{ treatmentId: string | null; disposalSiteId: string | null }>;
+     tariffFilter(organizationId: string, line: LineInput): Promise<TarifaResiduoSelectableFilter>;
+     lineCatalog(organizationId: string, wasteTypeId: string): Promise<CatalogTreatment[]>;
+     completeFromTariff(line: LineInput, tariffTreatmentId: string | null): Promise<{ treatmentId: string | null; disposalSiteId: string | null }>;
+   }
+   ```
+
+   - El servicio de residuos revisa por empresa si Residuos está prendido; apagado, responde lo neutro (sin tratamiento, sin celda, sin generadores, filtro solo por ítem, y la regla de dirección de entrega).
+   - Pedidos recibe el puerto como opcional (`@Optional()`). Si el módulo de residuos no está cargado, usa una versión neutra propia (`pom/waste-requests/domain/neutral-order-line-rules.ts`) con el mismo comportamiento que "Residuos apagado". Así pedidos no se rompe sin residuos (regla K-A: ningún servicio bloquea a otro).
+   - `waste-requests.service.ts` deja de importar `TreatmentsService` y de leer `wasteTreatmentRule`; pierde unas 150 líneas.
+   - Mensajes de error, códigos HTTP y respuestas no cambian.
+
+**Fuera de C5.5 (se anota para después, no se toca ahora):**
+- Escritura de los campos de residuos de la solicitud (`order_wastes`, `order_line_wastes`, generadores) en `prisma-waste-request.repository.ts`: sigue en pedidos. Separarla obliga a partir el repositorio.
+- Perfiles de residuos de clientes e ítems (`client_waste_profiles`, `item_type_waste_profiles`): los escriben los repositorios de `tms/clients` y `tms/waste-types`.
+- Regla de tratamiento obligatorio en tarifas (`tms/tariffs`, `scopeTreatment`).
+- `tms/domain/waste-eligibility.ts`: es genérica (ítems permitidos por cliente, detrás de un puerto) y se queda en `tms/`.
+- Lo usan desde `core/ai` (herramienta de tratamientos) y los controladores del portal con `@RequiresModule('WASTE')`: solo cambia la ruta del import.
+
+Estos cuatro puntos se pueden pasar al mismo puerto o a uno parecido en una fase aparte, si el dueño quiere `waste/` completo antes de C6.
+
+**Pruebas:**
+- Pruebas nuevas de `waste-order-rules.service` con Residuos prendido y apagado, y de la versión neutra.
+- Las pruebas de `waste-requests.service.spec.ts` que cubren estas reglas pasan al servicio nuevo.
+- 95+ suites. Casos 09, 32 a 40 y 42: el 42 prueba una empresa sin Residuos. 0 violaciones de empresa.
+- Foto de la API (`api-snapshot.sh`) antes y después de crear y editar solicitudes con y sin Residuos: misma respuesta.
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.

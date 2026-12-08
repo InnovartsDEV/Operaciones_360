@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
-import { DisposalSitesService } from '../../../../parameters/disposal-sites/application/disposal-sites.service';
+import { DisposalSitesService } from '../../../../waste/disposal-sites/application/disposal-sites.service';
 import { PermissionGate } from './permission-gate';
 
 @Injectable()

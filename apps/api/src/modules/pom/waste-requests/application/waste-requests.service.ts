@@ -121,7 +121,7 @@ import {
 } from './quote-document-generation.service';
 import { TarifasResiduoService } from '../../../tms/tariffs/application/tarifas-residuo.service';
 import { TarifasVehiculoService } from '../../../tms/tariffs/application/tarifas-vehiculo.service';
-import { TreatmentsService } from '../../../bioger-360/treatments/application/treatments.service';
+import { TreatmentsService } from '../../../waste/treatments/application/treatments.service';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,

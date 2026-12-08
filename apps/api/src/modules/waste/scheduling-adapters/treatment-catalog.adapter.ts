@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { TreatmentsService } from '../../../bioger-360/treatments/application/treatments.service';
+import { TreatmentsService } from '../treatments/application/treatments.service';
 import type {
   CatalogTreatment,
   WasteTreatmentCatalogPort,
-} from '../../../tms/domain/ports/waste-treatment-catalog.port';
+} from '../../tms/domain/ports/waste-treatment-catalog.port';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
