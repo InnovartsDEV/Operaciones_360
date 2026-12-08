@@ -1,6 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ClientsModule } from '../../tms/clients/clients.module';
-import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
+import { WasteRequestsModule } from '../../pom/waste-requests/waste-requests.module';
 import { SiesaController } from './infrastructure/http/siesa.controller';
 import { AdminSiesaSettingsController } from './infrastructure/http/admin-siesa-settings.controller';
 import { SiesaCoreModule } from './siesa-core.module';

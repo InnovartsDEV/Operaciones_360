@@ -13,7 +13,7 @@ import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { ClientsModule } from '../../tms/clients/clients.module';
 import { TariffsModule } from '../../tms/tariffs/tariffs.module';
 import { TreatmentsModule } from '../../bioger-360/treatments/treatments.module';
-import { WasteRequestsModule } from '../../bioger-360/waste-requests/waste-requests.module';
+import { WasteRequestsModule } from '../../pom/waste-requests/waste-requests.module';
 import { AuditModule } from '../audit/audit.module';
 import { LLM_PORT } from './domain/ports/llm.port';
 import { OpenAiLlmAdapter } from './infrastructure/llm/openai-llm.adapter';

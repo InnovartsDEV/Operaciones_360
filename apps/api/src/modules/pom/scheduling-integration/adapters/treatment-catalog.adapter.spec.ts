@@ -1,5 +1,5 @@
 import { TreatmentCatalogAdapter } from './treatment-catalog.adapter';
-import type { TreatmentsService } from '../../treatments/application/treatments.service';
+import type { TreatmentsService } from '../../../bioger-360/treatments/application/treatments.service';
 
 const ORG = 'org-1';
 const WASTE_WITH_CELL = '11111111-1111-4111-8111-111111111111';

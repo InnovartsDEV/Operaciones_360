@@ -1,6 +1,6 @@
 import { forwardRef, Global, Module } from '@nestjs/common';
 import { ClientsModule } from '../../tms/clients/clients.module';
-import { TreatmentsModule } from '../treatments/treatments.module';
+import { TreatmentsModule } from '../../bioger-360/treatments/treatments.module';
 import { MailModule } from '../../platform/mail/mail.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
 import { SERVICE_COMPLETION_PORT } from '../../tms/domain/ports/service-completion.port';

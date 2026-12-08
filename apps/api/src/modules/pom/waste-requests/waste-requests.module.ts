@@ -5,10 +5,10 @@ import { AxleConfigurationsModule } from '../../tms/axle-configurations/axle-con
 import { forwardRef, Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ClientsModule } from '../../tms/clients/clients.module';
-import { SiesaModule } from '../siesa/siesa.module';
+import { SiesaModule } from '../../bioger-360/siesa/siesa.module';
 import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { TariffsModule } from '../../tms/tariffs/tariffs.module';
-import { TreatmentsModule } from '../treatments/treatments.module';
+import { TreatmentsModule } from '../../bioger-360/treatments/treatments.module';
 import { ParametersModule } from '../../core/parameters/parameters.module';
 import { WasteTypesModule } from '../../tms/waste-types/waste-types.module';
 import { PrismaModule } from '../../platform/prisma/prisma.module';

@@ -4,12 +4,12 @@ import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../../../../tms/clients/domain/ports/client.repository.port';
-import { SiesaSyncHealthService } from '../../../siesa/application/siesa-sync-health.service';
+import { SiesaSyncHealthService } from '../../../../bioger-360/siesa/application/siesa-sync-health.service';
 import {
   SIESA_ACCOUNT_STATEMENT_GATEWAY,
   type SiesaAccountStatementGatewayPort,
-} from '../../../siesa/domain/ports/siesa-account-statement-gateway.port';
-import { hasOverdueBalance } from '../../../siesa/domain/account-statement-cartera';
+} from '../../../../bioger-360/siesa/domain/ports/siesa-account-statement-gateway.port';
+import { hasOverdueBalance } from '../../../../bioger-360/siesa/domain/account-statement-cartera';
 import type {
   CarteraCheckOptions,
   CarteraCheckPort,

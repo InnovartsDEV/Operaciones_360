@@ -21,7 +21,7 @@ import { SiesaSyncHealthService } from './siesa-sync-health.service';
 import {
   WASTE_REQUEST_REVALIDATION_PORT,
   type WasteRequestRevalidationPort,
-} from '../../waste-requests/domain/ports/waste-request-revalidation.port';
+} from '../../../pom/waste-requests/domain/ports/waste-request-revalidation.port';
 
 type SiesaClientFields = {
   code: string;

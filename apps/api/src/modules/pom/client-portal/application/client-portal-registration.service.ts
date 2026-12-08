@@ -16,7 +16,7 @@ import {
 } from '@repo/shared';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { initialSiesaVerified } from '../../siesa/application/siesa-sync-health.service';
+import { initialSiesaVerified } from '../../../bioger-360/siesa/application/siesa-sync-health.service';
 import type { Auth } from '../../../../lib/Auth';
 
 @Injectable()

@@ -5,8 +5,8 @@ import type {
   AiToolCollection,
   AiToolContext,
 } from '../../domain/models/chat.types';
-import { WasteRequestsService } from '../../../../bioger-360/waste-requests/application/waste-requests.service';
-import { WasteRequestCatalogsService } from '../../../../bioger-360/waste-requests/application/waste-request-catalogs.service';
+import { WasteRequestsService } from '../../../../pom/waste-requests/application/waste-requests.service';
+import { WasteRequestCatalogsService } from '../../../../pom/waste-requests/application/waste-request-catalogs.service';
 import { WasteTypesService } from '../../../../tms/waste-types/application/waste-types.service';
 import { PermissionGate } from './permission-gate';
 

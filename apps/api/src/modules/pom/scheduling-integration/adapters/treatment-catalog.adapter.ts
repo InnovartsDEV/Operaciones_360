@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TreatmentsService } from '../../treatments/application/treatments.service';
+import { TreatmentsService } from '../../../bioger-360/treatments/application/treatments.service';
 import type {
   CatalogTreatment,
   WasteTreatmentCatalogPort,

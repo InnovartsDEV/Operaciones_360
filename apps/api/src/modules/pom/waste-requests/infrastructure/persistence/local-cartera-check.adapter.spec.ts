@@ -1,8 +1,8 @@
 import { LocalCarteraCheckAdapter } from './local-cartera-check.adapter';
 import type { ClientRepositoryPort } from '../../../../tms/clients/domain/ports/client.repository.port';
 import type { Client } from '../../../../tms/clients/domain/entities/client.entity';
-import type { SiesaSyncHealthService } from '../../../siesa/application/siesa-sync-health.service';
-import type { SiesaAccountStatementGatewayPort } from '../../../siesa/domain/ports/siesa-account-statement-gateway.port';
+import type { SiesaSyncHealthService } from '../../../../bioger-360/siesa/application/siesa-sync-health.service';
+import type { SiesaAccountStatementGatewayPort } from '../../../../bioger-360/siesa/domain/ports/siesa-account-statement-gateway.port';
 
 function makeClient(overrides: Partial<Client> = {}): Client {
   return {
