@@ -44,9 +44,9 @@ export class VehicleRegistrationCardOcrService {
     }
     for (const file of images) {
       if (
-        !(VEHICLE_REGISTRATION_CARD_OCR_MIME_TYPES as readonly string[]).includes(
-          file.mimetype,
-        )
+        !(
+          VEHICLE_REGISTRATION_CARD_OCR_MIME_TYPES as readonly string[]
+        ).includes(file.mimetype)
       ) {
         throw new UnsupportedMediaTypeException(
           'Formato no soportado. Usa imágenes JPG, PNG o WEBP.',

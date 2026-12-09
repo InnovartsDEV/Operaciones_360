@@ -24,12 +24,14 @@ const EMPTY_MARKERS = new Set([
 ]);
 
 const FIELD_HINTS: Partial<Record<VehicleTechnicalSheetField, string>> = {
-  licenseNumber: 'número junto a "LICENCIA DE TRÁNSITO No." en el encabezado del frente',
+  licenseNumber:
+    'número junto a "LICENCIA DE TRÁNSITO No." en el encabezado del frente',
   plate: 'campo "PLACA"',
   brand: 'campo "MARCA"',
   line: 'campo "LÍNEA"',
   modelYear: 'campo "MODELO", año de 4 dígitos',
-  engineDisplacementCc: 'campo "CILINDRADA CC"; viene con punto de miles (p. ej. "2.494" es 2494)',
+  engineDisplacementCc:
+    'campo "CILINDRADA CC"; viene con punto de miles (p. ej. "2.494" es 2494)',
   color: 'campo "COLOR"',
   serviceType: 'campo "SERVICIO": PARTICULAR, PÚBLICO, OFICIAL o DIPLOMÁTICO',
   vehicleClass: 'campo "CLASE DE VEHÍCULO"',
@@ -43,7 +45,8 @@ const FIELD_HINTS: Partial<Record<VehicleTechnicalSheetField, string>> = {
   powerHp: 'campo "POTENCIA HP" del reverso, entero',
   doors: 'campo "PUERTAS" del reverso, entero',
   ownerName: 'campo "PROPIETARIO: APELLIDO(S) Y NOMBRE(S)", tal como aparece',
-  ownerIdentification: 'campo "IDENTIFICACIÓN", tipo y número (p. ej. "C.C. 12345678" o "NIT 900123456")',
+  ownerIdentification:
+    'campo "IDENTIFICACIÓN", tipo y número (p. ej. "C.C. 12345678" o "NIT 900123456")',
   registrationDate: 'campo "FECHA MATRÍCULA" del reverso',
   issueDate: 'campo "FECHA EXP. LIC. TTO" del reverso',
   transitAuthority: 'campo "ORGANISMO DE TRÁNSITO" del reverso',
@@ -122,10 +125,16 @@ function toIsoDate(value: unknown): unknown {
 }
 
 function coerce(field: VehicleTechnicalSheetField, value: unknown): unknown {
-  if ((VEHICLE_TECHNICAL_SHEET_INTEGER_FIELDS as readonly string[]).includes(field)) {
+  if (
+    (VEHICLE_TECHNICAL_SHEET_INTEGER_FIELDS as readonly string[]).includes(
+      field,
+    )
+  ) {
     return toInteger(value);
   }
-  if ((VEHICLE_TECHNICAL_SHEET_DATE_FIELDS as readonly string[]).includes(field)) {
+  if (
+    (VEHICLE_TECHNICAL_SHEET_DATE_FIELDS as readonly string[]).includes(field)
+  ) {
     return toIsoDate(value);
   }
   return toText(value);
@@ -134,11 +143,7 @@ function coerce(field: VehicleTechnicalSheetField, value: unknown): unknown {
 export function normalizeRegistrationCardOcr(
   raw: unknown,
 ): VehicleRegistrationCardOcrResult {
-  const source = isRecord(raw)
-    ? isRecord(raw.fields)
-      ? raw.fields
-      : raw
-    : {};
+  const source = isRecord(raw) ? (isRecord(raw.fields) ? raw.fields : raw) : {};
   const shape = vehicleTechnicalSheetFieldsSchema.shape;
   const fields = {} as Record<VehicleTechnicalSheetField, unknown>;
   const unreadFields: VehicleTechnicalSheetField[] = [];

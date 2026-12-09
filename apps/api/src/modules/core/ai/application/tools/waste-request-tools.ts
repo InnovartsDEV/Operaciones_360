@@ -319,7 +319,8 @@ export class WasteRequestTools implements AiToolCollection {
           },
           lugarExpedicionCedula: {
             type: 'string',
-            description: 'Lugar de expedición de la cédula del representante legal',
+            description:
+              'Lugar de expedición de la cédula del representante legal',
           },
           residuos: {
             type: 'array',

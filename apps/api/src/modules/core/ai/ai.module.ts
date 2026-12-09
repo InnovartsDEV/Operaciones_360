@@ -8,11 +8,9 @@ import { ParametersModule } from '../parameters/parameters.module';
 import { WasteTypesModule } from '../../tms/waste-types/waste-types.module';
 import { ZonesModule } from '../zones/zones.module';
 import { ScalesModule } from '../../yms/scales/scales.module';
-import { DisposalSitesModule } from '../../tms/disposal-sites/disposal-sites.module';
 import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { ClientsModule } from '../../tms/clients/clients.module';
 import { TariffsModule } from '../../tms/tariffs/tariffs.module';
-import { TreatmentsModule } from '../../waste/treatments/treatments.module';
 import { WasteRequestsModule } from '../../pom/waste-requests/waste-requests.module';
 import { AuditModule } from '../audit/audit.module';
 import { LLM_PORT } from './domain/ports/llm.port';
@@ -26,14 +24,11 @@ import { AiService } from './application/ai.service';
 import { CompanyTools } from './application/tools/company-tools';
 import { ZoneTools } from './application/tools/zone-tools';
 import { ScaleTools } from './application/tools/scale-tools';
-import { DisposalSiteTools } from './application/tools/disposal-site-tools';
 import { VehicleTools } from './application/tools/vehicle-tools';
 import { FixedRouteTools } from './application/tools/fixed-route-tools';
 import { ClientTools } from './application/tools/client-tools';
 import { TariffTools } from './application/tools/tariff-tools';
-import { TreatmentTools } from './application/tools/treatment-tools';
 import { WasteRequestTools } from './application/tools/waste-request-tools';
-import { PermissionGate } from './application/tools/permission-gate';
 import { ToolRegistry } from './application/tools/tool-registry';
 
 @Module({
@@ -47,11 +42,9 @@ import { ToolRegistry } from './application/tools/tool-registry';
     AxleConfigurationsModule,
     ZonesModule,
     ScalesModule,
-    DisposalSitesModule,
     RouteSchedulingModule,
     ClientsModule,
     TariffsModule,
-    TreatmentsModule,
     WasteRequestsModule,
     AuditModule,
   ],
@@ -61,14 +54,11 @@ import { ToolRegistry } from './application/tools/tool-registry';
     CompanyTools,
     ZoneTools,
     ScaleTools,
-    DisposalSiteTools,
     VehicleTools,
     FixedRouteTools,
     ClientTools,
     TariffTools,
-    TreatmentTools,
     WasteRequestTools,
-    PermissionGate,
     ToolRegistry,
     VehicleRegistrationCardOcrService,
     { provide: LLM_PORT, useClass: OpenAiLlmAdapter },

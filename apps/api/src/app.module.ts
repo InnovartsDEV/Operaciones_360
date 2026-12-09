@@ -46,6 +46,9 @@ import { ClientPortalModule } from './modules/pom/client-portal/client-portal.mo
 import { DeliveryProposalsModule } from './modules/yms/delivery-proposals/delivery-proposals.module';
 import { SystemSettingsModule } from './modules/core/system-settings/system-settings.module';
 import { AiModule } from './modules/core/ai/ai.module';
+import { AiToolsHostModule } from './modules/core/ai/ai-tools-host.module';
+import { WasteAiToolsModule } from './modules/waste/ai-tools/waste-ai-tools.module';
+import { DisposalSiteAiToolsModule } from './modules/tms/disposal-sites/ai/disposal-site-ai-tools.module';
 import { RouteSchedulingModule } from './modules/tms/route-scheduling.module';
 import { SchedulingIntegrationModule } from './modules/pom/scheduling-integration/scheduling-integration.module';
 import { UserPreferencesModule } from './modules/core/user-preferences/user-preferences.module';
@@ -108,7 +111,10 @@ import { OrganizationScopeInterceptor } from './common/organization-scope/organi
     ClientPortalModule,
     DeliveryProposalsModule,
     SystemSettingsModule,
+    AiToolsHostModule,
     AiModule,
+    WasteAiToolsModule,
+    DisposalSiteAiToolsModule,
     UserPreferencesModule,
     FormsModule,
     NotificationsModule,
