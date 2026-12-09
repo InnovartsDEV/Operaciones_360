@@ -25,7 +25,7 @@
       "count": 2
     }
   },
-  "src/components/waste-request-wizard/PickupLocationMap.tsx": {
+  "src/features/pom/orders/components/wizard/PickupLocationMap.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -40,12 +40,12 @@
       "count": 1
     }
   },
-  "src/routes/orders.tsx": {
+  "src/features/core/parameters/pages/ParametersPage.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "src/features/core/parameters/pages/ParametersPage.tsx": {
+  "src/features/pom/orders/pages/WasteRequestsPage.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

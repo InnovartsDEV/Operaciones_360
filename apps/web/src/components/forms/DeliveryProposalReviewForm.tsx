@@ -23,7 +23,7 @@ import {
 } from "../../lib/delivery-proposal-review";
 import { usePermissions } from "../../lib/permissions";
 import { useOnlineStatus } from "../../hooks/use-online-status";
-import { wasteRequestsQueryKey } from "./WasteRequestForm";
+import { wasteRequestsQueryKey } from '../../lib/order-query-keys';
 import {
   DeliveryProposalKindLabel,
   DeliveryProposalStatusBadge,

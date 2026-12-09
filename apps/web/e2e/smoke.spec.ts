@@ -53,6 +53,8 @@ const PUBLIC_PAGES = [
   '/verify-email',
   '/verify-2fa',
   '/accept-invitation',
+  '/portal/registro',
+  `/portal/registro/${ORG_SLUG}`,
 ];
 
 const PORTAL_PAGES = [
@@ -195,7 +197,29 @@ test.describe('portal del cliente', () => {
   test('cada pantalla abre sin errores', async ({ page }) => {
     await signIn(page.request, PORTAL_EMAIL);
     const order = rowsOf(await apiGet(page.request, '/customer-portal/waste-requests'))[0];
-    for (const path of [...PORTAL_PAGES, ...(order ? [`/portal/${order.id}`] : [])]) {
+    const service =
+      rowsOf(await apiGet(page.request, '/customer-portal/services?tab=activos'))[0] ??
+      rowsOf(await apiGet(page.request, '/customer-portal/services?tab=realizados'))[0];
+    const organization = (
+      (await apiGet<{ organizationId: string }[]>(page.request, '/customer-portal/organizations')) ?? []
+    )[0];
+    const to = new Date();
+    const from = new Date(to.getTime() - 364 * 24 * 60 * 60 * 1000);
+    const day = (date: Date) => date.toISOString().slice(0, 10);
+    const weighing = organization
+      ? (
+          await apiGet<{ rows: { tripId: string }[] }>(
+            page.request,
+            `/customer-portal/organizations/${organization.organizationId}/reports/weighings?from=${day(from)}&to=${day(to)}`,
+          )
+        )?.rows[0]
+      : undefined;
+    const details = [
+      ...(order ? [`/portal/${order.id}`] : []),
+      ...(service ? [`/portal/servicios/${service.id}`] : []),
+      ...(weighing ? [`/portal/pesajes/${weighing.tripId}`] : []),
+    ];
+    for (const path of [...PORTAL_PAGES, ...details]) {
       await test.step(path, () => expectPageOpens(page, path));
     }
   });
