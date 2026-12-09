@@ -227,6 +227,60 @@ Estos cuatro puntos se pueden pasar al mismo puerto o a uno parecido en una fase
 - 95+ suites. Casos 09, 32 a 40 y 42: el 42 prueba una empresa sin Residuos. 0 violaciones de empresa.
 - Foto de la API (`api-snapshot.sh`) antes y después de crear y editar solicitudes con y sin Residuos: misma respuesta.
 
+### 3.7 Diseño de C5.8 `waste/` completo (2026-12-09, aprobado: Q1 opción a, Q2 sí; C5.8a hecho, TRASPASO item 61)
+
+Orden del dueño (2026-12-09): primero completar `waste/`, después C6, y de última la máquina de estados por empresa, que incluye modelar en la base cómo se guardan los flujos de cada empresa. Regla: todo funciona igual que antes. La API responde lo mismo, BIOGER no nota nada y una empresa sin Residuos tampoco.
+
+**Qué queda hoy fuera de `waste/`:**
+
+| # | Qué | Dónde está hoy | Excepción de arquitectura |
+|---|---|---|---|
+| 1 | Escritura y lectura de `order_wastes`, `order_line_wastes` y `order_waste_generators` | `pom/waste-requests/.../prisma-waste-request.repository.ts` (crear y editar) | `pom/waste-requests -> waste/domain` |
+| 2 | Perfiles de residuo de clientes (`client_waste_profiles`) e ítems (`item_type_waste_profiles`) | `lib/client-waste-profile.ts` y `lib/item-type-waste-profile.ts`, usados por los repositorios de `tms/clients` y `tms/waste-types` | ninguna, pero `tms` escribe tablas de residuos |
+| 3 | Regla "tarifa con tratamiento obligatorio con Residuos, sin tratamiento sin Residuos" | `tms/tariffs/application/tarifas-residuo.service.ts` (`scopeTreatment`, y valida `wasteTreatment` en `assertValidReferences`) | ninguna, pero `tms` lee `waste_treatments` |
+| 4a | Generadores del cliente | `tms/clients/.../client-generators.controller.ts` con `@RequiresModule('WASTE')` | ninguna |
+| 4b | Adaptadores de residuos de programación los registra `pom` | `pom/scheduling-integration` importa `waste/scheduling-adapters` y `waste/treatments` | 2 |
+| 4c | `waste-requests.module` importa `TreatmentsModule` | `pom/waste-requests` | `pom/waste-requests -> waste/treatments` |
+| 4d | Herramientas del asistente de tratamientos y celdas | `core/ai` importa `waste/treatments` y `waste/disposal-sites` | 2 |
+| 4e | Rutas fijas usan las celdas | `tms/fixed-routes` importa `waste/disposal-sites` | 1 |
+
+**Cómo se arregla (mismo patrón de C5.5: puerto en el que pide, adaptador en `waste/`, versión neutra si Residuos no está cargado):**
+
+1. **Pedidos (C5.8a).** Puerto `ORDER_EXTENSION` en `pom/waste-requests/domain/ports/`. Le da al repositorio, por empresa, tres cosas:
+   - qué incluir al leer (`include`);
+   - qué crear dentro del mismo `order.create` / `order.update` (bloque anidado de Prisma);
+   - cómo pasar la fila a los campos de la respuesta.
+
+   El adaptador vive en `waste/orders/` y usa lo que hoy está en `waste/domain/order-waste-profile.ts` más los generadores. La versión neutra no escribe nada y responde los valores por defecto de hoy (`isPublicUtility: false`, `nuapCode: null`, `generators: []`, `treatmentId: null`…). Se escribe en la misma transacción, igual que hoy. El borrado al editar (`deleteMany` de `order_wastes` y generadores) pasa al adaptador.
+
+2. **Perfiles de clientes e ítems (C5.8b).** Puertos `CLIENT_EXTENSION` en `tms/clients/domain/ports/` e `ITEM_EXTENSION` en `tms/waste-types/domain/ports/`, con la misma forma que el de pedidos. `lib/client-waste-profile.ts` y `lib/item-type-waste-profile.ts` pasan a `waste/profiles/`. La respuesta de `/api/clients` y `/api/items` no cambia (los campos de residuo siguen saliendo, con sus valores por defecto si no hay perfil).
+
+3. **Regla de tarifas (C5.8c).** Puerto `TARIFF_ITEM_RULES` en `tms/tariffs/domain/ports/` con `scopeTreatment` y `assertTreatment`. El adaptador de `waste/` hace lo de hoy (con Residuos prendido exige tratamiento y lo valida; apagado, lo quita). La versión neutra lo quita siempre. Mensajes iguales.
+
+4. **Imports directos (C5.8d).**
+   - Generadores del cliente → `waste/generators/` (misma ruta `/api/clients/:id/generators`).
+   - `waste/` registra él mismo sus adaptadores de programación (`waste` sí puede importar `tms`), y `pom/scheduling-integration` deja de importarlos.
+   - `waste-requests.module` deja de importar `TreatmentsModule` (desde C5.5 solo lo usa el puerto `ORDER_LINE_RULES`).
+   - Asistente: las herramientas se registran por un token (`AI_TOOL_PROVIDERS`), cada módulo aporta las suyas. Tratamientos y celdas las aporta `waste/`. Solo se mueven las de residuos; las otras 9 excepciones del asistente quedan para después.
+   - Celdas y rutas fijas: ver la pregunta Q1.
+
+**Preguntas para el dueño:**
+
+- **Q1. Las celdas (`disposal-sites`), ¿son de residuos o de todas las empresas?** En la base ya son `locations` de tipo `FACILITY`, y sin Residuos el menú las llama "Lugares". Las usan rutas fijas y la programación para saber a dónde se descarga.
+  - (a) Recomendado: pasar `disposal-sites` a `tms/locations` como "Lugares", y dejar en `waste/` solo lo de residuos (los tratamientos de cada celda, `DisposalSiteTreatmentsDialog`, y la regla celda ↔ residuo). Quita 2 excepciones sin puertos nuevos.
+  - (b) Dejarlas en `waste/` y que rutas fijas las pida por un puerto. Una empresa sin Residuos no tendría a dónde descargar en rutas fijas.
+- **Q2.** Los datos de residuos que leen el portal del conductor, las evidencias de recolección y la báscula (`weighing_entry_wastes`) se dejan como están. Báscula exige Residuos hasta C7, y ahí se separa. ¿De acuerdo?
+
+**Resultado esperado:** de 31 a 24 excepciones (las 7 de la tabla que apuntan a `waste/`). `tms` y `pom` no leen ni escriben tablas de residuos, salvo lo de Q2.
+
+**Pruebas en cada parte:**
+- Foto de la API (`api-snapshot.sh`) del mismo día, idéntica: crear y editar pedidos, clientes, ítems y tarifas, con y sin Residuos.
+- Casos 07, 09, 21 a 24, 32 a 40 y 42 (empresa sin Residuos); 41 y 44 de aislamiento.
+- Suites completas, con pruebas nuevas para cada adaptador (Residuos prendido y apagado) y para cada versión neutra.
+- BIOGER en el navegador: crear y editar una solicitud con generadores y tratamiento, un cliente y una tarifa.
+
+Cuatro partes (C5.8a a C5.8d), cada una con su commit y tu visto bueno, como C5.
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.
@@ -238,7 +292,7 @@ Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles e
 | **C2** ✅ | Configuración por empresa: autorregistro del portal por slug en la URL (`/portal/:slug/registro`, `CLIENT_PORTAL_ORG_SLUG` queda como valor por defecto), credenciales de Siesa en `organization_integrations` cifradas (P5), códigos de plantilla por empresa | Medio | Rutas nuevas, las viejas siguen |
 | **C3** ✅ | Contexto de empresa por petición (AsyncLocalStorage) y extensión de Prisma que agrega la empresa activa a cada consulta de tablas de empresa y falla si un registro nuevo no la trae o usa otra (§3.4, TRASPASO item 53) | Medio | No |
 | **C4** ✅ | Servicios POM y YMS que se prenden uno a uno (§3.1), BIOGER con todos; `RESOURCE_MODULE` y menú los usan. Ningún servicio bloquea a otro: si falta el que da un dato, el que lo pide sigue funcionando sin él | Medio | Solo el catálogo de servicios |
-| **C5** | Mover código de la API a la estructura destino, sin cambiar comportamiento, y renombrar sus rutas a nombres estándar (K-E): primero lo de residuos (sacar sus reglas de `waste-requests.service.ts`), luego `pom`, `yms`, `tms`. Las rutas viejas quedan como alias temporales. Prueba de arquitectura | Alto por tamaño, bajo por lógica | Sí: rutas nuevas, las viejas como alias |
+| **C5** ✅ | Mover código de la API a la estructura destino, sin cambiar comportamiento, y renombrar sus rutas a nombres estándar (K-E): primero lo de residuos (sacar sus reglas de `waste-requests.service.ts`), luego `pom`, `yms`, `tms`. Las rutas viejas quedan como alias temporales. Prueba de arquitectura | Alto por tamaño, bajo por lógica | Sí: rutas nuevas, las viejas como alias |
 | **C6** | Mover la web a `features/` con la misma estructura y pasarla a las rutas nuevas de la API | Medio | No |
 | **C7** | Lo que falta de POM y YMS como producto general (citas de muelle, registro de portería, pedidos sin cotización) — se define con los flujos de Gan Dynamic | Por definir | Sí |
 
