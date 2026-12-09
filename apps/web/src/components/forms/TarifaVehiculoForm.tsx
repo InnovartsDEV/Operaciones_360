@@ -59,9 +59,9 @@ export function TarifaVehiculoForm({
     const save = useMutation({
         mutationFn: async () => {
             if (tarifa) {
-                return apiClient.patch<TarifaVehiculo>(`/api/tarifas-vehiculo/${tarifa.id}`, form);
+                return apiClient.patch<TarifaVehiculo>(`/api/tariffs/vehicles/${tarifa.id}`, form);
             }
-            return apiClient.post<TarifaVehiculo>('/api/tarifas-vehiculo', form);
+            return apiClient.post<TarifaVehiculo>('/api/tariffs/vehicles', form);
         },
         onSuccess: async () => {
             toast.success(tarifa ? 'Tarifa actualizada.' : 'Tarifa creada.');

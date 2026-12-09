@@ -118,7 +118,7 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                 priority,
                 crew,
             };
-            return apiClient.postWithMeta<ScheduledService>('/api/scheduled-services', body);
+            return apiClient.postWithMeta<ScheduledService>('/api/trip-stops', body);
         },
         onSuccess: async ({ meta }) => {
             assignmentToast('Servicio puntual registrado.', meta?.notification);

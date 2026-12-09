@@ -73,7 +73,7 @@ export function VehicleScheduleRow({
         queryKey: ['waste-request-vehicles-availability', wasteRequestId, row.pickupDate, row.pickupTime, excludeServiceId],
         queryFn: () =>
             apiClient.get<VehicleAvailabilitySummary[]>(
-                `/api/waste-requests/${wasteRequestId}/vehicles-availability?date=${row.pickupDate}${timeParam}${serviceParam}`,
+                `/api/orders/${wasteRequestId}/vehicles-availability?date=${row.pickupDate}${timeParam}${serviceParam}`,
             ),
         enabled: !!row.pickupDate,
     });
@@ -83,7 +83,7 @@ export function VehicleScheduleRow({
         queryKey: ['waste-request-availability', wasteRequestId, row.vehicleId, row.pickupDate, row.pickupTime, excludeServiceId],
         queryFn: () =>
             apiClient.get<VehicleAvailability>(
-                `/api/waste-requests/${wasteRequestId}/vehicle-availability?vehicleId=${row.vehicleId}&date=${row.pickupDate}${timeParam}${serviceParam}`,
+                `/api/orders/${wasteRequestId}/vehicle-availability?vehicleId=${row.vehicleId}&date=${row.pickupDate}${timeParam}${serviceParam}`,
             ),
         enabled: !!row.vehicleId && !!row.pickupDate,
     });

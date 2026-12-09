@@ -70,7 +70,7 @@ function PortalDetailPage() {
     queryKey: requestQueryKey,
     queryFn: () =>
       apiClient.get<ClientPortalWasteRequest>(
-        `/api/client-portal/waste-requests/${id}`,
+        `/api/customer-portal/waste-requests/${id}`,
       ),
   });
 
@@ -78,7 +78,7 @@ function PortalDetailPage() {
     queryKey: ["client-portal-waste-request-documents", id],
     queryFn: () =>
       apiClient.get<WasteRequestDocument[]>(
-        `/api/client-portal/waste-requests/${id}/documents`,
+        `/api/customer-portal/waste-requests/${id}/documents`,
       ),
     enabled: !!wasteRequest,
   });
@@ -87,7 +87,7 @@ function PortalDetailPage() {
     queryKey: ["client-portal-waste-request-catalogs", id],
     queryFn: () =>
       apiClient.get<Catalogs>(
-        `/api/client-portal/waste-requests/${id}/catalogs`,
+        `/api/customer-portal/waste-requests/${id}/catalogs`,
       ),
     enabled: !!wasteRequest,
   });
@@ -99,7 +99,7 @@ function PortalDetailPage() {
     queryKey: ["client-portal-quote-documents", id],
     queryFn: () =>
       apiClient.get<QuoteAuthorizationDocuments>(
-        `/api/client-portal/waste-requests/${id}/quote-documents`,
+        `/api/customer-portal/waste-requests/${id}/quote-documents`,
       ),
     enabled: awaitingQuoteResponse,
   });
@@ -119,7 +119,7 @@ function PortalDetailPage() {
       formData.append("documentKind", documentKind);
       formData.append("file", file);
       return apiClient.postForm<WasteRequestDocument>(
-        `/api/client-portal/waste-requests/${id}/documents`,
+        `/api/customer-portal/waste-requests/${id}/documents`,
         formData,
       );
     },
@@ -142,7 +142,7 @@ function PortalDetailPage() {
   const respond = useMutation({
     mutationFn: (body: ClientRespondWasteRequest) =>
       apiClient.post<WasteRequest>(
-        `/api/client-portal/waste-requests/${id}/respond`,
+        `/api/customer-portal/waste-requests/${id}/respond`,
         body,
       ),
     onSuccess: async () => {
@@ -163,7 +163,7 @@ function PortalDetailPage() {
   const proposeDelivery = useMutation({
     mutationFn: (body: ClientDeliveryWindowPlan) =>
       apiClient.post(
-        `/api/client-portal/waste-requests/${id}/delivery-proposal`,
+        `/api/customer-portal/waste-requests/${id}/delivery-proposal`,
         body,
       ),
     onSuccess: async () => {

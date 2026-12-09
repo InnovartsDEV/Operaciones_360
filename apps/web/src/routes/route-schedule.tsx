@@ -211,7 +211,7 @@ function RouteSchedulePage() {
         if (!isOnline || !week) return;
         void queryClient.prefetchQuery({
             queryKey: schedulingKeys.routeScheduleWeek(nextWeekIso),
-            queryFn: () => apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${nextWeekIso}`),
+            queryFn: () => apiClient.get<ScheduleWeekDay[]>(`/api/schedule/week?start=${nextWeekIso}`),
         });
     }, [isOnline, week, nextWeekIso, queryClient]);
 

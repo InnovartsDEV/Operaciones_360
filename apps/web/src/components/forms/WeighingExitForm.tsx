@@ -82,7 +82,7 @@ export function WeighingExitForm({
     const siteName = trip.disposalSites.map((site) => site.name).join(', ') || '—';
 
     const save = useMutation({
-        mutationFn: (body: RegisterExit) => apiClient.post<DisposalTrip>(`/api/weighing/trips/${trip.id}/exit`, body),
+        mutationFn: (body: RegisterExit) => apiClient.post<DisposalTrip>(`/api/weighings/trips/${trip.id}/exit`, body),
         onSuccess: async (updated) => {
             toast.success(`Pesaje vacío registrado — peso neto calculado correctamente (${formatWeightKg(updated.netWeight)}).`);
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });

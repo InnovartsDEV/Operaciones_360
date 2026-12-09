@@ -49,7 +49,7 @@ export function WasteRequestNotificationSettingsForm({
     const save = useMutation({
         mutationFn: () =>
             apiClient.patch<UpdateWasteRequestNotificationSettings>(
-                '/api/waste-requests/notification-settings',
+                '/api/orders/notification-settings',
                 {
                     commercialEmails: parseEmails(commercialText),
                     accountingEmails: parseEmails(accountingText),

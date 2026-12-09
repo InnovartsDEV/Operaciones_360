@@ -316,7 +316,7 @@ function LookupResult({
     const queryClient = useQueryClient();
     const arrival = useMutation({
         mutationFn: () =>
-            apiClient.post<ClientArrivalResult>('/api/weighing/client-arrivals', {
+            apiClient.post<ClientArrivalResult>('/api/weighings/client-arrivals', {
                 vehicleId: vehicle.id,
                 manifestNumber: null,
             }),
@@ -564,7 +564,7 @@ export function PlateLookupPanel({
     const lookup = useQuery({
         queryKey: weighingKeys.plateLookup(queriedPlate),
         queryFn: () =>
-            apiClient.get<PlateLookupResult>(`/api/weighing/plate-lookup?plate=${encodeURIComponent(queriedPlate)}`),
+            apiClient.get<PlateLookupResult>(`/api/weighings/plate-lookup?plate=${encodeURIComponent(queriedPlate)}`),
         enabled: open && queriedPlate.length > 0 && isOnline,
         retry: false,
         staleTime: 0,

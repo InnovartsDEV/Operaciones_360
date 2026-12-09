@@ -18,7 +18,7 @@ function PortalGeneratorsPage() {
     const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(null);
     const { data: organizations, isPending, error } = useQuery({
         queryKey: ['client-portal-organizations'],
-        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/customer-portal/organizations'),
     });
 
     const organization =
@@ -70,7 +70,7 @@ function PortalGeneratorsPage() {
             {organization && (
                 <GeneratorsPanel
                     key={organization.organizationId}
-                    basePath={`/api/client-portal/organizations/${encodeURIComponent(organization.organizationId)}/generators`}
+                    basePath={`/api/customer-portal/organizations/${encodeURIComponent(organization.organizationId)}/generators`}
                     canAdd
                     canRemove
                 />

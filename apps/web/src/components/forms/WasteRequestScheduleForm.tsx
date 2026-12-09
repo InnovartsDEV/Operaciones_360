@@ -118,7 +118,7 @@ export function WasteRequestScheduleForm({
     const carteraQuery = useQuery({
         queryKey: ['waste-request-cartera-status', wasteRequest.id],
         queryFn: () =>
-            apiClient.get<WasteRequestCarteraStatus>(`/api/waste-requests/${wasteRequest.id}/cartera-status`),
+            apiClient.get<WasteRequestCarteraStatus>(`/api/orders/${wasteRequest.id}/cartera-status`),
         enabled: mode.kind !== 'reschedule',
     });
     const carteraHasOverdue = carteraQuery.data?.hasOverdue ?? false;
@@ -170,17 +170,17 @@ export function WasteRequestScheduleForm({
             if (mode.kind === 'reschedule') {
                 const body: UpdateWasteRequestVehicle = vehicleInputs[0];
                 return apiClient.patchWithMeta<WasteRequest>(
-                    `/api/waste-requests/${wasteRequest.id}/vehicles/${mode.service.id}`,
+                    `/api/orders/${wasteRequest.id}/vehicles/${mode.service.id}`,
                     body,
                 );
             }
             if (mode.kind === 'add') {
                 const body: AddWasteRequestVehicle = { ...vehicleInputs[0], notificationEmail: email };
-                return apiClient.postWithMeta<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/vehicles`, body);
+                return apiClient.postWithMeta<WasteRequest>(`/api/orders/${wasteRequest.id}/vehicles`, body);
             }
             const body: ScheduleWasteRequest = { vehicles: vehicleInputs, notificationEmail: email };
             return apiClient.patchWithMeta<WasteRequest>(
-                `/api/waste-requests/${wasteRequest.id}/confirm-scheduling`,
+                `/api/orders/${wasteRequest.id}/confirm-scheduling`,
                 body,
             );
         },

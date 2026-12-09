@@ -18,7 +18,7 @@ function OrganizationRegisterPage() {
     const { data, error, isPending } = useQuery({
         queryKey: ['client-portal-registration', slug],
         queryFn: () =>
-            apiClient.get<RegistrationOrganization>(`/api/client-portal/register/${encodeURIComponent(slug)}`),
+            apiClient.get<RegistrationOrganization>(`/api/customer-portal/register/${encodeURIComponent(slug)}`),
         retry: false,
     });
 

@@ -39,7 +39,7 @@ export function CrewEditor({
 
     const createCatalogMember = useMutation({
         mutationFn: (member: CreateDriverCrewMember) =>
-            apiClient.post<DriverCrewMember>('/api/driver-crew-members', member),
+            apiClient.post<DriverCrewMember>('/api/crew-members', member),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.driverCrewMembers() });
         },

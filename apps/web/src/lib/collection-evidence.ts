@@ -11,22 +11,22 @@ export function useTripEvidence(tripId: string | undefined, enabled: boolean) {
     return useQuery({
         queryKey: collectionEvidenceKeys.trip(tripId ?? ''),
         queryFn: () =>
-            apiClient.get<WeighingTripEvidence[]>(`/api/weighing/trips/${encodeURIComponent(tripId ?? '')}/evidence`),
+            apiClient.get<WeighingTripEvidence[]>(`/api/weighings/trips/${encodeURIComponent(tripId ?? '')}/evidence`),
         enabled: enabled && !!tripId,
         staleTime: STALE.transactional,
     });
 }
 
 export function tripEvidencePhotoUrl(tripId: string, serviceId: string, photoId: string) {
-    return `${import.meta.env.VITE_API_URL}/api/weighing/trips/${encodeURIComponent(tripId)}/evidence/${encodeURIComponent(serviceId)}/photos/${encodeURIComponent(photoId)}`;
+    return `${import.meta.env.VITE_API_URL}/api/weighings/trips/${encodeURIComponent(tripId)}/evidence/${encodeURIComponent(serviceId)}/photos/${encodeURIComponent(photoId)}`;
 }
 
 export function portalEvidencePhotoUrl(requestId: string, photoId: string) {
-    return `${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${encodeURIComponent(requestId)}/collection-evidence/photos/${encodeURIComponent(photoId)}`;
+    return `${import.meta.env.VITE_API_URL}/api/customer-portal/waste-requests/${encodeURIComponent(requestId)}/collection-evidence/photos/${encodeURIComponent(photoId)}`;
 }
 
 export function portalWeighingPhotoUrl(tripId: string, serviceId: string, photoId: string) {
-    return `${import.meta.env.VITE_API_URL}/api/client-portal/weighings/${encodeURIComponent(tripId)}/services/${encodeURIComponent(serviceId)}/photos/${encodeURIComponent(photoId)}`;
+    return `${import.meta.env.VITE_API_URL}/api/customer-portal/weighings/${encodeURIComponent(tripId)}/services/${encodeURIComponent(serviceId)}/photos/${encodeURIComponent(photoId)}`;
 }
 
 const EXTENSION_BY_MIME: Record<string, string> = {

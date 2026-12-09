@@ -80,7 +80,7 @@ export function WasteRequestStatusForm({
                 ...(reason.trim() ? { reason: reason.trim() } : {}),
             };
             return apiClient.patch<WasteRequest>(
-                `/api/waste-requests/${wasteRequest.id}/status`,
+                `/api/orders/${wasteRequest.id}/status`,
                 body,
             );
         },

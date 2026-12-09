@@ -7,7 +7,7 @@ export function useClientFinalDestinations(clientIds: string[]) {
         queryKey: schedulingKeys.clientFinalDestinations(clientIds),
         queryFn: () =>
             apiClient.get<Record<string, string[]>>(
-                `/api/fixed-routes/client-final-destinations?clientIds=${clientIds.map(encodeURIComponent).join(',')}`,
+                `/api/route-templates/client-final-destinations?clientIds=${clientIds.map(encodeURIComponent).join(',')}`,
             ),
         enabled: clientIds.length > 0,
     });

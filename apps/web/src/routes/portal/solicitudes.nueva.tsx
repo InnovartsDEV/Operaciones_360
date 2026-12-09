@@ -29,7 +29,7 @@ function PortalNewRequestPage() {
     const { org } = Route.useSearch();
     const { data: organizations, isPending, error } = useQuery({
         queryKey: ['client-portal-organizations'],
-        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/customer-portal/organizations'),
     });
 
     const selected =
@@ -100,7 +100,7 @@ function OrganizationChooser({ organizations }: { organizations: ClientPortalOrg
 function PortalWizard({ organizationId }: { organizationId: string }) {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const base = `/api/client-portal/organizations/${encodeURIComponent(organizationId)}`;
+    const base = `/api/customer-portal/organizations/${encodeURIComponent(organizationId)}`;
 
     const catalogs = useQuery({
         queryKey: ['client-portal-catalogs', organizationId],
@@ -183,8 +183,8 @@ function PortalWizard({ organizationId }: { organizationId: string }) {
             wasteTypePortalOrgId={organizationId}
             subjectKey={`portal:${organizationId}`}
             fleet={{
-                basePath: `/api/client-portal/organizations/${organizationId}/fleet`,
-                catalogsPath: `/api/client-portal/organizations/${organizationId}/catalogs`,
+                basePath: `/api/customer-portal/organizations/${organizationId}/fleet`,
+                catalogsPath: `/api/customer-portal/organizations/${organizationId}/catalogs`,
             }}
         />
     );

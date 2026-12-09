@@ -40,7 +40,7 @@ export function WasteRequestAssigneeForm({
     const save = useMutation({
         mutationFn: (assignedMemberId: string | null) =>
             apiClient.patch<WasteRequest>(
-                `/api/waste-requests/${wasteRequest.id}/assignee`,
+                `/api/orders/${wasteRequest.id}/assignee`,
                 { assignedMemberId },
             ),
         onSuccess: async () => {

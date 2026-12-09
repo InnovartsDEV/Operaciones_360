@@ -41,7 +41,7 @@ export function ClientRegisterForm({ slug, organizationName }: { slug?: string; 
     const register = useMutation({
         mutationFn: (dto: ClientPortalRegister) =>
             apiClient.post<{ email: string }>(
-                slug ? `/api/client-portal/register/${encodeURIComponent(slug)}` : '/api/client-portal/register',
+                slug ? `/api/customer-portal/register/${encodeURIComponent(slug)}` : '/api/customer-portal/register',
                 dto,
             ),
         onSuccess: async ({ email }) => {

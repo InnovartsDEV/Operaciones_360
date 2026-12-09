@@ -10,8 +10,8 @@ export const WASTE_TYPE_SEARCH_PAGE_SIZE = 30;
 
 export function wasteTypesPath(portalOrganizationId?: string): string {
     return portalOrganizationId
-        ? `/api/client-portal/organizations/${encodeURIComponent(portalOrganizationId)}/waste-types`
-        : '/api/waste-types';
+        ? `/api/customer-portal/organizations/${encodeURIComponent(portalOrganizationId)}/waste-types`
+        : '/api/items';
 }
 
 export function wasteTypesPageQuery({
@@ -36,7 +36,7 @@ export function wasteTypesPageQuery({
             });
             if (active !== undefined) params.set('active', String(active));
             if (term) params.set('search', term);
-            return apiClient.get<WasteTypePage>(`/api/waste-types?${params.toString()}`);
+            return apiClient.get<WasteTypePage>(`/api/items?${params.toString()}`);
         },
         staleTime: STALE.reference,
         placeholderData: keepPreviousData,

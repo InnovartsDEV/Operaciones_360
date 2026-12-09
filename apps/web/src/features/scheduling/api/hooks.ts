@@ -147,7 +147,7 @@ export function useDrivers() {
 export function useDriverCrewMembers() {
     return useQuery({
         queryKey: schedulingKeys.driverCrewMembers(),
-        queryFn: () => apiClient.get<DriverCrewMember[]>('/api/driver-crew-members'),
+        queryFn: () => apiClient.get<DriverCrewMember[]>('/api/crew-members'),
         staleTime: STALE.operational,
     });
 }
@@ -155,7 +155,7 @@ export function useDriverCrewMembers() {
 export function useTransportationCompanies() {
     return useQuery({
         queryKey: schedulingKeys.transportationCompanies(),
-        queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
+        queryFn: () => apiClient.get<TransportationCompany[]>('/api/carriers'),
         staleTime: STALE.operational,
     });
 }
@@ -171,7 +171,7 @@ export function useVehicleAssignments() {
 export function useFixedRoutes() {
     return useQuery({
         queryKey: schedulingKeys.fixedRoutes(),
-        queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
+        queryFn: () => apiClient.get<FixedRoute[]>('/api/route-templates'),
     });
 }
 
@@ -197,7 +197,7 @@ export function useRouteScheduleWeek(startIso: string) {
     return useQuery({
         queryKey: schedulingKeys.routeScheduleWeek(startIso),
         queryFn: () =>
-            apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${startIso}`),
+            apiClient.get<ScheduleWeekDay[]>(`/api/schedule/week?start=${startIso}`),
     });
 }
 
@@ -206,7 +206,7 @@ export function useRouteScheduleWeeks(starts: string[], enabled: boolean) {
         queries: starts.map((start) => ({
             queryKey: schedulingKeys.routeScheduleWeek(start),
             queryFn: () =>
-                apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${start}`),
+                apiClient.get<ScheduleWeekDay[]>(`/api/schedule/week?start=${start}`),
             enabled,
             staleTime: STALE.operational,
         })),
@@ -248,7 +248,7 @@ export function useScheduleServices(params: ScheduleServicesParams, enabled: boo
     return useQuery({
         queryKey: schedulingKeys.routeScheduleServices(params),
         queryFn: () =>
-            apiClient.get<ScheduleServicesPage>(`/api/route-schedule/services?${scheduleServicesQueryString(params)}`),
+            apiClient.get<ScheduleServicesPage>(`/api/schedule/services?${scheduleServicesQueryString(params)}`),
         enabled,
         placeholderData: keepPreviousData,
         staleTime: STALE.transactional,
@@ -258,7 +258,7 @@ export function useScheduleServices(params: ScheduleServicesParams, enabled: boo
 export function useServiceDetail(serviceId: string, enabled: boolean) {
     return useQuery({
         queryKey: schedulingKeys.routeScheduleDetail(serviceId),
-        queryFn: () => apiClient.get<ScheduleServiceDetail>(`/api/route-schedule/services/${serviceId}/detail`),
+        queryFn: () => apiClient.get<ScheduleServiceDetail>(`/api/schedule/services/${serviceId}/detail`),
         enabled,
         staleTime: STALE.transactional,
     });
@@ -269,7 +269,7 @@ export function usePlannedRoute(date: string, vehicleId: string | null, enabled:
         queryKey: schedulingKeys.plannedRoute(date, vehicleId ?? ''),
         queryFn: () =>
             apiClient.get<PlannedRoute>(
-                `/api/route-schedule/planned-stops?date=${date}&vehicleId=${encodeURIComponent(vehicleId!)}`,
+                `/api/schedule/planned-stops?date=${date}&vehicleId=${encodeURIComponent(vehicleId!)}`,
             ),
         enabled: enabled && !!vehicleId && !!date,
     });
@@ -307,7 +307,7 @@ export function useServiceWeighingInfo(serviceId: string, enabled = true) {
         queryKey: schedulingKeys.serviceWeighingInfo(serviceId),
         queryFn: () =>
             apiClient.get<ScheduledServiceWeighingInfo | null>(
-                `/api/weighing/services/${encodeURIComponent(serviceId)}/weighing-info`,
+                `/api/weighings/services/${encodeURIComponent(serviceId)}/weighing-info`,
             ),
         enabled: enabled && !!serviceId,
         staleTime: 0,
@@ -318,7 +318,7 @@ const FIXED_ROUTE_WASTE_TYPES_PAGE_SIZE = 50;
 
 function fixedRouteWasteTypesPath(clientId: string, date: string, params: Record<string, string>) {
     const query = new URLSearchParams({ clientId, date, ...params });
-    return `/api/fixed-routes/client-waste-types?${query.toString()}`;
+    return `/api/route-templates/client-waste-types?${query.toString()}`;
 }
 
 function fixedRouteWasteTypeSelectionQuery(clientId: string, date: string, ids: string[]) {
@@ -381,7 +381,7 @@ export function useClientWasteTypes(clientId: string, serviceDate: string) {
         queryKey: schedulingKeys.clientWasteTypes(clientId, serviceDate),
         queryFn: () =>
             apiClient.get<ClientWasteTypeOption[]>(
-                `/api/scheduled-services/client-waste-types?clientId=${encodeURIComponent(clientId)}&serviceDate=${serviceDate}`,
+                `/api/trip-stops/client-waste-types?clientId=${encodeURIComponent(clientId)}&serviceDate=${serviceDate}`,
             ),
         enabled: !!clientId && !!serviceDate,
         staleTime: STALE.operational,

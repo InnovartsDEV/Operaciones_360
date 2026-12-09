@@ -51,7 +51,7 @@ function TransportationCompaniesPage() {
         error,
     } = useQuery({
         queryKey: schedulingKeys.transportationCompanies(),
-        queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
+        queryFn: () => apiClient.get<TransportationCompany[]>('/api/carriers'),
     });
 
     const [editingCompany, setEditingCompany] = useState<TransportationCompany | null>(null);
@@ -78,7 +78,7 @@ function TransportationCompaniesPage() {
 
     const remove = useMutation({
         mutationFn: (id: string) =>
-            apiClient.delete<TransportationCompany>(`/api/transportation-companies/${id}`),
+            apiClient.delete<TransportationCompany>(`/api/carriers/${id}`),
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success('Empresa de transporte eliminada.');
@@ -88,7 +88,7 @@ function TransportationCompaniesPage() {
 
     const toggleActive = useMutation({
         mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
-            apiClient.patch<TransportationCompany>(`/api/transportation-companies/${id}/active`, {
+            apiClient.patch<TransportationCompany>(`/api/carriers/${id}/active`, {
                 isActive,
             }),
         onSuccess: async () => {

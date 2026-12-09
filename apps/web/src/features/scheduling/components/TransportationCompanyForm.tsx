@@ -148,11 +148,11 @@ export function TransportationCompanyForm({
         mutationFn: async (payload: CreateTransportationCompany) => {
             if (company) {
                 return apiClient.patch<TransportationCompany>(
-                    `/api/transportation-companies/${company.id}`,
+                    `/api/carriers/${company.id}`,
                     payload,
                 );
             }
-            return apiClient.post<TransportationCompany>('/api/transportation-companies', payload);
+            return apiClient.post<TransportationCompany>('/api/carriers', payload);
         },
         onSuccess: async () => {
             toast.success(company ? 'Empresa de transporte actualizada.' : 'Empresa de transporte creada.');

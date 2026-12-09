@@ -111,7 +111,7 @@ function ReportsPage() {
 
     const organizationsQuery = useQuery({
         queryKey: ['client-portal-organizations'],
-        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/customer-portal/organizations'),
     });
     const organizations = organizationsQuery.data;
     const organization =
@@ -122,7 +122,7 @@ function ReportsPage() {
         queryKey: ['client-portal-weighing-report', organizationId, range.from, range.to],
         queryFn: () =>
             apiClient.get<ClientWeighingReport>(
-                `/api/client-portal/organizations/${organizationId}/reports/weighings?from=${range.from}&to=${range.to}`,
+                `/api/customer-portal/organizations/${organizationId}/reports/weighings?from=${range.from}&to=${range.to}`,
             ),
         enabled: !!organizationId,
         placeholderData: keepPreviousData,

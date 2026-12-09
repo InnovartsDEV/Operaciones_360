@@ -74,17 +74,17 @@ export function formatServiceWaste(waste: ClientPortalServiceWaste): string {
 }
 
 export function portalWeighingTicketUrl(tripId: string, stage: DisposalTripTicketStage) {
-    return `${import.meta.env.VITE_API_URL}/api/client-portal/weighings/${encodeURIComponent(tripId)}/ticket?stage=${stage}`;
+    return `${import.meta.env.VITE_API_URL}/api/customer-portal/weighings/${encodeURIComponent(tripId)}/ticket?stage=${stage}`;
 }
 
 export function portalServicePhotoUrl(serviceId: string, photoId: string) {
-    return `${import.meta.env.VITE_API_URL}/api/client-portal/services/${encodeURIComponent(serviceId)}/collection-evidence/photos/${encodeURIComponent(photoId)}`;
+    return `${import.meta.env.VITE_API_URL}/api/customer-portal/services/${encodeURIComponent(serviceId)}/collection-evidence/photos/${encodeURIComponent(photoId)}`;
 }
 
 export function usePortalServices(tab: ClientPortalServiceTab) {
     return useQuery({
         queryKey: portalServiceKeys.list(tab),
-        queryFn: () => apiClient.get<ClientPortalService[]>(`/api/client-portal/services?tab=${tab}`),
+        queryFn: () => apiClient.get<ClientPortalService[]>(`/api/customer-portal/services?tab=${tab}`),
     });
 }
 
@@ -92,7 +92,7 @@ export function usePortalService(serviceId: string) {
     return useQuery({
         queryKey: portalServiceKeys.detail(serviceId),
         queryFn: () =>
-            apiClient.get<ClientPortalServiceDetail>(`/api/client-portal/services/${encodeURIComponent(serviceId)}`),
+            apiClient.get<ClientPortalServiceDetail>(`/api/customer-portal/services/${encodeURIComponent(serviceId)}`),
         retry: (failureCount, err) => (err as ApiError).statusCode !== 404 && failureCount < 2,
     });
 }
@@ -100,7 +100,7 @@ export function usePortalService(serviceId: string) {
 export function usePortalNotifications() {
     return useQuery({
         queryKey: portalServiceKeys.notifications,
-        queryFn: () => apiClient.get<ClientPortalNotificationList>('/api/client-portal/notifications'),
+        queryFn: () => apiClient.get<ClientPortalNotificationList>('/api/customer-portal/notifications'),
         refetchInterval: NOTIFICATIONS_POLL_MS,
         refetchOnWindowFocus: true,
     });
@@ -110,7 +110,7 @@ export function useMarkNotificationRead() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (id: string) =>
-            apiClient.patch<void>(`/api/client-portal/notifications/${encodeURIComponent(id)}/read`),
+            apiClient.patch<void>(`/api/customer-portal/notifications/${encodeURIComponent(id)}/read`),
         onSettled: () => queryClient.invalidateQueries({ queryKey: portalServiceKeys.notifications }),
     });
 }
@@ -118,7 +118,7 @@ export function useMarkNotificationRead() {
 export function useMarkAllNotificationsRead() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: () => apiClient.patch<void>('/api/client-portal/notifications/read-all'),
+        mutationFn: () => apiClient.patch<void>('/api/customer-portal/notifications/read-all'),
         onSettled: () => queryClient.invalidateQueries({ queryKey: portalServiceKeys.notifications }),
     });
 }

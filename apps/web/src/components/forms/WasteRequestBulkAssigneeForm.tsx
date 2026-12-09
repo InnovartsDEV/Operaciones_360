@@ -41,7 +41,7 @@ export function WasteRequestBulkAssigneeForm({
         mutationFn: async (assignedMemberId: string | null) => {
             const results = await Promise.allSettled(
                 wasteRequestIds.map((id) =>
-                    apiClient.patch<WasteRequest>(`/api/waste-requests/${id}/assignee`, {
+                    apiClient.patch<WasteRequest>(`/api/orders/${id}/assignee`, {
                         assignedMemberId,
                     }),
                 ),

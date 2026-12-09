@@ -48,9 +48,9 @@ export function DriverCrewMemberForm({
         mutationFn: async () => {
             const payload = { ...form, email: form.email?.trim() || undefined };
             if (member) {
-                return apiClient.patch<DriverCrewMember>(`/api/driver-crew-members/${member.id}`, payload);
+                return apiClient.patch<DriverCrewMember>(`/api/crew-members/${member.id}`, payload);
             }
-            return apiClient.post<DriverCrewMember>('/api/driver-crew-members', payload);
+            return apiClient.post<DriverCrewMember>('/api/crew-members', payload);
         },
         onSuccess: async () => {
             toast.success(member ? 'Miembro actualizado.' : 'Miembro creado.');

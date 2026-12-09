@@ -65,7 +65,7 @@ function DriversPage() {
 
     const { data: companies } = useQuery({
         queryKey: schedulingKeys.transportationCompanies(),
-        queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
+        queryFn: () => apiClient.get<TransportationCompany[]>('/api/carriers'),
     });
 
     const { data: crewMembers, isPending: crewMembersPending, error: crewMembersError } = useDriverCrewMembers();
@@ -148,7 +148,7 @@ function DriversPage() {
     }
 
     const removeCrewMember = useMutation({
-        mutationFn: (id: string) => apiClient.delete<DriverCrewMember>(`/api/driver-crew-members/${id}`),
+        mutationFn: (id: string) => apiClient.delete<DriverCrewMember>(`/api/crew-members/${id}`),
         onSuccess: async () => {
             setDeleteCrewMemberTarget(null);
             toast.success('Miembro eliminado.');

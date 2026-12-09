@@ -35,7 +35,7 @@ export const wasteRequestCatalogsQueryKey = ['waste-request-catalogs'] as const;
 
 export const wasteRequestCatalogsQuery = {
     queryKey: wasteRequestCatalogsQueryKey,
-    queryFn: () => apiClient.get<WasteRequestCatalogs>('/api/waste-requests/catalogs'),
+    queryFn: () => apiClient.get<WasteRequestCatalogs>('/api/orders/catalogs'),
     staleTime: STALE.reference,
 };
 

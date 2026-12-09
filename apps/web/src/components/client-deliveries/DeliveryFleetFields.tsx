@@ -21,7 +21,7 @@ export function DeliveryFleetFields({
     idPrefix: string;
     error?: { vehicleId?: string; driverId?: string };
 }) {
-    const basePath = `/api/client-portal/organizations/${organizationId}/fleet`;
+    const basePath = `/api/customer-portal/organizations/${organizationId}/fleet`;
     const vehicles = useClientFleetVehicles(basePath);
     const drivers = useClientFleetDrivers(basePath);
     const activeVehicles = (vehicles.data ?? []).filter((vehicle) => vehicle.isActive);

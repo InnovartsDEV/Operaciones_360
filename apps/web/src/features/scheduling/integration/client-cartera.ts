@@ -9,7 +9,7 @@ function carteraQuery(clientId: string) {
         queryKey: ['scheduling-client-cartera', clientId] as const,
         queryFn: () =>
             apiClient.get<WasteRequestCarteraStatus>(
-                `/api/siesa/clients/${encodeURIComponent(clientId)}/cartera-status`,
+                `/api/integrations/siesa/clients/${encodeURIComponent(clientId)}/cartera-status`,
             ),
         enabled: !!clientId,
         staleTime: CARTERA_STALE_TIME_MS,

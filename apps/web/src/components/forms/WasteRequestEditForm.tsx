@@ -203,7 +203,7 @@ export function WasteRequestEditForm({
   const loadWasteTypeCatalog = useCallback(
     (wasteTypeId: string) =>
       apiClient.get<WasteTypeCatalog>(
-        `/api/waste-requests/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
+        `/api/orders/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
           wasteTypeId,
         )}&clientId=${encodeURIComponent(wasteRequest.clientId)}`,
       ),
@@ -235,7 +235,7 @@ export function WasteRequestEditForm({
     ],
     queryFn: () =>
       apiClient.get<SelectableTarifaVehiculo[]>(
-        `/api/tarifas-vehiculo/selectable?vehicleTypeId=${encodeURIComponent(
+        `/api/tariffs/vehicles/selectable?vehicleTypeId=${encodeURIComponent(
           vehicleTypeId ?? "",
         )}${
           wasteRequest.clientId
@@ -307,7 +307,7 @@ export function WasteRequestEditForm({
   const [openedUpdatedAt] = useState(() => wasteRequest.updatedAt);
   const update = useMutation({
     mutationFn: () =>
-      apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}`, {
+      apiClient.patch<WasteRequest>(`/api/orders/${wasteRequestId}`, {
         ...form,
         expectedUpdatedAt: openedUpdatedAt,
         items: withDerivedDisposalSites(
@@ -476,7 +476,7 @@ export function WasteRequestEditForm({
             isCatalogLoading={catalogQueries.some((q) => q.isPending)}
             fleet={{
               basePath: `/api/clients/${wasteRequest.clientId}/fleet`,
-              catalogsPath: "/api/waste-requests/catalogs",
+              catalogsPath: "/api/orders/catalogs",
             }}
             catalogSource={{
               subjectKey: documentNumber,

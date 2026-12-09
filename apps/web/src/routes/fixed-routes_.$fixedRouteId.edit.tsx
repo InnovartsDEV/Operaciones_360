@@ -28,7 +28,7 @@ function EditFixedRoutePage() {
         error,
     } = useQuery({
         queryKey: [...schedulingKeys.fixedRoutes(), fixedRouteId] as const,
-        queryFn: () => apiClient.get<FixedRoute>(`/api/fixed-routes/${fixedRouteId}`),
+        queryFn: () => apiClient.get<FixedRoute>(`/api/route-templates/${fixedRouteId}`),
     });
 
     function goBack() {

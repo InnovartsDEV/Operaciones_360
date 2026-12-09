@@ -95,18 +95,18 @@ function ClientWizard({
     const transport: WizardTransport = useMemo(
         () => ({
             onPrecheck: () =>
-                apiClient.post<WasteRequestPrecheckResult>('/api/waste-requests/precheck', {
+                apiClient.post<WasteRequestPrecheckResult>('/api/orders/precheck', {
                     clientId: client.id,
                 }),
             onCatalogByWasteType: (wasteTypeId: string) =>
                 apiClient.get<WasteTypeCatalog>(
-                    `/api/waste-requests/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
+                    `/api/orders/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
                         wasteTypeId,
                     )}&clientId=${encodeURIComponent(client.id)}`,
                 ),
             generatorsPath: `/api/clients/${client.id}/generators`,
             onCreateDraft: () =>
-                apiClient.post<WasteRequestDraftCreated>('/api/waste-requests/drafts', {
+                apiClient.post<WasteRequestDraftCreated>('/api/orders/drafts', {
                     clientId: client.id,
                 }),
             onUploadDraftDocument: (draftId, documentKind, file) => {
@@ -114,17 +114,17 @@ function ClientWizard({
                 formData.append('documentKind', documentKind);
                 formData.append('file', file);
                 return apiClient.postForm<WasteRequestDocument>(
-                    `/api/waste-requests/drafts/${draftId}/documents`,
+                    `/api/orders/drafts/${draftId}/documents`,
                     formData,
                 );
             },
             onSubmit: async (dto: CreateWasteRequest, opts) => {
                 const result = opts.draftId
                     ? await apiClient.post<WasteRequest>(
-                          `/api/waste-requests/drafts/${opts.draftId}/submit`,
+                          `/api/orders/drafts/${opts.draftId}/submit`,
                           dto,
                       )
-                    : await apiClient.post<WasteRequest>('/api/waste-requests', {
+                    : await apiClient.post<WasteRequest>('/api/orders', {
                           ...dto,
                           clientId: client.id,
                       });
@@ -148,7 +148,7 @@ function ClientWizard({
             subjectKey={client.id}
             fleet={{
                 basePath: `/api/clients/${client.id}/fleet`,
-                catalogsPath: '/api/waste-requests/catalogs',
+                catalogsPath: '/api/orders/catalogs',
             }}
         />
     );

@@ -180,7 +180,7 @@ export function DocumentLink({
     className?: string | undefined;
 }) {
     const [viewerOpen, setViewerOpen] = useState(false);
-    const downloadUrl = `${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${wasteRequestId}/documents/${document.id}`;
+    const downloadUrl = `${import.meta.env.VITE_API_URL}/api/customer-portal/waste-requests/${wasteRequestId}/documents/${document.id}`;
     const { Icon, tone, meta, viewable } = documentPresentation(
         document.mimeType,
         document.originalName,

@@ -72,8 +72,8 @@ export const Route = createFileRoute('/tariffs')({
 type TarifaKind = 'residuo' | 'vehiculo';
 
 const KIND_CONFIG = {
-    residuo: { path: '/api/tarifas-residuo', queryKey: tarifasResiduoQueryKey },
-    vehiculo: { path: '/api/tarifas-vehiculo', queryKey: tarifasVehiculoQueryKey },
+    residuo: { path: '/api/tariffs/items', queryKey: tarifasResiduoQueryKey },
+    vehiculo: { path: '/api/tariffs/vehicles', queryKey: tarifasVehiculoQueryKey },
 } as const;
 
 function useTarifaMutations(kind: TarifaKind, onDeleted: () => void) {
@@ -230,7 +230,7 @@ function ResiduoTab({
 
     const { data, isPending, error } = useQuery({
         queryKey: tarifasResiduoQueryKey,
-        queryFn: () => apiClient.get<TarifasPage<TarifaResiduo>>('/api/tarifas-residuo'),
+        queryFn: () => apiClient.get<TarifasPage<TarifaResiduo>>('/api/tariffs/items'),
     });
     const { remove, toggleStatus } = useTarifaMutations('residuo', () => setDeleteTarget(null));
     const { mutate: toggle, isPending: toggling } = toggleStatus;
@@ -414,7 +414,7 @@ function VehiculoTab({
 
     const { data, isPending, error } = useQuery({
         queryKey: tarifasVehiculoQueryKey,
-        queryFn: () => apiClient.get<TarifasPage<TarifaVehiculo>>('/api/tarifas-vehiculo'),
+        queryFn: () => apiClient.get<TarifasPage<TarifaVehiculo>>('/api/tariffs/vehicles'),
     });
     const { remove, toggleStatus } = useTarifaMutations('vehiculo', () => setDeleteTarget(null));
     const { mutate: toggle, isPending: toggling } = toggleStatus;

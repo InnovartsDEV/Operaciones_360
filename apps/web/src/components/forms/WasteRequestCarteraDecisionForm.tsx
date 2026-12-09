@@ -30,7 +30,7 @@ export function WasteRequestCarteraDecisionForm({
         mutationFn: () => {
             const body: CarteraDecision = { decision, reason: reason.trim() };
             return apiClient.patch<WasteRequest>(
-                `/api/waste-requests/${wasteRequest.id}/cartera-decision`,
+                `/api/orders/${wasteRequest.id}/cartera-decision`,
                 body,
             );
         },

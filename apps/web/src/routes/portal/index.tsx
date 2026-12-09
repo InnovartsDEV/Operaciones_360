@@ -23,12 +23,12 @@ export const Route = createFileRoute('/portal/')({
 function PortalListPage() {
     const { data, isPending, error } = useQuery({
         queryKey: ['client-portal-waste-requests'],
-        queryFn: () => apiClient.get<WasteRequest[]>('/api/client-portal/waste-requests'),
+        queryFn: () => apiClient.get<WasteRequest[]>('/api/customer-portal/waste-requests'),
     });
 
     const { data: organizations } = useQuery({
         queryKey: ['client-portal-organizations'],
-        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/customer-portal/organizations'),
     });
 
     const requests = data ?? [];

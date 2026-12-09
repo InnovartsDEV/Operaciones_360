@@ -7,7 +7,7 @@ export function useClientReference(clientId: string) {
         queryKey: ['fixed-route-client-reference', clientId] as const,
         queryFn: () =>
             apiClient.get<ClientRecurringReference | null>(
-                `/api/fixed-routes/client-reference/${encodeURIComponent(clientId)}`,
+                `/api/route-templates/client-reference/${encodeURIComponent(clientId)}`,
             ),
     });
 }

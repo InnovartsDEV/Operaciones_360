@@ -81,13 +81,13 @@ function useResiduoConfig(clientId: string): SectionConfig {
             title: 'Tarifas de residuo',
             description: 'Valor por unidad según residuo, tratamiento y unidad de medida.',
             valueLabel: 'Valor por unidad',
-            basePath: `/api/clients/${clientId}/tarifas-residuo`,
+            basePath: `/api/clients/${clientId}/tariffs/items`,
             idField: 'tarifaResiduoId',
             assignmentsKey: clienteTarifasResiduoQueryKey(clientId),
             catalogKey: tarifasResiduoQueryKey,
             loadAssignments: async () => {
                 const rows = await apiClient.get<ClienteTarifaResiduoWithTarifa[]>(
-                    `/api/clients/${clientId}/tarifas-residuo`,
+                    `/api/clients/${clientId}/tariffs/items`,
                 );
                 return rows.map((row) => ({
                     id: row.id,
@@ -102,7 +102,7 @@ function useResiduoConfig(clientId: string): SectionConfig {
                 }));
             },
             loadCatalog: async () => {
-                const page = await apiClient.get<TarifasPage<TarifaResiduo>>('/api/tarifas-residuo');
+                const page = await apiClient.get<TarifasPage<TarifaResiduo>>('/api/tariffs/items');
                 return page.items
                     .filter((tarifa) => tarifa.status === 'ACTIVA')
                     .map((tarifa) => ({
@@ -123,13 +123,13 @@ function useVehiculoConfig(clientId: string): SectionConfig {
             title: 'Tarifas de vehículo',
             description: 'Valor por viaje según el tipo de vehículo.',
             valueLabel: 'Valor por viaje',
-            basePath: `/api/clients/${clientId}/tarifas-vehiculo`,
+            basePath: `/api/clients/${clientId}/tariffs/vehicles`,
             idField: 'tarifaVehiculoId',
             assignmentsKey: clienteTarifasVehiculoQueryKey(clientId),
             catalogKey: tarifasVehiculoQueryKey,
             loadAssignments: async () => {
                 const rows = await apiClient.get<ClienteTarifaVehiculoWithTarifa[]>(
-                    `/api/clients/${clientId}/tarifas-vehiculo`,
+                    `/api/clients/${clientId}/tariffs/vehicles`,
                 );
                 return rows.map((row) => ({
                     id: row.id,
@@ -144,7 +144,7 @@ function useVehiculoConfig(clientId: string): SectionConfig {
                 }));
             },
             loadCatalog: async () => {
-                const page = await apiClient.get<TarifasPage<TarifaVehiculo>>('/api/tarifas-vehiculo');
+                const page = await apiClient.get<TarifasPage<TarifaVehiculo>>('/api/tariffs/vehicles');
                 return page.items
                     .filter((tarifa) => tarifa.status === 'ACTIVA')
                     .map((tarifa) => ({

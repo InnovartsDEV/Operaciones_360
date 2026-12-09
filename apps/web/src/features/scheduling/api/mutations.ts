@@ -100,7 +100,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
         retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ExcludeServiceVariables) =>
-            apiClient.post('/api/route-schedule/exclude', {
+            apiClient.post('/api/schedule/exclude', {
                 fixedRouteStopId: variables.fixedRouteStopId,
                 date: variables.date,
                 reason: variables.reason,
@@ -126,7 +126,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
         retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: CancelServiceVariables) =>
-            apiClient.delete(`/api/scheduled-services/${variables.serviceId}`),
+            apiClient.delete(`/api/trip-stops/${variables.serviceId}`),
         onMutate: async (variables: CancelServiceVariables) => {
             await cancelWeek(variables.weekStartIso);
             return patchWeek(
@@ -148,7 +148,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
         retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ReassignVehicleVariables) =>
-            apiClient.postWithMeta<ScheduledService>('/api/route-schedule/reassign-vehicle', {
+            apiClient.postWithMeta<ScheduledService>('/api/schedule/reassign-vehicle', {
                 serviceId: variables.serviceId,
                 toVehicleId: variables.toVehicleId,
                 driverId: variables.driverId,
@@ -196,7 +196,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
         retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: UpdatePriorityVariables) =>
-            apiClient.patch(`/api/scheduled-services/${variables.serviceId}/priority`, {
+            apiClient.patch(`/api/trip-stops/${variables.serviceId}/priority`, {
                 priority: variables.priority,
             }),
         onMutate: async (variables: UpdatePriorityVariables) => {
@@ -222,7 +222,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
         retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ToggleFixedRouteActiveVariables) =>
-            apiClient.patch<FixedRoute>(`/api/fixed-routes/${variables.id}/active`, {
+            apiClient.patch<FixedRoute>(`/api/route-templates/${variables.id}/active`, {
                 isActive: variables.isActive,
             }),
         onMutate: async (variables: ToggleFixedRouteActiveVariables): Promise<FixedRoutesSnapshot> => {

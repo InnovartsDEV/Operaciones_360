@@ -61,7 +61,7 @@ function DisposalSitesPage() {
 
     const { data: fixedRoutes } = useQuery({
         queryKey: schedulingKeys.fixedRoutes(),
-        queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
+        queryFn: () => apiClient.get<FixedRoute[]>('/api/route-templates'),
     });
 
     const [view, setView] = useState<'table' | 'cards'>('table');

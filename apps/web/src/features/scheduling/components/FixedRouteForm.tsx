@@ -382,9 +382,9 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 crew: form.crew,
             };
             if (fixedRoute) {
-                return apiClient.patchWithMeta<FixedRoute>(`/api/fixed-routes/${fixedRoute.id}`, dto);
+                return apiClient.patchWithMeta<FixedRoute>(`/api/route-templates/${fixedRoute.id}`, dto);
             }
-            return apiClient.postWithMeta<FixedRoute>('/api/fixed-routes', dto);
+            return apiClient.postWithMeta<FixedRoute>('/api/route-templates', dto);
         },
         onSuccess: async ({ meta }) => {
             assignmentToast(fixedRoute ? 'Ruta fija actualizada.' : 'Ruta fija creada.', meta?.notification);

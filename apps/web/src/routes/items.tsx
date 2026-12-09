@@ -100,7 +100,7 @@ function ItemsPage() {
     }
 
     const remove = useMutation({
-        mutationFn: (id: string) => apiClient.delete<WasteType>(`/api/waste-types/${id}`),
+        mutationFn: (id: string) => apiClient.delete<WasteType>(`/api/items/${id}`),
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success(`${terms.itemTitle} eliminado.`);
@@ -114,7 +114,7 @@ function ItemsPage() {
 
     const toggleActive = useMutation({
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
-            apiClient.patch<WasteType>(`/api/waste-types/${id}/active`, { active }),
+            apiClient.patch<WasteType>(`/api/items/${id}/active`, { active }),
         onSuccess: refresh,
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');

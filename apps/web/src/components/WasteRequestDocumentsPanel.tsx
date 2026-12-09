@@ -181,7 +181,7 @@ function UploadedRow({
                 {documentDate.format(uploadedAt)} · {documentTime.format(uploadedAt)}
             </span>
             <a
-                href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequestId}/documents/${document.id}`}
+                href={`${import.meta.env.VITE_API_URL}/api/orders/${wasteRequestId}/documents/${document.id}`}
                 target="_blank"
                 rel="noreferrer"
                 className="shrink-0 text-muted-foreground hover:text-foreground"
@@ -352,7 +352,7 @@ export function WasteRequestDocumentsPanel({
     const { data: documents } = useQuery({
         queryKey: documentsQueryKey,
         queryFn: () =>
-            apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
+            apiClient.get<WasteRequestDocument[]>(`/api/orders/${wasteRequestId}/documents`),
     });
 
     const { data: catalogs } = useWasteRequestCatalogs();
@@ -372,7 +372,7 @@ export function WasteRequestDocumentsPanel({
             formData.append('documentKind', documentKind);
             formData.append('file', file);
             return apiClient.postForm<WasteRequestDocument>(
-                `/api/waste-requests/${wasteRequestId}/documents`,
+                `/api/orders/${wasteRequestId}/documents`,
                 formData,
             );
         },
@@ -388,7 +388,7 @@ export function WasteRequestDocumentsPanel({
 
     const removeDocument = useMutation({
         mutationFn: (documentId: string) =>
-            apiClient.delete(`/api/waste-requests/${wasteRequestId}/documents/${documentId}`),
+            apiClient.delete(`/api/orders/${wasteRequestId}/documents/${documentId}`),
         onMutate: (documentId) => setRemovingId(documentId),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: documentsQueryKey });

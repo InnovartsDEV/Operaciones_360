@@ -68,7 +68,7 @@ function buildPath(vehicleId: string, weekday: string, driverId: string, search:
     if (driverId) params.set('driverId', driverId);
     if (search) params.set('search', search);
     const qs = params.toString();
-    return `/api/fixed-routes${qs ? `?${qs}` : ''}`;
+    return `/api/route-templates${qs ? `?${qs}` : ''}`;
 }
 
 function FixedRoutesPage() {
@@ -189,7 +189,7 @@ function FixedRoutesPage() {
     }, [fixedRoutes]);
 
     const remove = useMutation({
-        mutationFn: (id: string) => apiClient.delete<FixedRoute>(`/api/fixed-routes/${id}`),
+        mutationFn: (id: string) => apiClient.delete<FixedRoute>(`/api/route-templates/${id}`),
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success('Ruta fija eliminada.');

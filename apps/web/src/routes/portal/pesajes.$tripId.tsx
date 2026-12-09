@@ -38,7 +38,7 @@ function PortalWeighingPage() {
     const { data: weighing, error } = useQuery({
         queryKey: ['client-portal-weighing', tripId],
         queryFn: () =>
-            apiClient.get<ClientPortalWeighing>(`/api/client-portal/weighings/${encodeURIComponent(tripId)}`),
+            apiClient.get<ClientPortalWeighing>(`/api/customer-portal/weighings/${encodeURIComponent(tripId)}`),
         retry: (failureCount, err) => (err as ApiError).statusCode !== 404 && failureCount < 2,
     });
 

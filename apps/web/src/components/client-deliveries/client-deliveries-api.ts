@@ -11,7 +11,7 @@ import { STALE } from '@/lib/query-config';
 import { portalServiceKeys } from '@/lib/portal-services';
 
 export function deliveriesBasePath(organizationId: string) {
-    return `/api/client-portal/organizations/${organizationId}/deliveries`;
+    return `/api/customer-portal/organizations/${organizationId}/deliveries`;
 }
 
 export const clientDeliveryKeys = {
@@ -60,7 +60,7 @@ export function useDeliveryUnits(organizationId: string) {
         queryKey: clientDeliveryKeys.units(organizationId),
         queryFn: async () => {
             const catalogs = await apiClient.get<WasteRequestCatalogs>(
-                `/api/client-portal/organizations/${organizationId}/catalogs`,
+                `/api/customer-portal/organizations/${organizationId}/catalogs`,
             );
             return catalogs.measurementUnit;
         },

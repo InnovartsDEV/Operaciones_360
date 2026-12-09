@@ -230,7 +230,7 @@ export function WeighingEntryForm({
 
     const save = useMutation({
         mutationFn: (body: RegisterEntry) =>
-            apiClient.post<DisposalTrip>(`/api/weighing/trips/${trip.id}/entry`, body),
+            apiClient.post<DisposalTrip>(`/api/weighings/trips/${trip.id}/entry`, body),
         onSuccess: async () => {
             toast.success('Pesaje lleno registrado — el vehículo queda “En planta”.');
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
@@ -653,7 +653,7 @@ function EntryDraftFields({
         queryKey: [...weighingKeys.all(), 'client-waste-types', chosenClientId, serviceDate],
         queryFn: () =>
             apiClient.get<WeighingWasteTypeOption[]>(
-                `/api/weighing/client-waste-types?clientId=${encodeURIComponent(chosenClientId ?? '')}&serviceDate=${serviceDate}`,
+                `/api/weighings/client-waste-types?clientId=${encodeURIComponent(chosenClientId ?? '')}&serviceDate=${serviceDate}`,
             ),
         enabled: !!chosenClientId,
         staleTime: STALE.operational,
@@ -674,7 +674,7 @@ function EntryDraftFields({
     const generatorError = submitted && !draft.generatorId ? DRAFT_FIELD_MESSAGE.generatorId : null;
     const generatorClientId = service.clientId ?? chosenClient?.id ?? null;
     const generatorsPath = generatorClientId
-        ? `/api/weighing/clients/${encodeURIComponent(generatorClientId)}/generators`
+        ? `/api/weighings/clients/${encodeURIComponent(generatorClientId)}/generators`
         : null;
     const onGeneratorChange = (generatorId: string) => onChange({ generatorId });
     const originAddress = service.clientId ? service.clientAddress : (chosenClient?.address ?? null);

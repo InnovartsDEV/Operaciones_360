@@ -243,12 +243,12 @@ function buildListPath(
     if (overdueOnly) params.set('overdue', 'true');
     if (readyToCloseOnly) params.set('readyToClose', 'true');
     const qs = params.toString();
-    return `/api/waste-requests${qs ? `?${qs}` : ''}`;
+    return `/api/orders${qs ? `?${qs}` : ''}`;
 }
 
 function buildBoardPath(search: string) {
     const qs = search ? `?search=${encodeURIComponent(search)}` : '';
-    return `/api/waste-requests?limit=${BOARD_LIMIT}${qs ? `&${qs.slice(1)}` : ''}`;
+    return `/api/orders?limit=${BOARD_LIMIT}${qs ? `&${qs.slice(1)}` : ''}`;
 }
 
 function buildExportPath(search: string, statusFilter: StatusFilterValue) {
@@ -256,7 +256,7 @@ function buildExportPath(search: string, statusFilter: StatusFilterValue) {
     if (search) params.set('search', search);
     if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
     const qs = params.toString();
-    return `${import.meta.env.VITE_API_URL}/api/waste-requests/export${qs ? `?${qs}` : ''}`;
+    return `${import.meta.env.VITE_API_URL}/api/orders/export${qs ? `?${qs}` : ''}`;
 }
 
 function WasteRequestsPage() {
@@ -1469,7 +1469,7 @@ function WasteRequestDetail({
 
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
-        queryFn: () => apiClient.get<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
+        queryFn: () => apiClient.get<WasteRequest>(`/api/orders/${wasteRequestId}`),
     });
 
     const { data: members } = useQuery({
@@ -1481,7 +1481,7 @@ function WasteRequestDetail({
 
     const revalidate = useMutation({
         mutationFn: () =>
-            apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}/revalidate-client`, {}),
+            apiClient.patch<WasteRequest>(`/api/orders/${wasteRequestId}/revalidate-client`, {}),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
             await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequestId] });
@@ -1493,7 +1493,7 @@ function WasteRequestDetail({
 
     const refreshTariffs = useMutation({
         mutationFn: () =>
-            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequestId}/refresh-tariffs`, {}),
+            apiClient.post<WasteRequest>(`/api/orders/${wasteRequestId}/refresh-tariffs`, {}),
         onSuccess: async (result) => {
             queryClient.setQueryData(['waste-request', wasteRequestId], result);
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
@@ -1514,7 +1514,7 @@ function WasteRequestDetail({
 
     const refreshCartera = useMutation<WasteRequest, Error, { silent: boolean }>({
         mutationFn: () =>
-            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequestId}/refresh-cartera`, {}),
+            apiClient.post<WasteRequest>(`/api/orders/${wasteRequestId}/refresh-cartera`, {}),
         onSuccess: async (result, options) => {
             queryClient.setQueryData(['waste-request', wasteRequestId], result);
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
@@ -1547,7 +1547,7 @@ function WasteRequestDetail({
     }, [canRefreshCartera, wasteRequestId, refreshCarteraMutate]);
 
     const remove = useMutation({
-        mutationFn: () => apiClient.delete<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
+        mutationFn: () => apiClient.delete<WasteRequest>(`/api/orders/${wasteRequestId}`),
         onSuccess: async () => {
             setShowDeleteConfirm(false);
             toast.success('Solicitud eliminada.');
@@ -1821,7 +1821,7 @@ function WasteRequestDetail({
                     viewingDocument
                         ? [
                               {
-                                  uri: `${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequestId}/documents/${viewingDocument.id}`,
+                                  uri: `${import.meta.env.VITE_API_URL}/api/orders/${wasteRequestId}/documents/${viewingDocument.id}`,
                                   fileType: viewingDocument.mimeType,
                                   fileName: viewingDocument.originalName,
                               },

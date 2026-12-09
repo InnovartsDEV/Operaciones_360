@@ -283,6 +283,73 @@ Cuatro partes (C5.8a a C5.8d), cada una con su commit y tu visto bueno, como C5.
 
 **Hallazgo de C5.8c (hecho como C5.8c parte 2, item 64):** el repositorio de tarifas por ítem (`prisma-tarifa-residuo.repository.ts`) y `lib/tariff-rows.ts` siguen leyendo y escribiendo `tariff_waste_dimensions` (tratamiento de la tarifa) y buscando la celda en `waste_treatment_rules`. Se puede pasar a un puerto `TARIFF_EXTENSION` como en C5.8a/b.
 
+### 3.8 Diseño de C6, la web (2026-12-09, aprobado: K6-A a K6-E sí; C6.1 hecho, TRASPASO item 68)
+
+**Qué hay hoy** (`apps/web/src`):
+- 75 archivos de rutas en `routes/`. Las páginas grandes llevan toda su lógica adentro: `orders.tsx` tiene 2419 líneas; `route-schedule`, `clients`, `settings.security`, `vehicles`, `tariffs` y `drivers`, entre 600 y 760.
+- 204 componentes en `components/` (sin contar los 35 de `ui/`): 56 formularios en `forms/` y carpetas por tema (`portal/`, `driver-portal/`, `waste-request-wizard/`, `client-deliveries/`…).
+- 69 archivos en `lib/`, mezclados: piezas comunes (`api-client`, `permissions`, `date-time`) junto a piezas de un solo tema (`weighing`, `portal-services`, `quote-contract`, `driver-portal-mutations`).
+- Solo programación sigue el patrón `features/` (`features/scheduling`, 53 archivos).
+- **Rutas viejas de la API:** 179 llamadas en 78 archivos (`waste-requests` 52, `client-portal` 49, `weighing` 15, `fixed-routes` 12, el resto menos de 10). El portal del conductor, el agente de báscula, el motor de plantillas y los correos no usan ninguna. Solo la web las usa.
+- **Modo sin conexión:** guarda la caché por la clave de cada consulta (`lib/offline.ts`), no por la URL. Si las claves no cambian, cambiar las URL no borra lo que el conductor o el cliente tienen guardado.
+- **Pruebas:** la web no tiene ninguna. Playwright ya está instalado, sin pruebas escritas.
+
+**Estructura destino:**
+
+```
+apps/web/src/
+  routes/          igual que hoy (mismas URL y mismos archivos): cada ruta solo declara guardas, migas y la página
+  features/
+    core/          organizations, members, roles, areas, zones, parameters, audit-log, users, system-settings, security, auth, forms, notifications, assistant
+    tms/           clients, items, tariffs, axle-configurations, fleet (vehículos, conductores, transportadoras), route-templates, schedule, disposal-sites (Lugares), driver-portal
+    yms/           weighing, scales, weighing-settings, delivery-proposals
+    pom/           orders (asistente de solicitudes, cotización, documentos, entregas del cliente), customer-portal
+    waste/         treatments, generators, piezas de residuos (clasificación, tratamientos de una celda)
+    integrations/  siesa (estado de cuenta, cartera), template-engine (vista previa de plantillas)
+  components/      solo lo común: ui/ (shadcn), AppLayout, AuthLayout, barra lateral, tablas, diálogos y piezas genéricas
+  lib/             solo lo común: api-client, auth-client, permissions, route-guards, query-client, date-time, motion, nav-links, organization, utils
+```
+
+Cada módulo usa las mismas carpetas que hoy `features/scheduling`: `api/` (llamadas, hooks de TanStack Query, claves de consulta), `components/` (incluidos sus formularios, que siguen el patrón de formulario en diálogo) y `pages/` (el cuerpo de la página que hoy vive en la ruta). `features/scheduling` se reparte en `features/tms/fleet`, `route-templates` y `schedule`.
+
+**Reglas:**
+- Las mismas direcciones de dependencia que la API: `core` no importa a nadie; `tms` importa `core`; `pom` y `yms` importan `tms` y `core`; `waste` e `integrations` pueden importar todo; nadie importa `waste` ni `integrations`. Lo que necesite residuos usa la extensión que ya se usa hoy (`useOrganizationModules`, los textos de `business-terms`) o un punto de enganche, no un import.
+- Una regla de ESLint (`no-restricted-imports` por carpeta) hace cumplir esas direcciones en `pnpm lint`, con una lista de excepciones que solo puede bajar, igual que `architecture.spec.ts`.
+- Mover es mover: un commit de traslado no cambia lógica. Partir `orders.tsx` va en un commit aparte.
+- Las claves de consulta no cambian, para no perder la caché sin conexión.
+- `routeTree.gen.ts` debe salir idéntico en cada fase: es la prueba de que ninguna URL cambió.
+
+**Fases** (commit y visto bueno en cada una, como C5):
+
+| Fase | Qué | Riesgo |
+|---|---|---|
+| C6.1 | La web pasa a las rutas nuevas de la API (179 llamadas, 78 archivos). Cambio mecánico; las claves de consulta no cambian | Bajo |
+| C6.2 | Esqueleto de `features/`, regla de ESLint de dependencias y pruebas de humo con Playwright (ver K6-C). `features/scheduling` se reparte en `features/tms/` | Bajo |
+| C6.3 | `core` | Bajo |
+| C6.4 | `tms` (clientes, ítems, tarifas, flota, rutas, programación, lugares, portal del conductor) | Medio |
+| C6.5 | `yms` (báscula, básculas, ajustes, propuestas de entrega) | Medio |
+| C6.6 | `pom`: solicitudes y portal del cliente. Primero el traslado; después, en otro commit, partir `orders.tsx` por secciones | Alto por tamaño |
+| C6.7 | `waste` e `integrations` | Bajo |
+| C6.8 | M5 de la revisión multiempresa: los textos de "residuo" que todavía ve una empresa sin Residuos (tarifas por cliente, selector del portal del conductor, detalle de servicio del portal del cliente, asistente IA) | Bajo |
+| C6.9 | Quitar las rutas viejas de la API (`legacy-routes.ts`, los alias de los controladores y el middleware), cuando el log `[LegacyRoute]` muestre cero usos | Bajo |
+
+**Cómo se prueba cada fase:**
+- `pnpm --filter web build` (`tsc -b` y `vite build`) y `pnpm --filter web lint`.
+- `routeTree.gen.ts` idéntico.
+- Las pruebas de humo de Playwright: cada pantalla abre sin error, con BIOGER (todos los servicios) y con una empresa sin Residuos, con el admin, el portal del cliente y el portal del conductor.
+- En C6.1 y C6.9, además, el log `[LegacyRoute]` de la API después de recorrer la web: en C6.1 no debe salir ninguna ruta vieja.
+- La API no cambia en C6.1 a C6.8 (ni los casos ni la foto de la API se ven afectados).
+
+**Decisiones del dueño:**
+
+| # | Pregunta | Recomendación |
+|---|---|---|
+| K6-A | ¿Carpetas por área y módulo, igual que la API (`features/pom/orders`)? | **Sí.** Alternativa: un nivel solo (`features/orders`), más corto pero sin la regla de dependencias por área |
+| K6-B | ¿Rutas delgadas: el cuerpo de cada página pasa a `features/…/pages/`? | **Sí.** Las rutas quedan en `routes/` porque TanStack Router arma las URL desde ahí |
+| K6-C | ¿Pruebas de humo con Playwright (abrir cada pantalla y revisar que no haya error ni mensaje de error en la consola) como control de cada fase? | **Sí.** Sin pruebas en la web, son la única forma de mover cientos de archivos sin revisar cada pantalla a mano. Corren contra la base de pruebas local |
+| K6-D | ¿M5 (textos de residuos) dentro de C6, en su propia fase? | **Sí**, C6.8, después de mover, para no mezclar traslado con cambios de texto |
+| K6-E | ¿Quitar los alias de la API al final de C6? | **Sí** (C6.9). Solo la web los usa; el portal del conductor instalado no los llama |
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.

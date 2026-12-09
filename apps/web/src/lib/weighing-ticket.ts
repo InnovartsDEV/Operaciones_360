@@ -24,7 +24,7 @@ export async function fetchTicketPdf(tripId: string, stage: DisposalTripTicketSt
     let response: Response;
     try {
         response = await fetch(
-            `${import.meta.env.VITE_API_URL}/api/weighing/trips/${encodeURIComponent(tripId)}/ticket?stage=${stage}`,
+            `${import.meta.env.VITE_API_URL}/api/weighings/trips/${encodeURIComponent(tripId)}/ticket?stage=${stage}`,
             { credentials: 'include' },
         );
     } catch (error) {

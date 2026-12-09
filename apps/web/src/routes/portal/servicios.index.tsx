@@ -51,7 +51,7 @@ function PortalServicesPage() {
     const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(null);
     const organizationsQuery = useQuery({
         queryKey: ['client-portal-organizations'],
-        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/customer-portal/organizations'),
     });
     const organizations = organizationsQuery.data;
     const organization =

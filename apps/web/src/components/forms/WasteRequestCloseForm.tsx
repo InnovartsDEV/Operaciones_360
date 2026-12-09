@@ -31,7 +31,7 @@ export function WasteRequestCloseForm({
 
     const close = useMutation({
         mutationFn: (body: { reason: string }) =>
-            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/close`, body),
+            apiClient.post<WasteRequest>(`/api/orders/${wasteRequest.id}/close`, body),
         onSuccess: async () => {
             toast.success(`Solicitud ${wasteRequest.folio} cerrada.`);
             await Promise.all([

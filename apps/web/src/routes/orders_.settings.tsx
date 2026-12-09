@@ -101,7 +101,7 @@ function NotificationSettingsDialog({
     queryKey: wasteRequestNotificationSettingsQueryKey,
     queryFn: () =>
       apiClient.get<UpdateWasteRequestNotificationSettings>(
-        "/api/waste-requests/notification-settings",
+        "/api/orders/notification-settings",
       ),
     enabled: open,
   });

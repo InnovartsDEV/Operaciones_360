@@ -16,7 +16,7 @@ function isViewable(mimeType: string) {
 }
 
 function documentUrl(wasteRequestId: string, documentId: string) {
-    return `${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${wasteRequestId}/documents/${documentId}`;
+    return `${import.meta.env.VITE_API_URL}/api/customer-portal/waste-requests/${wasteRequestId}/documents/${documentId}`;
 }
 
 export function PortalRequestDocumentsDialog({
@@ -32,7 +32,7 @@ export function PortalRequestDocumentsDialog({
         queryKey: ['client-portal-waste-request-documents', wasteRequest?.id],
         queryFn: () =>
             apiClient.get<WasteRequestDocument[]>(
-                `/api/client-portal/waste-requests/${wasteRequest?.id}/documents`,
+                `/api/customer-portal/waste-requests/${wasteRequest?.id}/documents`,
             ),
         enabled: !!wasteRequest,
     });

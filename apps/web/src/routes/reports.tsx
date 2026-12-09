@@ -53,7 +53,7 @@ function ReportsPage() {
     const { data, isPending, error } = useQuery({
         queryKey: ['waste-requests', 'reports', 'summary'],
         queryFn: () =>
-            apiClient.get<WasteRequestReportsSummary>('/api/waste-requests/reports/summary'),
+            apiClient.get<WasteRequestReportsSummary>('/api/orders/reports/summary'),
     });
 
     return (

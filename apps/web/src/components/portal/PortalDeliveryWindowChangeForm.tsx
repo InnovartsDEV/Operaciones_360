@@ -34,7 +34,7 @@ export function PortalDeliveryWindowChangeForm({
 }) {
     const organizationName = useOrganizationName();
     const queryClient = useQueryClient();
-    const basePath = `/api/client-portal/organizations/${wasteRequest.organizationId}/fleet`;
+    const basePath = `/api/customer-portal/organizations/${wasteRequest.organizationId}/fleet`;
     const drivers = useClientFleetDrivers(basePath, true);
     const vehicles = (wasteRequest.deliveryVehicles ?? []).filter((vehicle) => vehicle.isActive);
     const activeDrivers = (drivers.data ?? []).filter((driver) => driver.isActive);
@@ -68,7 +68,7 @@ export function PortalDeliveryWindowChangeForm({
     const send = useMutation({
         mutationFn: () =>
             apiClient.post<DeliveryProposal>(
-                `/api/client-portal/waste-requests/${wasteRequest.id}/delivery-window-change`,
+                `/api/customer-portal/waste-requests/${wasteRequest.id}/delivery-window-change`,
                 body,
             ),
         onSuccess: async () => {

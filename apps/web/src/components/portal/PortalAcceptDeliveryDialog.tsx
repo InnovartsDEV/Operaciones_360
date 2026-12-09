@@ -124,7 +124,7 @@ export function PortalAcceptDeliveryDialog({
     mode?: PortalDeliveryDialogMode;
 }) {
     const organizationName = useOrganizationName();
-    const basePath = `/api/client-portal/organizations/${wasteRequest.organizationId}/fleet`;
+    const basePath = `/api/customer-portal/organizations/${wasteRequest.organizationId}/fleet`;
     const drivers = useClientFleetDrivers(basePath, open);
     const vehicles = (wasteRequest.deliveryVehicles ?? []).filter((vehicle) => vehicle.isActive);
     const wastes = requestWastes(wasteRequest);

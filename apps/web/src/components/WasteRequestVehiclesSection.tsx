@@ -330,7 +330,7 @@ function CancelVehicleForm({
 
     const cancel = useMutation({
         mutationFn: () =>
-            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/vehicles/${service.id}/cancel`, {
+            apiClient.post<WasteRequest>(`/api/orders/${wasteRequest.id}/vehicles/${service.id}/cancel`, {
                 reason: reason.trim(),
             }),
         onSuccess: async () => {

@@ -87,7 +87,7 @@ export function PortalQuoteDocumentsSection({
                     viewing
                         ? [
                               {
-                                  uri: `${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${wasteRequestId}/documents/${viewing.id}`,
+                                  uri: `${import.meta.env.VITE_API_URL}/api/customer-portal/waste-requests/${wasteRequestId}/documents/${viewing.id}`,
                                   fileType: viewing.mimeType,
                                   fileName: viewing.name,
                               },

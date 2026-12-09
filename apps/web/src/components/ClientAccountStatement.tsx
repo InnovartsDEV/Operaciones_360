@@ -32,7 +32,7 @@ export function ClientAccountStatement({ client }: { client: Client }) {
         queryKey: ['siesa-account-statement', client.id],
         queryFn: () =>
             apiClient.get<AccountStatementRow[]>(
-                `/api/siesa/clients/${client.id}/account-statement`,
+                `/api/integrations/siesa/clients/${client.id}/account-statement`,
             ),
     });
 

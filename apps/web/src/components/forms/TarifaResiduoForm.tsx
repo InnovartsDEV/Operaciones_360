@@ -97,9 +97,9 @@ export function TarifaResiduoForm({
         mutationFn: async () => {
             const body = wasteEnabled ? form : { ...form, tratamientoId: null };
             if (tarifa) {
-                return apiClient.patch<TarifaResiduo>(`/api/tarifas-residuo/${tarifa.id}`, body);
+                return apiClient.patch<TarifaResiduo>(`/api/tariffs/items/${tarifa.id}`, body);
             }
-            return apiClient.post<TarifaResiduo>('/api/tarifas-residuo', body);
+            return apiClient.post<TarifaResiduo>('/api/tariffs/items', body);
         },
         onSuccess: async () => {
             toast.success(tarifa ? 'Tarifa actualizada.' : 'Tarifa creada.');

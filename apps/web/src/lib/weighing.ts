@@ -32,7 +32,7 @@ export function weighingTripsQueryOptions(filters: WeighingTripFilters) {
     const query = params.toString();
     return queryOptions({
         queryKey: weighingKeys.trips(filters),
-        queryFn: () => apiClient.get<DisposalTrip[]>(`/api/weighing/trips${query ? `?${query}` : ''}`),
+        queryFn: () => apiClient.get<DisposalTrip[]>(`/api/weighings/trips${query ? `?${query}` : ''}`),
         staleTime: STALE.transactional,
         refetchInterval: 60_000,
     });
@@ -53,11 +53,11 @@ export function updateWeighingSettings(input: UpdateOrganizationWeighing) {
 }
 
 export function fetchTripDetail(tripId: string) {
-    return apiClient.get<WeighingTripDetail>(`/api/weighing/trips/${encodeURIComponent(tripId)}/detail`);
+    return apiClient.get<WeighingTripDetail>(`/api/weighings/trips/${encodeURIComponent(tripId)}/detail`);
 }
 
 export function confirmTripUnload(tripId: string) {
-    return apiClient.post<DisposalTrip>(`/api/weighing/trips/${encodeURIComponent(tripId)}/unload`, {});
+    return apiClient.post<DisposalTrip>(`/api/weighings/trips/${encodeURIComponent(tripId)}/unload`, {});
 }
 
 export async function readScaleWeight(scaleCode: string) {
@@ -165,7 +165,7 @@ export async function downloadWeighingExport(range: {
     const params = new URLSearchParams({ from: range.from, to: range.to });
     let response: Response;
     try {
-        response = await fetch(`${import.meta.env.VITE_API_URL}/api/weighing/trips/export?${params.toString()}`, {
+        response = await fetch(`${import.meta.env.VITE_API_URL}/api/weighings/trips/export?${params.toString()}`, {
             credentials: 'include',
         });
     } catch (error) {

@@ -63,7 +63,7 @@ export function WeighingAllocationForm({
 
     const save = useMutation({
         mutationFn: (body: AdjustAllocation) =>
-            apiClient.patch<DisposalTrip>(`/api/weighing/trips/${encodeURIComponent(trip.id)}/allocation`, body),
+            apiClient.patch<DisposalTrip>(`/api/weighings/trips/${encodeURIComponent(trip.id)}/allocation`, body),
         onSuccess: async (updated) => {
             toast.success('Reparto ajustado.');
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });

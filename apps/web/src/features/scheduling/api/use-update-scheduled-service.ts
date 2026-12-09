@@ -18,7 +18,7 @@ export function useUpdateScheduledService(onSaved: () => void) {
         UpdateScheduledServiceVariables
     >({
         mutationFn: ({ serviceId, body }) =>
-            apiClient.patchWithMeta<ScheduledService>(`/api/scheduled-services/${serviceId}`, body),
+            apiClient.patchWithMeta<ScheduledService>(`/api/trip-stops/${serviceId}`, body),
         onSuccess: async ({ meta }, { linkedToWasteRequest }) => {
             assignmentToast('Servicio actualizado.', meta?.notification);
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.routeSchedule() });

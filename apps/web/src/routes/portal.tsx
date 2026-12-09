@@ -31,7 +31,7 @@ function PortalShell() {
 
     const { data: organizations } = useQuery({
         queryKey: ['client-portal-organizations'],
-        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/customer-portal/organizations'),
     });
 
     const branding = organizations?.length === 1 ? organizations[0].branding : null;

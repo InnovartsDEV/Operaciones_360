@@ -67,7 +67,7 @@ export function WasteRequestDeliveryRescheduleForm({
   const save = useMutation({
     mutationFn: () =>
       apiClient.patch<WasteRequest>(
-        `/api/waste-requests/${wasteRequest.id}/delivery`,
+        `/api/orders/${wasteRequest.id}/delivery`,
         {
           scheduledServiceId: service.id,
           date,

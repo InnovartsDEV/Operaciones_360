@@ -33,7 +33,7 @@ function EditWasteRequestPage() {
         error,
     } = useQuery({
         queryKey: ['waste-request', id],
-        queryFn: () => apiClient.get<WasteRequest>(`/api/waste-requests/${id}`),
+        queryFn: () => apiClient.get<WasteRequest>(`/api/orders/${id}`),
         refetchOnMount: 'always',
         staleTime: 0,
     });

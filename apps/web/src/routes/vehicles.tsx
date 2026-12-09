@@ -111,7 +111,7 @@ function VehiclesPage() {
 
     const { data: fixedRoutes } = useQuery({
         queryKey: schedulingKeys.fixedRoutes(),
-        queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
+        queryFn: () => apiClient.get<FixedRoute[]>('/api/route-templates'),
     });
 
     const { data: drivers } = useQuery({
@@ -145,7 +145,7 @@ function VehiclesPage() {
     const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [editingClientVehicle, setEditingClientVehicle] = useState<Vehicle | null>(null);
-    const clientFleetCatalogs = useClientFleetCatalogs('/api/waste-requests/catalogs', editingClientVehicle !== null);
+    const clientFleetCatalogs = useClientFleetCatalogs('/api/orders/catalogs', editingClientVehicle !== null);
     const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
     const [assigningVehicle, setAssigningVehicle] = useState<Vehicle | null>(null);
     const [checkingAvailability, setCheckingAvailability] = useState<Vehicle | null>(null);

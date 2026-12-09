@@ -61,7 +61,7 @@ export function ClientDeliveryReplacementForm({
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const today = bogotaTodayIso();
-    const fleetPath = `/api/client-portal/organizations/${organizationId}/fleet`;
+    const fleetPath = `/api/customer-portal/organizations/${organizationId}/fleet`;
     const vehicles = useClientFleetVehicles(fleetPath);
     const drivers = useClientFleetDrivers(fleetPath);
     const isRoute = target.type === 'route';

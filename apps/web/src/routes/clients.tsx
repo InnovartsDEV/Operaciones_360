@@ -227,7 +227,7 @@ function ClientsPage() {
     });
 
     const syncSiesa = useMutation({
-        mutationFn: () => apiClient.get<Client[]>('/api/siesa/clients/sync'),
+        mutationFn: () => apiClient.get<Client[]>('/api/integrations/siesa/clients/sync'),
         onSuccess: async (synced) => {
             toast.success(`Sincronizados ${synced.length} clientes desde Siesa.`);
             await Promise.all([

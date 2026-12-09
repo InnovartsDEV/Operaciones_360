@@ -174,7 +174,7 @@ function ResultFormBody({
                           .map((row) => ({ wasteTypeId: row.wasteTypeId, quantity: Number(row.quantity) })),
             };
             return apiClient.patch<ScheduledServiceResult>(
-                `/api/scheduled-services/${service.id}/result`,
+                `/api/trip-stops/${service.id}/result`,
                 body,
             );
         },
@@ -182,7 +182,7 @@ function ResultFormBody({
             let statusNotice: string | null = null;
             if (!isNoExecuted && !isScheduledServiceCompleted(service.status)) {
                 try {
-                    await apiClient.patch(`/api/scheduled-services/${service.id}/status`, {
+                    await apiClient.patch(`/api/trip-stops/${service.id}/status`, {
                         status: 'EJECUTADO',
                     });
                 } catch (error) {

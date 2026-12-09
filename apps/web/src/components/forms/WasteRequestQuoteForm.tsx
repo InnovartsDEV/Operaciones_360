@@ -164,7 +164,7 @@ export function WasteRequestQuoteForm({
     const validTrips = Number.isInteger(trips) && trips > 0;
     const setTrips = useMutation({
         mutationFn: () =>
-            apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/trips`, { trips }),
+            apiClient.patch<WasteRequest>(`/api/orders/${wasteRequest.id}/trips`, { trips }),
         onSuccess: async (result) => {
             queryClient.setQueryData(['waste-request', wasteRequest.id], result);
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
@@ -175,7 +175,7 @@ export function WasteRequestQuoteForm({
     const setAxleConfiguration = useMutation({
         mutationFn: (axleConfigurationId: string) =>
             apiClient.patch<WasteRequest>(
-                `/api/waste-requests/${wasteRequest.id}/axle-configuration`,
+                `/api/orders/${wasteRequest.id}/axle-configuration`,
                 { axleConfigurationId },
             ),
         onSuccess: async (result) => {
@@ -232,7 +232,7 @@ export function WasteRequestQuoteForm({
         mutationFn: async () => {
             const body = buildBody();
             const documents = await apiClient.post<QuotePreviewDocument[]>(
-                `/api/waste-requests/${wasteRequest.id}/quote/preview`,
+                `/api/orders/${wasteRequest.id}/quote/preview`,
                 body,
             );
             const blobs = await previewTemplatePdfs(documents);
@@ -265,7 +265,7 @@ export function WasteRequestQuoteForm({
                 );
             }
             return apiClient.patch<WasteRequest>(
-                `/api/waste-requests/${wasteRequest.id}/quote`,
+                `/api/orders/${wasteRequest.id}/quote`,
                 body,
             );
         },

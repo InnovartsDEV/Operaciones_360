@@ -77,7 +77,7 @@ export function DeliveryWindowEditForm({
 
     const save = useMutation({
         mutationFn: () =>
-            apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/delivery-windows/${window.id}`, {
+            apiClient.patch<WasteRequest>(`/api/orders/${wasteRequest.id}/delivery-windows/${window.id}`, {
                 vehicleId,
                 driverId,
                 startDate,
@@ -197,7 +197,7 @@ export function DeliveryWindowCancelForm({
 
     const cancel = useMutation({
         mutationFn: () =>
-            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/delivery-windows/${window.id}/cancel`, {
+            apiClient.post<WasteRequest>(`/api/orders/${wasteRequest.id}/delivery-windows/${window.id}/cancel`, {
                 reason: reason.trim(),
             }),
         onSuccess: async () => {

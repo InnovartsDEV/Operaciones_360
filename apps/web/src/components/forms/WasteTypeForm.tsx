@@ -66,9 +66,9 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
                 lockMeasurementUnit: selectedUnitId ? (form.lockMeasurementUnit ?? false) : false,
             };
             if (wasteType) {
-                return apiClient.patch<WasteType>(`/api/waste-types/${wasteType.id}`, payload);
+                return apiClient.patch<WasteType>(`/api/items/${wasteType.id}`, payload);
             }
-            return apiClient.post<WasteType>('/api/waste-types', payload);
+            return apiClient.post<WasteType>('/api/items', payload);
         },
         onSuccess: async () => {
             toast.success(`${terms.itemTitle} ${wasteType ? 'actualizado' : 'creado'}.`);
