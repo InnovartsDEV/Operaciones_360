@@ -43,7 +43,8 @@ import { cn } from "../../../../../../lib/utils";
 import { businessTerms } from "../../../../../../lib/business-terms";
 import { formatAxleConfigurationLabel } from "../../../../../../lib/axle-configurations";
 import type { StepProps, WasteRequestFormItem } from "../types";
-import type { PickupLocationGuess } from "../PickupLocationMap";
+import type { PickupLocationGuess } from "../pickup-geocoding";
+import { PickupAddressField } from "../PickupAddressField";
 import { WizardSection } from "../WizardSection";
 import {
   DeliveryVehiclesSection,
@@ -882,16 +883,22 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             </div>
             <div className="grid gap-2 sm:col-span-2">
               <Label htmlFor="wrw-pickup-address">
-                Dirección (calle, carrera, número)
+                Dirección de recolección
               </Label>
-              <Input
+              <PickupAddressField
                 id="wrw-pickup-address"
-                required
-                placeholder="Ej. Calle 12 #34-56"
                 value={form.pickupAddress ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, pickupAddress: e.target.value || null })
+                context={[form.pickupCity, form.pickupDepartment]
+                  .filter(Boolean)
+                  .join(", ")}
+                onValueChange={(value) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    pickupAddress: value || null,
+                  }))
                 }
+                onLocationChange={handlePickupLocationChange}
+                onAddressGuess={handlePickupAddressGuess}
               />
             </div>
             <div className="grid gap-2 sm:col-span-2">
@@ -923,6 +930,12 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                   setForm({ ...form, pickupStartDate: value })
                 }
               />
+              <p className="text-xs text-muted-foreground">
+                La disponibilidad de fecha de recolección seleccionada será
+                validada por el área Logística y estará sujeta a revisión por
+                parte del Parque Ambiental Bioger. Su registro no implica
+                aceptación inmediata.
+              </p>
             </div>
             <div className="grid gap-2 sm:col-span-2">
               <Label>Días de la semana</Label>
