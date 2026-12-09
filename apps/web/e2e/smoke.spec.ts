@@ -43,6 +43,16 @@ const ADMIN_PAGES = [
   '/zones',
 ];
 
+const PUBLIC_PAGES = [
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/verify-2fa',
+  '/accept-invitation',
+];
+
 const PORTAL_PAGES = [
   '/portal',
   '/portal/certificados',
@@ -108,7 +118,7 @@ async function organizationId(request: APIRequestContext, slug: string, support:
   return organization!.id;
 }
 
-async function expectPageOpens(page: Page, path: string) {
+async function expectPageOpens(page: Page, path: string, signedIn = true) {
   const problems: string[] = [];
   const onConsole = (message: { type(): string; text(): string }) => {
     if (message.type() === 'error') problems.push(`consola: ${message.text().slice(0, 200)}`);
@@ -125,7 +135,11 @@ async function expectPageOpens(page: Page, path: string) {
   if (errorScreen > 0) problems.push('pantalla de error');
   page.off('console', onConsole);
   page.off('response', onResponse);
-  expect(new URL(page.url()).pathname, `${path} no redirige al inicio de sesión`).not.toBe('/login');
+  if (signedIn) {
+    expect(new URL(page.url()).pathname, `${path} no redirige al inicio de sesión`).not.toBe(
+      '/login',
+    );
+  }
   expect(problems, `${path} abre sin errores`).toEqual([]);
 }
 
@@ -137,8 +151,20 @@ async function adminDetailPages(request: APIRequestContext) {
   if (route) pages.push(`/fixed-routes/${route.id}/edit`);
   const site = rowsOf(await apiGet(request, '/disposal-sites'))[0];
   if (site) pages.push(`/disposal-sites/${site.id}/edit`);
+  const form = rowsOf(await apiGet(request, '/forms'))[0];
+  if (form) {
+    pages.push(`/forms/${form.id}/builder`, `/forms/${form.id}/fill`, `/forms/${form.id}/submissions`);
+  }
   return pages;
 }
+
+test.describe('pantallas sin sesión', () => {
+  test('cada pantalla abre sin errores', async ({ page }) => {
+    for (const path of PUBLIC_PAGES) {
+      await test.step(path, () => expectPageOpens(page, path, false));
+    }
+  });
+});
 
 test.describe('admin de la organización con todos los servicios', () => {
   test('cada pantalla abre sin errores', async ({ page }) => {

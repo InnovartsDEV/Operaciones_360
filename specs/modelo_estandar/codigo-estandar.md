@@ -283,7 +283,7 @@ Cuatro partes (C5.8a a C5.8d), cada una con su commit y tu visto bueno, como C5.
 
 **Hallazgo de C5.8c (hecho como C5.8c parte 2, item 64):** el repositorio de tarifas por ítem (`prisma-tarifa-residuo.repository.ts`) y `lib/tariff-rows.ts` siguen leyendo y escribiendo `tariff_waste_dimensions` (tratamiento de la tarifa) y buscando la celda en `waste_treatment_rules`. Se puede pasar a un puerto `TARIFF_EXTENSION` como en C5.8a/b.
 
-### 3.8 Diseño de C6, la web (2026-12-09, aprobado: K6-A a K6-E sí; C6.1 hecho, TRASPASO item 68; C6.2 hecho, item 69: `features/scheduling` se reparte en C6.4)
+### 3.8 Diseño de C6, la web (2026-12-09, aprobado: K6-A a K6-E sí; C6.1 hecho, TRASPASO item 68; C6.2 hecho, item 69: `features/scheduling` se reparte en C6.4; C6.3 hecho, item 70)
 
 **Qué hay hoy** (`apps/web/src`):
 - 75 archivos de rutas en `routes/`. Las páginas grandes llevan toda su lógica adentro: `orders.tsx` tiene 2419 líneas; `route-schedule`, `clients`, `settings.security`, `vehicles`, `tariffs` y `drivers`, entre 600 y 760.

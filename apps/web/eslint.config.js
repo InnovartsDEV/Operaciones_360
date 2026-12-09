@@ -33,7 +33,11 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/components/forms/**/*.tsx'],
+    files: [
+      'src/components/forms/**/*.tsx',
+      'src/features/**/components/**/*.tsx',
+      'src/features/**/pages/**/*.tsx',
+    ],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

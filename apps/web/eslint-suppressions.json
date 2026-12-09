@@ -45,7 +45,7 @@
       "count": 1
     }
   },
-  "src/routes/parameters.tsx": {
+  "src/features/core/parameters/pages/ParametersPage.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
