@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { requirePermission } from '../lib/route-guards';
-import { WasteRequestsPage, type WasteRequestsSearch } from '../features/pom/orders/pages/WasteRequestsPage';
+import { WasteRequestsPage } from '../features/pom/orders/pages/WasteRequestsPage';
+import type { WasteRequestsSearch } from '../features/pom/orders/lib/orders-list';
 
 export const Route = createFileRoute('/orders')({
     validateSearch: (search: Record<string, unknown>): WasteRequestsSearch => ({

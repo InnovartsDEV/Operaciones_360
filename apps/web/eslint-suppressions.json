@@ -45,7 +45,7 @@
       "count": 1
     }
   },
-  "src/features/pom/orders/pages/WasteRequestsPage.tsx": {
+  "src/features/pom/orders/components/WasteRequestsTable.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

@@ -150,7 +150,7 @@ async function expectPageOpens(page: Page, path: string, signedIn = true) {
 async function adminDetailPages(request: APIRequestContext) {
   const pages: string[] = [];
   const order = rowsOf(await apiGet(request, '/orders?limit=1&offset=0'))[0];
-  if (order) pages.push(`/orders/${order.id}/edit`);
+  if (order) pages.push(`/orders/${order.id}/edit`, `/orders?solicitud=${order.id}`);
   const route = rowsOf(await apiGet(request, '/route-templates'))[0];
   if (route) pages.push(`/fixed-routes/${route.id}/edit`);
   const site = rowsOf(await apiGet(request, '/disposal-sites'))[0];
