@@ -15,16 +15,16 @@ import {
 } from '@repo/shared';
 import { AlertCircle, CheckCircle2, Copy, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, type ApiError } from '../../lib/api-client';
-import { useOnlineStatus } from '../../hooks/use-online-status';
-import { Alert, AlertDescription } from '../ui/alert';
-import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Skeleton } from '../ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+import { apiClient, type ApiError } from '../../../../lib/api-client';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
+import { Button } from '../../../../components/ui/button';
+import { Checkbox } from '../../../../components/ui/checkbox';
+import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Skeleton } from '../../../../components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 
 type OrganizationRef = { id: string; name: string; slug: string };
 

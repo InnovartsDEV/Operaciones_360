@@ -11,6 +11,7 @@ import { Spinner } from './components/ui/spinner'
 import { routeTree } from './routeTree.gen'
 import { installStaleChunkRecovery } from './lib/stale-chunk-recovery'
 import './features/waste/register'
+import './features/integrations/register'
 import './index.css'
 
 installStaleChunkRecovery()

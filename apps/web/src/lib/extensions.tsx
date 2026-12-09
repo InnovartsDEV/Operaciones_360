@@ -2,19 +2,34 @@ import { Suspense, lazy, useState, type ComponentType, type LazyExoticComponent,
 import type { LucideIcon } from 'lucide-react';
 import type { Client, DisposalSite, OrganizationModuleCode } from '@repo/shared';
 import type { RowAction } from '../components/row-actions';
+import type { OrganizationTarget } from '../components/forms/OrganizationForm';
 import { usePermissions } from './permissions';
 
 export type RowActionDialogProps<T> = { target: T | null; onClose: () => void };
 
-export type RowActionExtension<T> = {
+type ExtensionGate = {
     id: string;
     order: number;
     module?: OrganizationModuleCode;
     permission?: [resource: string, action: string];
+    superAdminOnly?: boolean;
+};
+
+export type ToolbarExtension = ExtensionGate & {
+    Component: LazyExoticComponent<ComponentType>;
+};
+
+export type OrganizationRow = OrganizationTarget & { slug: string };
+
+export type RowActionExtension<T> = ExtensionGate & {
     label: string;
     icon: LucideIcon;
     Dialog: LazyExoticComponent<ComponentType<RowActionDialogProps<T>>>;
 };
+
+export function lazyComponent(load: () => Promise<ComponentType>) {
+    return lazy(() => load().then((component) => ({ default: component })));
+}
 
 export function lazyRowActionDialog<T>(load: () => Promise<ComponentType<RowActionDialogProps<T>>>) {
     return lazy(() => load().then((component) => ({ default: component })));
@@ -23,6 +38,8 @@ export function lazyRowActionDialog<T>(load: () => Promise<ComponentType<RowActi
 export type ExtensionPoints = {
     'clients.row-actions': RowActionExtension<Client>;
     'disposal-sites.row-actions': RowActionExtension<DisposalSite>;
+    'organizations.row-actions': RowActionExtension<OrganizationRow>;
+    'clients.toolbar': ToolbarExtension;
 };
 
 export type ExtensionPoint = keyof ExtensionPoints;
@@ -40,10 +57,11 @@ export function extensionPoint<P extends ExtensionPoint>(point: P) {
 }
 
 export function useExtensions<P extends ExtensionPoint>(point: P): ExtensionPoints[P][] {
-    const { can, hasModule } = usePermissions();
+    const { can, hasModule, isSuperAdmin } = usePermissions();
     const list = (registry[point] ?? []) as ExtensionPoints[P][];
     return list.filter(
         (item) =>
+            (!item.superAdminOnly || isSuperAdmin) &&
             (!item.module || hasModule(item.module)) &&
             (!item.permission || can(item.permission[0], item.permission[1])),
     );

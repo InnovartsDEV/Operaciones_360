@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Client } from '@repo/shared';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
-import { apiClient, ApiError } from '../lib/api-client';
-import { Skeleton } from './ui/skeleton';
-import { Alert, AlertDescription } from './ui/alert';
-import { Badge } from './ui/badge';
-import { SheetHeader, SheetTitle, SheetDescription } from './ui/sheet';
+import { apiClient, ApiError } from '../../../../lib/api-client';
+import { Skeleton } from '../../../../components/ui/skeleton';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
+import { Badge } from '../../../../components/ui/badge';
+import { SheetHeader, SheetTitle, SheetDescription } from '../../../../components/ui/sheet';
 
 type AccountStatementRow = {
     factura: string;

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ORGANIZATION_MODULE_LABELS, type Organization } from '@repo/shared';
-import { AlertCircle, CheckCircle2, Eye, LifeBuoy, Pencil, Plug, Plus, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, LifeBuoy, Pencil, Plus, SlidersHorizontal } from 'lucide-react';
 import { apiClient } from '../../../../lib/api-client';
 import { authClient } from '../../../../lib/auth-client';
 import { switchOrganization } from '../../../../lib/organization';
@@ -13,7 +13,6 @@ import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { AppLayout } from '../../../../components/AppLayout';
 import { OrganizationConfigView } from '../components/OrganizationConfigView';
 import { OrganizationConfigForm } from '../components/OrganizationConfigForm';
-import { OrganizationIntegrationsForm } from '../../../../components/forms/OrganizationIntegrationsForm';
 import { OrganizationForm, type OrganizationTarget } from '../../../../components/forms/OrganizationForm';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
@@ -25,7 +24,8 @@ import { MotionTableBody, MotionTableRow } from '../../../../components/motion-t
 import { DesktopOnly, RecordCard, RecordCardList } from '../../../../components/record-card';
 import { rowFade, rowStagger } from '../../../../lib/motion';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
-import { RowActions, type RowAction } from '../../../../components/row-actions';
+import { RowActions } from '../../../../components/row-actions';
+import { sortRowActions, useRowActionExtensions, type OrganizationRow } from '../../../../lib/extensions';
 
 type ConfigState = { config?: OrganizationConfig; failed: boolean };
 
@@ -69,7 +69,7 @@ export function OrganizationsPage() {
         config: OrganizationConfig;
     } | null>(null);
     const [viewing, setViewing] = useState<OrganizationTarget | null>(null);
-    const [integrating, setIntegrating] = useState<{ id: string; name: string; slug: string } | null>(null);
+    const organizationExtensions = useRowActionExtensions('organizations.row-actions');
     const [showForm, setShowForm] = useState(false);
     const [editingOrganization, setEditingOrganization] = useState<OrganizationTarget | null>(null);
     const [search, setSearch] = useState('');
@@ -125,10 +125,11 @@ export function OrganizationsPage() {
         await queryClient.invalidateQueries({ queryKey: ['admin-organizations'] });
     };
 
-    const buildActions = (org: OrganizationTarget & { slug: string }, isActive: boolean): RowAction[] => [
+    const buildActions = (org: OrganizationRow, isActive: boolean) => sortRowActions([
         ...(!isActive
             ? [
                   {
+                      order: 10,
                       label: ownIds.has(org.id) ? 'Activar' : 'Entrar en modo soporte',
                       icon: ownIds.has(org.id) ? CheckCircle2 : LifeBuoy,
                       disabled: setActive.isPending,
@@ -140,6 +141,7 @@ export function OrganizationsPage() {
         ...(canEdit(org.id)
             ? [
                   {
+                      order: 20,
                       label: 'Editar',
                       icon: Pencil,
                       onSelect: () => openEdit(org),
@@ -149,6 +151,7 @@ export function OrganizationsPage() {
         ...(isSuperAdmin
             ? [
                   {
+                      order: 30,
                       label: 'Configurar',
                       icon: SlidersHorizontal,
                       disabled: !configOf(org.id).config,
@@ -157,23 +160,20 @@ export function OrganizationsPage() {
                           if (config) setConfiguring({ organization: org, config });
                       },
                   },
-                  {
-                      label: 'Integraciones',
-                      icon: Plug,
-                      onSelect: () => setIntegrating({ id: org.id, name: org.name, slug: org.slug }),
-                  },
               ]
             : []),
         ...(!isSuperAdmin && isActive && isOrgAdmin(role)
             ? [
                   {
+                      order: 50,
                       label: 'Ver configuración',
                       icon: Eye,
                       onSelect: () => setViewing(org),
                   },
               ]
             : []),
-    ];
+        ...organizationExtensions.actionsFor(org),
+    ]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio' }]}>
@@ -215,11 +215,7 @@ export function OrganizationsPage() {
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
-            <ResponsiveDialog open={!!integrating} onOpenChange={(open) => !open && setIntegrating(null)}>
-                <ResponsiveDialogContent size="form">
-                    {integrating && <OrganizationIntegrationsForm key={integrating.id} organization={integrating} />}
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>
+            {organizationExtensions.dialogs}
 
             <ResponsiveDialog open={!!viewing} onOpenChange={(open) => !open && setViewing(null)}>
                 <ResponsiveDialogContent>

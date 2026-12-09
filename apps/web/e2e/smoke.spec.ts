@@ -226,6 +226,14 @@ test.describe('admin de la organización con todos los servicios', () => {
         sequence: ['Residuos y tratamientos', 'Editar'],
         open: { item: 'Residuos y tratamientos', dialog: /tratamiento/i },
       });
+      await expectRowMenu(page, '/clients', ['Estado de cuenta'], [], {
+        open: { item: 'Estado de cuenta', dialog: /Estado de cuenta de/ },
+      });
+      await expect(page.getByRole('button', { name: 'Sincronizar con Siesa' })).toBeVisible();
+      await expectRowMenu(page, '/organizations', ['Integraciones'], [], {
+        sequence: ['Configurar', 'Integraciones'],
+        open: { item: 'Integraciones', dialog: /Integraciones de/ },
+      });
     });
   });
 });
@@ -250,6 +258,8 @@ test.describe('admin de una organización sin Residuos', () => {
       await ensureRow(page.request, '/disposal-sites', { code: 'HUMO-01', name: 'Lugar de prueba de humo' });
       await expectRowMenu(page, '/clients', ['Estado de cuenta'], ['Generadores']);
       await expectRowMenu(page, '/disposal-sites', [], ['Residuos y tratamientos']);
+      await page.goto('/clients', { waitUntil: 'networkidle', timeout: 60_000 });
+      await expect(page.getByRole('button', { name: 'Sincronizar con Siesa' })).toBeVisible();
     });
   });
 });

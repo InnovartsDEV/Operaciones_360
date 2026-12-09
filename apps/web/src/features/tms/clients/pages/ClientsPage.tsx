@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck, ShieldCheck } from 'lucide-react';
+import { Plus, Pencil, AlertCircle, Tag, Send, Mail, Truck, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -14,17 +14,17 @@ import { TruncatedText } from '../../../../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/ClientForm';
 import { ClientTariffsForm } from '../components/ClientTariffsForm';
 import { ClientOverdueCarteraActionsForm } from '../components/ClientOverdueCarteraActionsForm';
-import { ClientAccountStatement } from '../../../../components/ClientAccountStatement';
 import { ClientFleetDialogContent } from '../../../../components/client-fleet/ClientFleetDialogContent';
 import { ColumnMultiFilterHeader } from '../../../../components/column-multi-filter-header';
 import { RowActions } from '../../../../components/row-actions';
 import { sortRowActions, useRowActionExtensions } from '../../../../lib/extensions';
+import { ExtensionToolbar } from '../../../../components/ExtensionToolbar';
+import { CLIENT_FILTERS_QUERY_KEY } from '../lib/client-filters';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
-import { Sheet, SheetContent } from '../../../../components/ui/sheet';
 import { Dialog, DialogContent } from '../../../../components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../../../components/ui/alert-dialog';
 import { Input } from '../../../../components/ui/input';
@@ -43,7 +43,6 @@ type ClientFilterFacets = {
 };
 
 const CLIENTS_PAGE_SIZE = 50;
-const CLIENT_FILTERS_QUERY_KEY = ['client-filters'] as const;
 
 const CARTERA_OPTIONS: { value: ClientCarteraValue; label: string }[] = [
     { value: 'current', label: 'Al día' },
@@ -185,7 +184,6 @@ export function ClientsPage() {
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
     const [tariffsTarget, setTariffsTarget] = useState<Client | null>(null);
     const [fleetTarget, setFleetTarget] = useState<Client | null>(null);
-    const [accountStatementTarget, setAccountStatementTarget] = useState<Client | null>(null);
     const [inviteTarget, setInviteTarget] = useState<Client | null>(null);
     const [overdueCarteraTarget, setOverdueCarteraTarget] = useState<Client | null>(null);
 
@@ -208,19 +206,6 @@ export function ClientsPage() {
         },
     });
 
-    const syncSiesa = useMutation({
-        mutationFn: () => apiClient.get<Client[]>('/api/integrations/siesa/clients/sync'),
-        onSuccess: async (synced) => {
-            toast.success(`Sincronizados ${synced.length} clientes desde Siesa.`);
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: clientsQueryKey }),
-                queryClient.invalidateQueries({ queryKey: CLIENT_FILTERS_QUERY_KEY }),
-            ]);
-        },
-        onError: (error) => {
-            toast.error((error as ApiError).message ?? 'No se pudo sincronizar con Siesa.');
-        },
-    });
 
     const invitePortal = useMutation({
         mutationFn: (id: string) => apiClient.post<void>(`/api/clients/${id}/portal-access`, {}),
@@ -386,16 +371,6 @@ export function ClientsPage() {
                     <RowActions
                         label="Acciones del cliente"
                         items={sortRowActions([
-                            ...(can('siesa', 'read')
-                                ? [
-                                      {
-                                          order: 10,
-                                          label: 'Estado de cuenta',
-                                          icon: Receipt,
-                                          onSelect: () => setAccountStatementTarget(row.original),
-                                      },
-                                  ]
-                                : []),
                             ...(can('tariff', 'assign')
                                 ? [
                                       {
@@ -472,16 +447,7 @@ export function ClientsPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Clientes</h1>
                 <div className="flex flex-wrap items-center gap-2">
-                    {can('siesa', 'sync') && (
-                        <Button
-                            variant="outline"
-                            disabled={syncSiesa.isPending}
-                            onClick={() => syncSiesa.mutate()}
-                        >
-                            <RefreshCw className={syncSiesa.isPending ? 'animate-spin' : undefined} />
-                            {syncSiesa.isPending ? 'Sincronizando…' : 'Sincronizar con Siesa'}
-                        </Button>
-                    )}
+                    <ExtensionToolbar point="clients.toolbar" />
                     {can('client', 'create') && (
                         <Button disabled={!isOnline} onClick={startCreate}>
                             <Plus />
@@ -588,16 +554,6 @@ export function ClientsPage() {
                 </DialogContent>
             </Dialog>
 
-            <Sheet
-                open={!!accountStatementTarget}
-                onOpenChange={(open) => !open && setAccountStatementTarget(null)}
-            >
-                <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-                    {accountStatementTarget && (
-                        <ClientAccountStatement client={accountStatementTarget} />
-                    )}
-                </SheetContent>
-            </Sheet>
 
             <Dialog open={!!overdueCarteraTarget} onOpenChange={(open) => !open && setOverdueCarteraTarget(null)}>
                 <DialogContent className="sm:max-w-lg">
