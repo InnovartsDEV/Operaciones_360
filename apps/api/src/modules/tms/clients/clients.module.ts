@@ -4,7 +4,6 @@ import { ClientPortalProvisioningModule } from '../../pom/client-portal/client-p
 import { RouteSchedulingModule } from '../route-scheduling.module';
 import { CarteraCacheModule } from '../../integrations/siesa/cartera-cache.module';
 import { ClientFleetController } from './infrastructure/http/client-fleet.controller';
-import { ClientGeneratorsController } from './infrastructure/http/client-generators.controller';
 import { ClientsController } from './infrastructure/http/clients.controller';
 import { PrismaClientRepository } from './infrastructure/persistence/prisma-client.repository';
 import { ClientsService } from './application/clients.service';
@@ -17,11 +16,7 @@ import { CLIENT_REPOSITORY } from './domain/ports/client.repository.port';
     CarteraCacheModule,
     RouteSchedulingModule,
   ],
-  controllers: [
-    ClientsController,
-    ClientFleetController,
-    ClientGeneratorsController,
-  ],
+  controllers: [ClientsController, ClientFleetController],
   providers: [
     ClientsService,
     { provide: CLIENT_REPOSITORY, useClass: PrismaClientRepository },

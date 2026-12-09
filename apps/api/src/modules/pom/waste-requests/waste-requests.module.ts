@@ -8,7 +8,6 @@ import { ClientsModule } from '../../tms/clients/clients.module';
 import { SiesaModule } from '../../integrations/siesa/siesa.module';
 import { RouteSchedulingModule } from '../../tms/route-scheduling.module';
 import { TariffsModule } from '../../tms/tariffs/tariffs.module';
-import { TreatmentsModule } from '../../waste/treatments/treatments.module';
 import { ParametersModule } from '../../core/parameters/parameters.module';
 import { WasteTypesModule } from '../../tms/waste-types/waste-types.module';
 import { PrismaModule } from '../../platform/prisma/prisma.module';
@@ -52,7 +51,6 @@ import { DeliveryWindowExpiryScheduler } from './application/delivery-window-exp
     ClientsModule,
     forwardRef(() => SiesaModule),
     TariffsModule,
-    TreatmentsModule,
     ParametersModule,
     WasteTypesModule,
     AxleConfigurationsModule,

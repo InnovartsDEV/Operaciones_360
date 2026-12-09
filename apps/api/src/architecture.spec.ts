@@ -26,11 +26,8 @@ const EXCEPTIONS: readonly string[] = [
   'pom/client-portal -> integrations/siesa',
   'pom/client-portal -> yms/delivery-proposals',
   'pom/client-portal -> yms/disposal-trips',
-  'pom/scheduling-integration -> waste/scheduling-adapters',
-  'pom/scheduling-integration -> waste/treatments',
   'pom/waste-requests -> integrations/siesa',
   'pom/waste-requests -> integrations/template-engine',
-  'pom/waste-requests -> waste/treatments',
   'pom/waste-requests -> yms/delivery-proposals',
   'tms/clients -> integrations/siesa',
   'tms/clients -> pom/client-portal',
@@ -43,7 +40,7 @@ const EXCEPTIONS: readonly string[] = [
   'yms/delivery-proposals -> pom/waste-requests',
 ];
 
-const MAX_EXCEPTIONS = 27;
+const MAX_EXCEPTIONS = 24;
 
 const IMPORT = /(?:from|import\()\s*'(\.[^']+)'/g;
 

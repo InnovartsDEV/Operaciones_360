@@ -41,6 +41,8 @@ import { WasteOrdersModule } from './modules/waste/orders/waste-orders.module';
 import { WasteProfilesModule } from './modules/waste/profiles/waste-profiles.module';
 import { WasteTariffRulesModule } from './modules/waste/tariff-rules/waste-tariff-rules.module';
 import { WasteDisposalSiteLinksModule } from './modules/waste/disposal-site-links/waste-disposal-site-links.module';
+import { WasteSchedulingModule } from './modules/waste/scheduling-adapters/waste-scheduling.module';
+import { WasteGeneratorsModule } from './modules/waste/generators/waste-generators.module';
 import { WasteRequestsModule } from './modules/pom/waste-requests/waste-requests.module';
 import { ClientPortalModule } from './modules/pom/client-portal/client-portal.module';
 import { DeliveryProposalsModule } from './modules/yms/delivery-proposals/delivery-proposals.module';
@@ -105,6 +107,8 @@ import { OrganizationScopeInterceptor } from './common/organization-scope/organi
     WasteProfilesModule,
     WasteTariffRulesModule,
     WasteDisposalSiteLinksModule,
+    WasteSchedulingModule,
+    WasteGeneratorsModule,
     SchedulingIntegrationModule,
     RouteSchedulingModule,
     WasteRequestsModule,

@@ -14,14 +14,14 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
-import { ClientGeneratorsService } from '../../../fleets/client-generators/application/client-generators.service';
+import { Audited } from '../../core/audit/infrastructure/http/audited.decorator';
+import { ClientGeneratorsService } from '../../tms/fleets/client-generators/application/client-generators.service';
 import {
   CreateGeneratorDto,
   SetGeneratorActiveDto,
   UpdateGeneratorDto,
-} from './dto/generators.dto';
-import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
+} from '../../tms/clients/infrastructure/http/dto/generators.dto';
+import { RequiresModule } from '../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
 @RequiresModule('WASTE')

@@ -227,7 +227,7 @@ Estos cuatro puntos se pueden pasar al mismo puerto o a uno parecido en una fase
 - 95+ suites. Casos 09, 32 a 40 y 42: el 42 prueba una empresa sin Residuos. 0 violaciones de empresa.
 - Foto de la API (`api-snapshot.sh`) antes y después de crear y editar solicitudes con y sin Residuos: misma respuesta.
 
-### 3.7 Diseño de C5.8 `waste/` completo (2026-12-09, aprobado: Q1 opción a, Q2 sí; C5.8a hecho, TRASPASO item 61; C5.8b hecho, item 62; C5.8c hecho, items 63 y 64)
+### 3.7 Diseño de C5.8 `waste/` completo (2026-12-09, aprobado: Q1 opción a, Q2 sí; C5.8a hecho, TRASPASO item 61; C5.8b hecho, item 62; C5.8c hecho, items 63 y 64; C5.8d hecho en 3 partes, items 65 a 67. C5.8 cerrado: 31 → 24 excepciones, ninguna hacia `waste/`)
 
 Orden del dueño (2026-12-09): primero completar `waste/`, después C6, y de última la máquina de estados por empresa, que incluye modelar en la base cómo se guardan los flujos de cada empresa. Regla: todo funciona igual que antes. La API responde lo mismo, BIOGER no nota nada y una empresa sin Residuos tampoco.
 
