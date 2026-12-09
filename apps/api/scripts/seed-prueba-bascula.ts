@@ -1,6 +1,9 @@
 import { vehicleLabel } from '@repo/shared';
 import 'dotenv/config';
-import { asItemUnit, itemUnitWhere } from '../src/lib/tariff-rows';
+import {
+  asWasteItemUnit as asItemUnit,
+  wasteItemUnitWhere as itemUnitWhere,
+} from '../src/modules/waste/tariff-rules/waste-tariff-rows';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';

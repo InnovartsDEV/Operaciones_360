@@ -7,7 +7,7 @@ import {
   WASTE_PROFILE_SELECT,
   wasteFlags,
 } from '../../../lib/item-type-waste-profile';
-import { asItemUnit } from '../../../lib/tariff-rows';
+import { asWasteItemUnit } from '../tariff-rules/waste-tariff-rows';
 import type {
   ClientWasteType,
   ClientWasteTypeOptionsPage,
@@ -116,7 +116,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         },
       })
       .then((rows) =>
-        rows.map((row) => ({ tarifaResiduo: asItemUnit(row.tariff) })),
+        rows.map((row) => ({ tarifaResiduo: asWasteItemUnit(row.tariff) })),
       );
     const tariffIds = [
       ...new Set(

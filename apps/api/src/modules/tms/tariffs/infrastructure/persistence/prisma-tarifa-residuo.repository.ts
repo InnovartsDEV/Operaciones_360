@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Prisma, TariffStatus } from '@prisma/client';
 import type {
   AssignClienteTarifaResiduo,
@@ -28,30 +28,37 @@ import {
   ITEM_UNIT,
   asItemUnit,
   itemUnitWhere,
+  type ItemUnitFilter,
 } from '../../../../../lib/tariff-rows';
 import { clientTariffKeys } from '../../../../../lib/client-tariff-rows';
+import {
+  TARIFF_EXTENSION,
+  tariffPairKey,
+  type TariffExtensionPort,
+} from '../../domain/ports/tariff-extension.port';
+import { NEUTRAL_TARIFF_EXTENSION } from '../../domain/neutral-tariff-extension';
 
 const refSelect = { id: true, code: true, name: true } as const;
 
-const tarifaInclude = {
+const BASE_INCLUDE = {
   itemType: { select: refSelect },
   measurementUnit: { select: refSelect },
-  wasteDimension: {
-    select: { treatmentId: true, treatment: { select: refSelect } },
-  },
 } as const;
 
+type TarifaInclude = typeof BASE_INCLUDE;
+
 type TarifaRow = Prisma.TariffGetPayload<{
-  include: typeof tarifaInclude;
+  include: TarifaInclude;
 }>;
 
 type DisposalSiteMap = Map<string, CodeNameRef | null>;
 
-const pairKey = (tratamientoId: string, wasteTypeId: string) =>
-  `${tratamientoId}:${wasteTypeId}`;
-
-function toTarifa(raw: TarifaRow, sites: DisposalSiteMap): TarifaResiduo {
-  const row = asItemUnit(raw);
+function toTarifa(
+  raw: TarifaRow,
+  sites: DisposalSiteMap,
+  extension: TariffExtensionPort,
+): TarifaResiduo {
+  const row = asItemUnit(raw, extension.treatmentIdOf(raw));
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -68,13 +75,19 @@ function toTarifa(raw: TarifaRow, sites: DisposalSiteMap): TarifaResiduo {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     wasteType: row.itemType,
-    tratamiento: raw.wasteDimension?.treatment ?? null,
+    tratamiento: extension.treatmentOf(raw),
     measurementUnit: row.measurementUnit,
     disposalSite: row.tratamientoId
-      ? (sites.get(pairKey(row.tratamientoId, row.wasteTypeId)) ?? null)
+      ? (sites.get(tariffPairKey(row.tratamientoId, row.wasteTypeId)) ?? null)
       : null,
   };
 }
+
+const UNIT_INCLUDE = {
+  measurementUnit: { select: { name: true } },
+} as const;
+
+type UnitInclude = typeof UNIT_INCLUDE;
 
 function toDate(value: string | null | undefined): Date | null | undefined {
   if (value === undefined) return undefined;
@@ -83,40 +96,50 @@ function toDate(value: string | null | undefined): Date | null | undefined {
 
 @Injectable()
 export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPort {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly extension: TariffExtensionPort;
+  private readonly tarifaInclude: TarifaInclude;
+  private readonly unitInclude: UnitInclude;
 
-  private async loadSites(rows: TarifaRow[]): Promise<DisposalSiteMap> {
-    const map: DisposalSiteMap = new Map();
-    const pairs = rows
-      .map(asItemUnit)
-      .flatMap((row) =>
-        row.tratamientoId
-          ? [{ tratamientoId: row.tratamientoId, wasteTypeId: row.wasteTypeId }]
-          : [],
-      );
-    if (pairs.length === 0) return map;
-    const links = await this.prisma.wasteTreatmentRule.findMany({
-      where: {
-        OR: pairs.map((row) => ({
-          tratamientoId: row.tratamientoId,
-          wasteTypeId: row.wasteTypeId,
-        })),
-      },
-      select: {
-        tratamientoId: true,
-        wasteTypeId: true,
-        disposalSite: { select: refSelect },
-      },
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(TARIFF_EXTENSION)
+    extension?: TariffExtensionPort,
+  ) {
+    this.extension = extension ?? NEUTRAL_TARIFF_EXTENSION;
+    this.tarifaInclude = {
+      ...BASE_INCLUDE,
+      ...this.extension.include,
+    } as TarifaInclude;
+    this.unitInclude = {
+      ...UNIT_INCLUDE,
+      ...this.extension.treatmentSelect,
+    } as UnitInclude;
+  }
+
+  private loadSites(rows: TarifaRow[]): Promise<DisposalSiteMap> {
+    const pairs = rows.flatMap((row) => {
+      const treatmentId = this.extension.treatmentIdOf(row);
+      return treatmentId && row.itemTypeId
+        ? [{ treatmentId, itemTypeId: row.itemTypeId }]
+        : [];
     });
-    for (const link of links) {
-      map.set(pairKey(link.tratamientoId, link.wasteTypeId), link.disposalSite);
-    }
-    return map;
+    return this.extension.disposalSites(pairs);
   }
 
   private async hydrate(rows: TarifaRow[]): Promise<TarifaResiduo[]> {
     const sites = await this.loadSites(rows);
-    return rows.map((row) => toTarifa(row, sites));
+    return rows.map((row) => toTarifa(row, sites, this.extension));
+  }
+
+  private tariffWhere(
+    filter: ItemUnitFilter & { tratamientoId?: string | null } = {},
+  ): Prisma.TariffWhereInput {
+    const { tratamientoId, ...item } = filter;
+    return {
+      ...itemUnitWhere(item),
+      ...this.extension.whereTreatment(tratamientoId),
+    };
   }
 
   private async hydrateOne(row: TarifaRow): Promise<TarifaResiduo> {
@@ -140,11 +163,9 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
         status: dto.status,
         expiresAt: toDate(dto.expiresAt) ?? null,
         valueUpdatedAt: new Date(),
-        ...(dto.tratamientoId
-          ? { wasteDimension: { create: { treatmentId: dto.tratamientoId } } }
-          : {}),
+        ...this.extension.create(dto.tratamientoId),
       },
-      include: tarifaInclude,
+      include: this.tarifaInclude,
     });
     return this.hydrateOne(row);
   }
@@ -156,7 +177,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     const where: Prisma.TariffWhereInput = {
       organizationId,
       deletedAt: null,
-      ...itemUnitWhere(),
+      ...this.tariffWhere(),
       ...(query.search
         ? { name: { contains: query.search, mode: 'insensitive' } }
         : {}),
@@ -164,7 +185,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     const [rows, total] = await Promise.all([
       this.prisma.tariff.findMany({
         where,
-        include: tarifaInclude,
+        include: this.tarifaInclude,
         orderBy: { createdAt: 'asc' },
         take: query.limit,
         skip: query.offset ?? 0,
@@ -176,8 +197,8 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
 
   async findById(id: string): Promise<TarifaResiduo | null> {
     const row = await this.prisma.tariff.findFirst({
-      where: { id, deletedAt: null, ...itemUnitWhere() },
-      include: tarifaInclude,
+      where: { id, deletedAt: null, ...this.tariffWhere() },
+      include: this.tarifaInclude,
     });
     return row ? this.hydrateOne(row) : null;
   }
@@ -187,8 +208,8 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     name: string,
   ): Promise<TarifaResiduo | null> {
     const row = await this.prisma.tariff.findFirst({
-      where: { organizationId, name, deletedAt: null, ...itemUnitWhere() },
-      include: tarifaInclude,
+      where: { organizationId, name, deletedAt: null, ...this.tariffWhere() },
+      include: this.tarifaInclude,
     });
     return row ? this.hydrateOne(row) : null;
   }
@@ -203,9 +224,9 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
       where: {
         organizationId,
         deletedAt: null,
-        ...itemUnitWhere({ wasteTypeId, tratamientoId, measurementUnitId }),
+        ...this.tariffWhere({ wasteTypeId, tratamientoId, measurementUnitId }),
       },
-      include: tarifaInclude,
+      include: this.tarifaInclude,
     });
     return row ? this.hydrateOne(row) : null;
   }
@@ -226,22 +247,13 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
         status: dto.status,
         itemTypeId: dto.wasteTypeId,
         measurementUnitId: dto.measurementUnitId,
-        ...(dto.tratamientoId
-          ? {
-              wasteDimension: {
-                upsert: {
-                  create: { treatmentId: dto.tratamientoId },
-                  update: { treatmentId: dto.tratamientoId },
-                },
-              },
-            }
-          : {}),
+        ...this.extension.update(dto.tratamientoId),
         ...(dto.expiresAt !== undefined
           ? { expiresAt: toDate(dto.expiresAt) }
           : {}),
         ...(valueChanged ? { valueUpdatedAt: new Date() } : {}),
       },
-      include: tarifaInclude,
+      include: this.tarifaInclude,
     });
     return this.hydrateOne(row);
   }
@@ -250,7 +262,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     const row = await this.prisma.tariff.update({
       where: { id },
       data: { status },
-      include: tarifaInclude,
+      include: this.tarifaInclude,
     });
     return this.hydrateOne(row);
   }
@@ -259,7 +271,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     const row = await this.prisma.tariff.update({
       where: { id },
       data: { deletedAt: new Date() },
-      include: tarifaInclude,
+      include: this.tarifaInclude,
     });
     return this.hydrateOne(row);
   }
@@ -274,15 +286,12 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
       organizationId,
       deletedAt: null,
       status: 'ACTIVA',
-      ...itemUnitWhere({
+      ...this.tariffWhere({
         wasteTypeId: filter.wasteTypeId,
         tratamientoId: filter.tratamientoId,
       }),
     };
-    const unitInclude = {
-      measurementUnit: { select: { name: true } },
-      wasteDimension: { select: { treatmentId: true } },
-    } as const;
+    const unitInclude = this.unitInclude;
 
     if (clientId) {
       const assignments = await this.prisma.clientTariff.findMany({
@@ -297,7 +306,10 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
             !isTariffExpired(row.tariff.expiresAt, today),
         )
         .map((row) => {
-          const tariff = asItemUnit(row.tariff);
+          const tariff = asItemUnit(
+            row.tariff,
+            this.extension.treatmentIdOf(row.tariff),
+          );
           return {
             id: tariff.id,
             name: tariff.name,
@@ -323,7 +335,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     });
     return rows
       .filter((row) => !isTariffExpired(row.expiresAt, today))
-      .map(asItemUnit)
+      .map((row) => asItemUnit(row, this.extension.treatmentIdOf(row)))
       .map((row) => ({
         id: row.id,
         name: row.name,
@@ -339,7 +351,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
 
   private toAssignment(
     row: Prisma.ClientTariffGetPayload<{
-      include: { tariff: { include: typeof tarifaInclude } };
+      include: { tariff: { include: TarifaInclude } };
     }>,
     sites: DisposalSiteMap,
   ): ClienteTarifaResiduoWithTarifa {
@@ -353,7 +365,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
       validUntil: row.validUntil,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-      tarifaResiduo: toTarifa(row.tariff, sites),
+      tarifaResiduo: toTarifa(row.tariff, sites, this.extension),
     };
   }
 
@@ -361,8 +373,8 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     clientId: string,
   ): Promise<ClienteTarifaResiduoWithTarifa[]> {
     const rows = await this.prisma.clientTariff.findMany({
-      where: { clientId, tariff: itemUnitWhere() },
-      include: { tariff: { include: tarifaInclude } },
+      where: { clientId, tariff: this.tariffWhere() },
+      include: { tariff: { include: this.tarifaInclude } },
       orderBy: { createdAt: 'asc' },
     });
     const sites = await this.loadSites(rows.map((row) => row.tariff));
@@ -374,8 +386,12 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
     tarifaResiduoId: string,
   ): Promise<ClienteTarifaResiduoWithTarifa | null> {
     const row = await this.prisma.clientTariff.findFirst({
-      where: { clientId, tariffId: tarifaResiduoId, tariff: itemUnitWhere() },
-      include: { tariff: { include: tarifaInclude } },
+      where: {
+        clientId,
+        tariffId: tarifaResiduoId,
+        tariff: this.tariffWhere(),
+      },
+      include: { tariff: { include: this.tarifaInclude } },
     });
     if (!row) return null;
     const sites = await this.loadSites([row.tariff]);
@@ -400,7 +416,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
         ...values,
       },
       update: values,
-      include: { tariff: { include: tarifaInclude } },
+      include: { tariff: { include: this.tarifaInclude } },
     });
     const sites = await this.loadSites([row.tariff]);
     return this.toAssignment(row, sites);

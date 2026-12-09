@@ -5,7 +5,6 @@ export const VEHICLE_TYPE = 'VEHICLE_TYPE' as const;
 
 export type ItemUnitFilter = {
   wasteTypeId?: string;
-  tratamientoId?: string | null;
   measurementUnitId?: string;
 };
 
@@ -18,35 +17,32 @@ export function itemUnitWhere(
     ...(filter.measurementUnitId
       ? { measurementUnitId: filter.measurementUnitId }
       : {}),
-    ...(filter.tratamientoId
-      ? { wasteDimension: { treatmentId: filter.tratamientoId } }
-      : filter.tratamientoId === null
-        ? { wasteDimension: { is: null } }
-        : {}),
   };
 }
 
 type ItemUnitColumns = {
   itemTypeId: string | null;
   measurementUnitId: string | null;
-  wasteDimension: { treatmentId: string } | null;
 };
 
 export type AsItemUnit<T extends ItemUnitColumns> = Omit<
   T,
-  'itemTypeId' | 'measurementUnitId' | 'wasteDimension'
+  'itemTypeId' | 'measurementUnitId'
 > & {
   wasteTypeId: string;
   tratamientoId: string | null;
   measurementUnitId: string;
 };
 
-export function asItemUnit<T extends ItemUnitColumns>(row: T): AsItemUnit<T> {
-  const { itemTypeId, measurementUnitId, wasteDimension, ...rest } = row;
+export function asItemUnit<T extends ItemUnitColumns>(
+  row: T,
+  tratamientoId: string | null,
+): AsItemUnit<T> {
+  const { itemTypeId, measurementUnitId, ...rest } = row;
   return {
     ...rest,
     wasteTypeId: itemTypeId ?? '',
-    tratamientoId: wasteDimension?.treatmentId ?? null,
+    tratamientoId,
     measurementUnitId: measurementUnitId ?? '',
   };
 }

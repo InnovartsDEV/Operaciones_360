@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   CONTRACT_DOCUMENT_CODE,
   QUOTE_DOCUMENT_CODE,
@@ -9,6 +9,17 @@ import {
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { asItemUnit } from '../../../../lib/tariff-rows';
+import {
+  TARIFF_EXTENSION,
+  type TariffExtensionPort,
+} from '../../../tms/tariffs/domain/ports/tariff-extension.port';
+import { NEUTRAL_TARIFF_EXTENSION } from '../../../tms/tariffs/domain/neutral-tariff-extension';
+
+const TARIFF_SELECT = {
+  id: true,
+  itemTypeId: true,
+  measurementUnitId: true,
+} as const;
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import type { WasteRequestDocument } from '../domain/entities/waste-request-document.entity';
 import {
@@ -50,7 +61,14 @@ export class ClientTariffGenerationService {
     @Inject(WASTE_REQUEST_DOCUMENT_REPOSITORY)
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
     private readonly prisma: PrismaService,
-  ) {}
+    @Optional()
+    @Inject(TARIFF_EXTENSION)
+    tariffExtension?: TariffExtensionPort,
+  ) {
+    this.tariffExtension = tariffExtension ?? NEUTRAL_TARIFF_EXTENSION;
+  }
+
+  private readonly tariffExtension: TariffExtensionPort;
 
   async registerFromAcceptance(
     wasteRequest: WasteRequest,
@@ -141,13 +159,15 @@ export class ClientTariffGenerationService {
         .findMany({
           where: { id: { in: ids }, basis: 'ITEM_UNIT' },
           select: {
-            id: true,
-            itemTypeId: true,
-            measurementUnitId: true,
-            wasteDimension: { select: { treatmentId: true } },
-          },
+            ...TARIFF_SELECT,
+            ...this.tariffExtension.treatmentSelect,
+          } as typeof TARIFF_SELECT,
         })
-        .then((rows) => rows.map(asItemUnit)),
+        .then((rows) =>
+          rows.map((row) =>
+            asItemUnit(row, this.tariffExtension.treatmentIdOf(row)),
+          ),
+        ),
       this.prisma.clientTariff.findMany({
         where: {
           clientId,

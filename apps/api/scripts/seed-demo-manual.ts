@@ -3,7 +3,10 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
-import { asItemUnit, itemUnitWhere } from '../src/lib/tariff-rows';
+import {
+  asWasteItemUnit as asItemUnit,
+  wasteItemUnitWhere as itemUnitWhere,
+} from '../src/modules/waste/tariff-rules/waste-tariff-rows';
 
 const ORG_SLUG = process.env.SEED_ORG_SLUG ?? 'bioger';
 const CLIENT_CODE = 'DEMO-MANUAL';
