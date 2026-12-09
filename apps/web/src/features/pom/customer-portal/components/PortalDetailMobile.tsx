@@ -27,6 +27,7 @@ import {
     StatusIcon,
 } from './PortalDetailParts';
 import { OnlineButton } from '@/components/OnlineButton';
+import { usePortalTerms } from '../lib/portal-terms';
 
 export function PortalDetailMobile({
     wasteRequest,
@@ -45,12 +46,13 @@ export function PortalDetailMobile({
     onAccept,
     onReject,
 }: PortalDetailViewProps) {
+    const terms = usePortalTerms();
     const [rejecting, setRejecting] = useState(false);
     const [reason, setReason] = useState('');
     const [requesterOpen, setRequesterOpen] = useState(false);
 
     const organizationName = useOrganizationName();
-    const presentation = statusPresentation(wasteRequest, organizationName);
+    const presentation = statusPresentation(wasteRequest, organizationName, terms);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
     const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 
@@ -159,7 +161,7 @@ export function PortalDetailMobile({
                 <PortalProgressSection wasteRequest={wasteRequest} />
                 <PortalServiceDetailsSections wasteRequest={wasteRequest} serviceDetails={serviceDetails} />
 
-                <Section title="Residuos">
+                <Section title={terms.itemsTitle}>
                     {itemRows.map((row, index) => (
                         <Row key={index} label={row.label} value={row.value} emphasis="label" />
                     ))}

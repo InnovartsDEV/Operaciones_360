@@ -3,6 +3,7 @@ import { AlarmClock, AlertTriangle, Check, Circle, XCircle } from 'lucide-react'
 import { useOrganizationName } from '../../../../lib/organization-name';
 import { buildPortalTimeline, type TimelineStepState } from '../lib/portal-timeline';
 import { cn } from '../../../../lib/utils';
+import { usePortalTerms } from '../lib/portal-terms';
 
 const STATE_MARKER: Record<TimelineStepState, string> = {
     done: 'bg-primary text-primary-foreground',
@@ -90,10 +91,11 @@ export function PortalStatusRail({
     orientation?: 'vertical' | 'horizontal';
     showProgress?: boolean;
 }) {
+    const terms = usePortalTerms();
     const organizationName = useOrganizationName();
     return (
         <PortalStepRail
-            steps={buildPortalTimeline(wasteRequest, documents, organizationName)}
+            steps={buildPortalTimeline(wasteRequest, documents, organizationName, terms)}
             orientation={orientation}
             showProgress={showProgress}
             ariaLabel="Progreso de la solicitud"

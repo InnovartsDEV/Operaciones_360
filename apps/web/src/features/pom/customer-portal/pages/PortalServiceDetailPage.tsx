@@ -15,6 +15,7 @@ import { Badge } from '../../../../components/ui/badge';
 import { Button } from '../../../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { usePortalTerms, type PortalTerms } from '../lib/portal-terms';
 
 const routeApi = getRouteApi('/portal/servicios/$serviceId');
 
@@ -67,7 +68,7 @@ function serviceSteps(service: ClientPortalServiceDetail): RailStep[] {
     }));
 }
 
-function servicePresentation(service: ClientPortalServiceDetail): StatusPresentation {
+function servicePresentation(service: ClientPortalServiceDetail, terms: PortalTerms): StatusPresentation {
     if (isServiceOverdue(service)) {
         return {
             icon: AlarmClock,
@@ -80,7 +81,7 @@ function servicePresentation(service: ClientPortalServiceDetail): StatusPresenta
         return {
             icon: CheckCircle2,
             heading: 'Servicio completado',
-            description: 'Tus residuos se recolectaron y se pesaron en planta. Consulta el reporte y el tiquete de pesaje.',
+            description: `Tus ${terms.items} se recolectaron y se pesaron en planta. Consulta el reporte y el tiquete de pesaje.`,
             tone: 'primary',
         };
     }
@@ -88,7 +89,7 @@ function servicePresentation(service: ClientPortalServiceDetail): StatusPresenta
         return {
             icon: Truck,
             heading: 'En planta',
-            description: 'Tus residuos ingresaron a la planta y se están descargando en la celda de disposición.',
+            description: terms.unloadingDescription,
             tone: 'primary',
         };
     }
@@ -98,14 +99,14 @@ function servicePresentation(service: ClientPortalServiceDetail): StatusPresenta
             return {
                 icon: CheckCircle2,
                 heading: 'Recolección realizada',
-                description: 'Recogimos tus residuos. Van camino a la planta para su pesaje.',
+                description: `Recogimos tus ${terms.items}. Van camino a la planta para su pesaje.`,
                 tone: 'primary',
             };
         case 'RECOLECTANDO':
             return {
                 icon: Truck,
                 heading: 'Recolectando',
-                description: 'El conductor está recolectando tus residuos.',
+                description: `El conductor está recolectando tus ${terms.items}.`,
                 tone: 'primary',
             };
         case 'EN_RUTA':
@@ -133,6 +134,7 @@ function servicePresentation(service: ClientPortalServiceDetail): StatusPresenta
 }
 
 export function PortalServiceDetailPage() {
+    const terms = usePortalTerms();
     const { serviceId } = routeApi.useParams();
     const { data: service, error } = usePortalService(serviceId);
 
@@ -160,8 +162,8 @@ export function PortalServiceDetailPage() {
         );
     }
 
-    const presentation = servicePresentation(service);
-    const wastesSummary = service.wastes.map((waste) => waste.wasteTypeName ?? 'Residuo').join(', ');
+    const presentation = servicePresentation(service, terms);
+    const wastesSummary = service.wastes.map((waste) => waste.wasteTypeName ?? terms.itemTitle).join(', ');
 
     return (
         <div className="mx-auto flex w-full flex-col gap-4">
@@ -187,7 +189,7 @@ export function PortalServiceDetailPage() {
                     <WasteRequestOverdueBadge overdue={isServiceOverdue(service)} label={service.isClientDelivery ? CLIENT_DELIVERY_PENDING_LABEL : 'Atrasado'} />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                    {wastesSummary || 'Sin residuos programados'} · {serviceOrigin(service)}
+                    {wastesSummary || `Sin ${terms.items} programados`} · {serviceOrigin(service)}
                 </p>
             </div>
 
@@ -220,15 +222,15 @@ export function PortalServiceDetailPage() {
                 </CardHeader>
 
                 <CardContent className="flex flex-col gap-6">
-                    <Section title="Residuos" hint="Residuos programados para este servicio." variant="inline">
+                    <Section title={terms.itemsTitle} hint={`${terms.itemsTitle} programados para este servicio.`} variant="inline">
                         <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
                             {service.wastes.length === 0 && (
-                                <p className="text-sm text-muted-foreground">Sin residuos programados.</p>
+                                <p className="text-sm text-muted-foreground">Sin {terms.items} programados.</p>
                             )}
                             {service.wastes.map((waste, index) => (
                                 <Row
                                     key={`${waste.wasteTypeName ?? 'residuo'}-${index}`}
-                                    label={waste.wasteTypeName ?? 'Residuo'}
+                                    label={waste.wasteTypeName ?? terms.itemTitle}
                                     value={
                                         waste.quantity !== null
                                             ? `${waste.quantity.toLocaleString('es-CO')}${waste.unitName ? ` ${waste.unitName}` : ''}`
@@ -244,7 +246,7 @@ export function PortalServiceDetailPage() {
                         <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
                             <Row label="Fecha programada" value={formatServiceDate(service)} />
                             <Row label="Origen" value={serviceOrigin(service)} />
-                            <Row label="Residuos" value={service.wastes.map(formatServiceWaste).join(', ') || '—'} />
+                            <Row label={terms.itemsTitle} value={service.wastes.map((waste) => formatServiceWaste(waste, terms)).join(', ') || '—'} />
                         </div>
                         {service.wasteRequest && (
                             <Button asChild variant="outline" className="min-h-11 justify-between">

@@ -19,6 +19,7 @@ import { Button } from '../../../../components/ui/button';
 import { deliveryProposalStatusLabel } from '../../orders/lib/delivery-proposal';
 import { useOrganizationName } from '../../../../lib/organization-name';
 import { getRouteApi } from '@tanstack/react-router';
+import { usePortalTerms } from '../lib/portal-terms';
 
 const routeApi = getRouteApi('/portal/$id');
 
@@ -38,6 +39,7 @@ const PAYMENT_TERMS_LABEL: Record<WasteRequest["paymentTerms"], string> = {
 
 
 export function PortalDetailPage() {
+    const terms = usePortalTerms();
   const organizationName = useOrganizationName();
   const { id } = routeApi.useParams();
   const queryClient = useQueryClient();
@@ -191,7 +193,7 @@ export function PortalDetailPage() {
   ): LabeledRow[] => rows.filter((row): row is LabeledRow => !!row.value);
 
   const itemRows: LabeledRow[] = wasteRequest.items.map((item) => ({
-    label: item.wasteType?.name ?? "Residuo",
+    label: item.wasteType?.name ?? terms.itemTitle,
     value: `${item.approximateQuantity} ${
       catalogName(catalogs?.measurementUnit, item.measurementUnitId) ?? ""
     }`.trim(),
@@ -339,7 +341,7 @@ export function PortalDetailPage() {
           : null,
     },
     ...wasteRequest.items.map((item) => ({
-      label: `Disposición · ${item.wasteType?.name ?? "Residuo"}${
+      label: `Disposición · ${item.wasteType?.name ?? terms.itemTitle}${
         item.listTariffValue != null &&
         item.tariffValue != null &&
         item.listTariffValue !== item.tariffValue
@@ -479,7 +481,7 @@ export function PortalDetailPage() {
           <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>
               {deliveryWindows.length > 0
-                ? "Tu franja de ingreso terminó y aún faltan residuos por entregar. Programa una nueva franja."
+                ? `Tu franja de ingreso terminó y aún faltan ${terms.items} por entregar. Programa una nueva franja.`
                 : "Indícanos los vehículos, fechas y conductores de tu entrega en planta."}
             </span>
             <Button

@@ -3,6 +3,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ContractValidityBadge, WasteRequestStatusBadge } from '@/features/pom/orders/components/waste-request-status-badge';
 import { useClientFleetDrivers, useClientFleetVehicles } from '../../../../../components/client-fleet/client-fleet-api';
+import { usePortalTerms } from '../../lib/portal-terms';
 
 export function DeliveryFleetFields({
     organizationId,
@@ -82,6 +83,7 @@ export function ReferenceSelect({
     idPrefix: string;
     error?: string;
 }) {
+    const terms = usePortalTerms();
     return (
         <div className="grid gap-2">
             <Label htmlFor={`${idPrefix}-reference`}>
@@ -105,7 +107,7 @@ export function ReferenceSelect({
                 <p className="text-xs text-destructive">{error}</p>
             ) : (
                 <p className="text-xs text-muted-foreground">
-                    La solicitud aceptada bajo la cual llevas estos residuos.
+                    La solicitud aceptada bajo la cual llevas estos {terms.items}.
                 </p>
             )}
         </div>

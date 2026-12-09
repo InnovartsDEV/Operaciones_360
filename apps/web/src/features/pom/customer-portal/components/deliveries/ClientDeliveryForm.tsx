@@ -23,6 +23,7 @@ import { DeliveryWastesField } from './DeliveryWastesField';
 import { bogotaTodayIso, buildWasteLines, wastesPayload, type DeliveryWasteLine } from './delivery-helpers';
 import { OnlineButton } from '@/components/OnlineButton';
 import { useOrganizationName } from "../../../../../lib/organization-name";
+import { usePortalTerms } from '../../lib/portal-terms';
 
 type DeliveryVehicleRow = {
     key: string;
@@ -53,6 +54,7 @@ export function ClientDeliveryForm({
     references: ClientDeliveryReference[];
     onDone: () => void;
 }) {
+    const terms = usePortalTerms();
     const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
@@ -118,7 +120,7 @@ export function ClientDeliveryForm({
             <DialogHeader>
                 <DialogTitle>Solicitar entrega</DialogTitle>
                 <DialogDescription>
-                    Solicita una entrega única de residuos en planta, dentro de la vigencia de tu contrato. Puedes
+                    Solicita una entrega única de {terms.items} en planta, dentro de la vigencia de tu contrato. Puedes
                     enviar varios vehículos; {organizationName} revisará y confirmará la entrega completa.
                 </DialogDescription>
             </DialogHeader>
@@ -202,7 +204,7 @@ export function ClientDeliveryForm({
                                 />
                                 {reference && (
                                     <div className="grid gap-2">
-                                        <Label>Residuos que lleva</Label>
+                                        <Label>{terms.itemsTitle} que lleva</Label>
                                         <DeliveryWastesField
                                             reference={reference}
                                             lines={row.lines}

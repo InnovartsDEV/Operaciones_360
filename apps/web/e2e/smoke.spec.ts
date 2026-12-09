@@ -8,6 +8,8 @@ const ORG_SLUG = process.env.E2E_ORG_SLUG ?? 'bioger';
 const NO_WASTE_ORG_SLUG = process.env.E2E_NO_WASTE_ORG_SLUG ?? 'terew';
 const PORTAL_EMAIL = process.env.E2E_PORTAL_EMAIL ?? 'qa+portal-garcia@bioger.test';
 const DRIVER_EMAIL = process.env.E2E_DRIVER_EMAIL ?? 'conductor.a@local.test';
+const NO_WASTE_PORTAL_EMAIL = process.env.E2E_NO_WASTE_PORTAL_EMAIL ?? 'qa+portal-terew@local.test';
+const WASTE_WORDS = /residuo|parque ambiental/i;
 
 const ADMIN_PAGES = [
   '/areas',
@@ -147,6 +149,11 @@ async function expectPageOpens(page: Page, path: string, signedIn = true) {
   expect(problems, `${path} abre sin errores`).toEqual([]);
 }
 
+async function expectNoWasteWords(page: Page, where: string, text: string) {
+  const hits = text.split(String.fromCharCode(10)).filter((line) => WASTE_WORDS.test(line));
+  expect(hits, `${where} sin textos de residuos`).toEqual([]);
+}
+
 async function ensureRow(request: APIRequestContext, path: string, body: object) {
   if (rowsOf(await apiGet(request, path)).length > 0) return;
   const response = await request.post(`${API_URL}${path}`, {
@@ -260,6 +267,13 @@ test.describe('admin de una organización sin Residuos', () => {
       await expectRowMenu(page, '/disposal-sites', [], ['Residuos y tratamientos']);
       await page.goto('/clients', { waitUntil: 'networkidle', timeout: 60_000 });
       await expect(page.getByRole('button', { name: 'Sincronizar con Siesa' })).toBeVisible();
+      await page.getByRole('button', { name: /^Acciones/ }).first().click({ timeout: 30_000 });
+      await page.getByRole('menuitem', { name: 'Tarifas' }).click();
+      await expect(page.getByRole('dialog')).toContainText('Tarifas de producto');
+      await expectNoWasteWords(page, 'tarifas por cliente', await page.getByRole('dialog').innerText());
+      await page.keyboard.press('Escape');
+      await page.goto('/assistant', { waitUntil: 'networkidle', timeout: 60_000 });
+      await expectNoWasteWords(page, '/assistant', await page.locator('body').innerText());
     });
   });
 });
@@ -293,6 +307,32 @@ test.describe('portal del cliente', () => {
     for (const path of [...PORTAL_PAGES, ...details]) {
       await test.step(path, () => expectPageOpens(page, path));
     }
+  });
+});
+
+test.describe('portal del cliente sin Residuos', () => {
+  test('cada pantalla abre sin errores ni textos de residuos', async ({ page }) => {
+    const response = await page.request.post(`${API_URL}/auth/sign-in/email`, {
+      data: { email: NO_WASTE_PORTAL_EMAIL, password: PASSWORD },
+      headers: { origin: WEB_URL },
+    });
+    expect(
+      response.ok(),
+      `iniciar sesión como ${NO_WASTE_PORTAL_EMAIL} (usuario de portal de terew, ver TRASPASO item 77)`,
+    ).toBeTruthy();
+    const wasteOnly = ['/portal/generadores', '/portal/informes'];
+    for (const path of PORTAL_PAGES.filter((path) => !wasteOnly.includes(path))) {
+      await test.step(path, async () => {
+        if (path === '/portal/servicios') {
+          await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 });
+        } else {
+          await expectPageOpens(page, path);
+        }
+        await expectNoWasteWords(page, path, await page.locator('body').innerText());
+      });
+    }
+    await expect(page.getByRole('link', { name: 'Mis generadores' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Informes' })).toHaveCount(0);
   });
 });
 

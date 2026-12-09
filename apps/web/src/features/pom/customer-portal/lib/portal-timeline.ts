@@ -11,6 +11,7 @@ import { formatDateOnly } from '../../../../lib/date-only';
 import { formatWeightKg } from '../../../../lib/weighing';
 import { portalDateTime } from '../../../../lib/portal';
 import { statusPresentation } from './portal-status';
+import { WASTE_PORTAL_TERMS, type PortalTerms } from './portal-terms';
 
 export type TimelineStepState = 'done' | 'current' | 'pending' | 'warning' | 'error';
 
@@ -89,6 +90,7 @@ export function buildPortalTimeline(
     wasteRequest: WasteRequest,
     documents?: WasteRequestDocument[],
     organizationName = 'la empresa',
+    terms: PortalTerms = WASTE_PORTAL_TERMS,
 ): TimelineStep[] {
     const active = wasteRequest.services.filter((service) => service.status !== 'CANCELADO');
     const vehicleCount = scheduledVehicleCount(active);
@@ -165,8 +167,8 @@ export function buildPortalTimeline(
     const partialWeighText =
         progress && progress.deliveredKg > 0
             ? progress.requestedKg !== null
-                ? `Llevamos ${formatWeightKg(progress.deliveredKg)} de ${formatWeightKg(progress.requestedKg)} pesados en el Parque Ambiental.`
-                : `Llevamos ${formatWeightKg(progress.deliveredKg)} pesados en el Parque Ambiental.`
+                ? `Llevamos ${formatWeightKg(progress.deliveredKg)} de ${formatWeightKg(progress.requestedKg)} pesados ${terms.siteIn}.`
+                : `Llevamos ${formatWeightKg(progress.deliveredKg)} pesados ${terms.siteIn}.`
             : null;
     const collectedAt = latestOf(active.map((service) => service.completedAt));
     const onTheWayAt = latestOf(active.map((service) => service.arrivedAt ?? service.startedAt));
@@ -232,9 +234,9 @@ export function buildPortalTimeline(
                       reached: collected,
                       date: formatTimestamp(collectedAt),
                       title: 'Recolectada',
-                      doneText: `Recogimos tus residuos${vehiclesSuffix}.`,
+                      doneText: `Recogimos tus ${terms.items}${vehiclesSuffix}.`,
                       currentText: arrived
-                          ? 'El conductor está recolectando tus residuos.'
+                          ? `El conductor está recolectando tus ${terms.items}.`
                           : 'El conductor va camino a tu dirección.',
                   },
               ] satisfies StepDraft[])
@@ -245,12 +247,12 @@ export function buildPortalTimeline(
             reached: weighed,
             date: formatTimestamp(weighedAt),
             title: 'Pesada en planta',
-            doneText: `Tus residuos se pesaron en el Parque Ambiental${vehiclesSuffix}.`,
+            doneText: `Tus ${terms.items} se pesaron ${terms.siteIn}${vehiclesSuffix}.`,
             currentText:
                 partialWeighText ??
                 (transport
-                    ? 'Tus residuos van camino al Parque Ambiental para su pesaje.'
-                    : 'Esperamos tus residuos en el Parque Ambiental para su pesaje.'),
+                    ? `Tus ${terms.items} van camino ${terms.siteTo} para su pesaje.`
+                    : `Esperamos tus ${terms.items} ${terms.siteIn} para su pesaje.`),
         },
         {
             key: 'completada',
@@ -315,7 +317,7 @@ export function buildPortalTimeline(
     }
 
     if (status === 'RECHAZADA_CLIENTE') {
-        const presentation = statusPresentation(wasteRequest);
+        const presentation = statusPresentation(wasteRequest, undefined, terms);
         steps[current] = {
             ...step,
             title: 'Cotización rechazada',
@@ -327,7 +329,7 @@ export function buildPortalTimeline(
     }
 
     if (status === 'PENDIENTE_CREACION_SIESA') {
-        const presentation = statusPresentation(wasteRequest);
+        const presentation = statusPresentation(wasteRequest, undefined, terms);
         steps[current] = {
             ...step,
             description: `${presentation.heading}. ${presentation.description}`,
@@ -336,7 +338,7 @@ export function buildPortalTimeline(
     }
 
     if (status === 'BLOQUEADA') {
-        const presentation = statusPresentation(wasteRequest);
+        const presentation = statusPresentation(wasteRequest, undefined, terms);
         steps[current] = {
             ...step,
             title: `${step.title} · En revisión`,

@@ -23,6 +23,7 @@ import { Badge } from '../../../../components/ui/badge';
 import { Input } from '../../../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { WasteRequestOverdueBadge } from '../../orders/components/waste-request-status-badge';
+import { usePortalTerms } from '../lib/portal-terms';
 
 type ServiceFilter = 'TODOS' | 'ACTIVOS' | 'ATRASADOS' | ScheduledServiceStatus;
 
@@ -85,6 +86,7 @@ export function PortalServicesTable({
     organizationId?: string;
     proposals?: DeliveryProposal[];
 }) {
+    const terms = usePortalTerms();
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [changing, setChanging] = useState<ClientPortalService | null>(null);
@@ -225,15 +227,15 @@ export function PortalServicesTable({
             },
             {
                 id: 'wastes',
-                header: 'Residuos',
+                header: terms.itemsTitle,
                 enableSorting: false,
-                meta: { mobileLabel: 'Residuos' },
+                meta: { mobileLabel: terms.itemsTitle },
                 cell: ({ row }) =>
                     row.original.wastes.length > 0 ? (
                         <ul className="flex flex-col gap-0.5 text-[13px] text-foreground">
                             {row.original.wastes.map((waste, index) => (
                                 <li key={`${waste.wasteTypeName ?? 'residuo'}-${index}`} className="max-w-md truncate">
-                                    {formatServiceWaste(waste)}
+                                    {formatServiceWaste(waste, terms)}
                                 </li>
                             ))}
                         </ul>
@@ -242,7 +244,7 @@ export function PortalServicesTable({
                     ),
             },
         ],
-        [navigate, changesEnabled, inReview],
+        [navigate, changesEnabled, inReview, terms],
     );
 
     return (
@@ -262,7 +264,7 @@ export function PortalServicesTable({
                         <Input
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Buscar por servicio, solicitud, ruta o residuo"
+                            placeholder={`Buscar por servicio, solicitud, ruta o ${terms.item}`}
                             aria-label="Buscar servicios"
                             className="pl-8"
                         />

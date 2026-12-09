@@ -29,8 +29,10 @@ import {
     SidebarMenuSubItem,
     SidebarRail,
 } from '../../../../components/ui/sidebar';
+import { usePortalTerms } from '../lib/portal-terms';
 
 export function PortalSidebar() {
+    const terms = usePortalTerms();
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { data: organizations } = useQuery({
         queryKey: ['client-portal-organizations'],
@@ -100,17 +102,19 @@ export function PortalSidebar() {
                                                     </Link>
                                                 </SidebarMenuSubButton>
                                             </SidebarMenuSubItem>
-                                            <SidebarMenuSubItem>
-                                                <SidebarMenuSubButton
-                                                    asChild
-                                                    isActive={pathname.startsWith('/portal/generadores')}
-                                                >
-                                                    <Link to="/portal/generadores">
-                                                        <Factory />
-                                                        <span>Mis generadores</span>
-                                                    </Link>
-                                                </SidebarMenuSubButton>
-                                            </SidebarMenuSubItem>
+                                            {terms.wasteEnabled && (
+                                                <SidebarMenuSubItem>
+                                                    <SidebarMenuSubButton
+                                                        asChild
+                                                        isActive={pathname.startsWith('/portal/generadores')}
+                                                    >
+                                                        <Link to="/portal/generadores">
+                                                            <Factory />
+                                                            <span>Mis generadores</span>
+                                                        </Link>
+                                                    </SidebarMenuSubButton>
+                                                </SidebarMenuSubItem>
+                                            )}
                                             <SidebarMenuSubItem>
                                                 <SidebarMenuSubButton asChild isActive={inMyRequests}>
                                                     <Link to="/portal">
@@ -135,18 +139,20 @@ export function PortalSidebar() {
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
-                            <SidebarMenuItem>
-                                <SidebarMenuButton
-                                    asChild
-                                    isActive={pathname.startsWith('/portal/informes')}
-                                    tooltip="Informes"
-                                >
-                                    <Link to="/portal/informes">
-                                        <ChartColumn />
-                                        <span>Informes</span>
-                                    </Link>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
+                            {terms.wasteEnabled && (
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton
+                                        asChild
+                                        isActive={pathname.startsWith('/portal/informes')}
+                                        tooltip="Informes"
+                                    >
+                                        <Link to="/portal/informes">
+                                            <ChartColumn />
+                                            <span>Informes</span>
+                                        </Link>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            )}
                         </SidebarMenu>
                     </SidebarGroupContent>
                 </SidebarGroup>

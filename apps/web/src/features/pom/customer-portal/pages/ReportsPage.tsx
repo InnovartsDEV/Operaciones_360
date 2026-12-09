@@ -16,6 +16,7 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { usePortalTerms } from '../lib/portal-terms';
 
 const ALL = '__all__';
 
@@ -100,6 +101,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'po
 }
 
 export function ReportsPage() {
+    const terms = usePortalTerms();
     const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(null);
     const [range, setRange] = useState(defaultRange);
     const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -169,7 +171,7 @@ export function ReportsPage() {
                 <div className="flex flex-col gap-1">
                     <h1 className="text-2xl font-semibold text-foreground">Informe de pesajes</h1>
                     <p className="text-sm text-muted-foreground">
-                        Ingresos al parque de tus residuos: pesos, diferencias frente a lo solicitado y novedades.
+                        Ingresos {terms.parkTo} de tus {terms.items}: pesos, diferencias frente a lo solicitado y novedades.
                     </p>
                 </div>
                 {organizations && organizations.length > 1 && organization && (
@@ -202,9 +204,9 @@ export function ReportsPage() {
                     <FilterField label="Periodo" htmlFor="report-range">
                         <DateRangePicker id="report-range" value={range} onChange={changeRange} className="w-full" />
                     </FilterField>
-                    <FilterField label="Residuo/producto">
+                    <FilterField label={terms.reportItemFilter}>
                         <FilterSelect
-                            label="Residuo/producto"
+                            label={terms.reportItemFilter}
                             value={filters.wasteTypeId}
                             onChange={setFilter('wasteTypeId')}
                             options={(report?.wasteTypes ?? []).map((item) => ({ value: item.id, label: item.name }))}

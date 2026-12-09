@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Badge } from '../../../../components/ui/badge';
 import { Button } from '../../../../components/ui/button';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { usePortalTerms } from '../lib/portal-terms';
 
 const routeApi = getRouteApi('/portal/pesajes/$tripId');
 
@@ -170,10 +171,11 @@ function WeighingServiceCard({
     service: ClientPortalWeighingService;
     title: string;
 }) {
+    const terms = usePortalTerms();
     return (
         <>
             <Section title={title}>
-                <Row label="Residuo" value={service.wasteTypeName ?? EMPTY} />
+                <Row label={terms.itemTitle} value={service.wasteTypeName ?? EMPTY} />
                 <Row
                     label="Generador"
                     value={

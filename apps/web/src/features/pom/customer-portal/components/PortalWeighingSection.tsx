@@ -4,6 +4,7 @@ import { ArrowRight, Download, Scale } from 'lucide-react';
 import { portalWeighingTicketUrl } from '../lib/portal-services';
 import { Button } from '../../../../components/ui/button';
 import { Section } from './PortalDetailParts';
+import { usePortalTerms } from '../lib/portal-terms';
 
 type PortalWeighingSectionProps = {
     weighing: ClientPortalWeighingLink | null | undefined;
@@ -16,13 +17,14 @@ export function PortalWeighingSection({
     sectionVariant,
     title = 'Pesaje en báscula',
 }: PortalWeighingSectionProps) {
+    const terms = usePortalTerms();
     if (!weighing) return null;
     const finalized = weighing.status === 'FINALIZADO';
     const ticketLabel = weighing.ticketNumber !== null ? `Tiquete No. ${weighing.ticketNumber}` : 'Tiquete de pesaje';
     return (
         <Section
             title={title}
-            hint="Tiquete y resumen del pesaje de tus residuos en planta."
+            hint={`Tiquete y resumen del pesaje de tus ${terms.items} en planta.`}
             variant={sectionVariant}
         >
             <div className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between">

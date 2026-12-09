@@ -29,6 +29,7 @@ import {
 } from './delivery-helpers';
 import { OnlineButton } from '@/components/OnlineButton';
 import { useOrganizationName } from '../../../../../lib/organization-name';
+import { usePortalTerms } from '../../lib/portal-terms';
 
 export function ClientRecurringDeliveryForm({
     organizationId,
@@ -39,6 +40,7 @@ export function ClientRecurringDeliveryForm({
     references: ClientDeliveryReference[];
     onDone: () => void;
 }) {
+    const terms = usePortalTerms();
     const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
@@ -109,7 +111,7 @@ export function ClientRecurringDeliveryForm({
             <DialogHeader>
                 <DialogTitle>Solicitar entregas recurrentes</DialogTitle>
                 <DialogDescription>
-                    Indica los días y la hora en que llevarás residuos a planta durante la vigencia de tu contrato. {organizationName} revisará la solicitud y la confirmará.
+                    Indica los días y la hora en que llevarás {terms.items} a planta durante la vigencia de tu contrato. {organizationName} revisará la solicitud y la confirmará.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -198,7 +200,7 @@ export function ClientRecurringDeliveryForm({
                 />
                 {reference && (
                     <div className="grid gap-2">
-                        <Label>Residuos por entrega</Label>
+                        <Label>{terms.itemsTitle} por entrega</Label>
                         <DeliveryWastesField
                             reference={reference}
                             lines={lines}

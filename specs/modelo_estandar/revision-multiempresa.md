@@ -64,6 +64,8 @@ Cada hallazgo dice qué pasa, dónde está y qué se propone. Al final, lo que s
 
 ### M5. Textos de residuos que ve una empresa sin el servicio de Residuos
 
+**Hecho en C6.8 (TRASPASO item 77).**
+
 - **Qué pasa:** el menú ya cambia ("Residuos" → "Productos", "Celdas" → "Lugares"), y Tarifas y el formulario de pesaje también se adaptan. Siguen diciendo "residuo" para todas:
   - las tarifas por cliente: "Tarifas de residuo" (`ClientTariffsForm.tsx`)
   - el selector del portal del conductor (`WasteTypeCombobox.tsx`)

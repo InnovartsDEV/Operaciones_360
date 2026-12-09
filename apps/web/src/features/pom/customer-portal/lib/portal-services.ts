@@ -9,6 +9,7 @@ import type {
     ScheduledServiceStatus,
 } from '@repo/shared';
 import { apiClient, type ApiError } from '../../../../lib/api-client';
+import { WASTE_PORTAL_TERMS, type PortalTerms } from './portal-terms';
 
 const NOTIFICATIONS_POLL_MS = 60_000;
 
@@ -67,8 +68,8 @@ export function serviceOrigin(service: ClientPortalService): string {
     return service.fixedRouteName ? `Ruta fija · ${service.fixedRouteName}` : 'Ruta fija';
 }
 
-export function formatServiceWaste(waste: ClientPortalServiceWaste): string {
-    const name = waste.wasteTypeName ?? 'Residuo';
+export function formatServiceWaste(waste: ClientPortalServiceWaste, terms: PortalTerms = WASTE_PORTAL_TERMS): string {
+    const name = waste.wasteTypeName ?? terms.itemTitle;
     if (waste.quantity === null) return name;
     return `${name} · ${waste.quantity.toLocaleString('es-CO')}${waste.unitName ? ` ${waste.unitName}` : ''}`;
 }

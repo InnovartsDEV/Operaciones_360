@@ -26,6 +26,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '../../../../component
 import { ClientDriverForm } from '../../../../components/client-fleet/ClientDriverForm';
 import { useClientFleetDrivers } from '../../../../components/client-fleet/client-fleet-api';
 import { useOrganizationName } from "../../../../lib/organization-name";
+import { usePortalTerms } from '../lib/portal-terms';
 
 export type PortalDeliveryDialogMode = 'accept' | 'propose' | 'add';
 
@@ -46,12 +47,12 @@ const TITLES: Record<PortalDeliveryDialogMode, string> = {
     add: 'Agregar vehículo',
 };
 
-function requestWastes(wasteRequest: WasteRequest) {
+function requestWastes(wasteRequest: WasteRequest, fallbackName: string) {
     const seen = new Set<string>();
     return wasteRequest.items.flatMap((item) => {
         if (seen.has(item.wasteTypeId)) return [];
         seen.add(item.wasteTypeId);
-        return [{ id: item.wasteTypeId, name: item.wasteType?.name ?? 'Residuo' }];
+        return [{ id: item.wasteTypeId, name: item.wasteType?.name ?? fallbackName }];
     });
 }
 
@@ -123,11 +124,12 @@ export function PortalAcceptDeliveryDialog({
     onConfirm: (delivery: ClientDeliveryWindowPlan) => void;
     mode?: PortalDeliveryDialogMode;
 }) {
+    const terms = usePortalTerms();
     const organizationName = useOrganizationName();
     const basePath = `/api/customer-portal/organizations/${wasteRequest.organizationId}/fleet`;
     const drivers = useClientFleetDrivers(basePath, open);
     const vehicles = (wasteRequest.deliveryVehicles ?? []).filter((vehicle) => vehicle.isActive);
-    const wastes = requestWastes(wasteRequest);
+    const wastes = requestWastes(wasteRequest, terms.itemTitle);
     const allWasteTypeIds = wastes.map((waste) => waste.id);
 
     const [rows, setRows] = useState<DeliveryRow[]>(() =>
@@ -207,8 +209,8 @@ export function PortalAcceptDeliveryDialog({
                         <DialogHeader>
                             <DialogTitle>{TITLES[mode]}</DialogTitle>
                             <DialogDescription>
-                                Indica cada vehículo que llevará residuos a planta: entre qué fechas y en qué horario
-                                puede ingresar, con qué conductor y qué residuos lleva. {organizationName} revisará y confirmará tu
+                                Indica cada vehículo que llevará {terms.items} a planta: entre qué fechas y en qué horario
+                                puede ingresar, con qué conductor y qué {terms.items} lleva. {organizationName} revisará y confirmará tu
                                 entrega.
                                 {mode === 'accept' && ' Una vez aceptada no podrás cambiar tu respuesta.'}
                             </DialogDescription>
@@ -339,7 +341,7 @@ export function PortalAcceptDeliveryDialog({
                                             </div>
                                         </div>
                                         <div className="grid gap-1.5">
-                                            <span className="text-sm font-medium">Residuos que lleva</span>
+                                            <span className="text-sm font-medium">{terms.itemsTitle} que lleva</span>
                                             <div className="flex flex-wrap gap-x-4 gap-y-2">
                                                 {wastes.map((waste) => (
                                                     <label
@@ -356,7 +358,7 @@ export function PortalAcceptDeliveryDialog({
                                             </div>
                                             {row.wasteTypeIds.length === 0 && (
                                                 <p className="text-xs text-destructive">
-                                                    Elige al menos un residuo para este vehículo.
+                                                    Elige al menos un {terms.item} para este vehículo.
                                                 </p>
                                             )}
                                         </div>

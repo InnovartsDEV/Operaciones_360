@@ -8,8 +8,10 @@ import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton'
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { usePortalTerms } from '../lib/portal-terms';
 
 export function PortalFleetPage() {
+    const terms = usePortalTerms();
     const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(null);
     const { data: organizations, isPending, error } = useQuery({
         queryKey: ['client-portal-organizations'],
@@ -25,7 +27,7 @@ export function PortalFleetPage() {
                 <div className="flex flex-col gap-1">
                     <h1 className="text-2xl font-semibold text-foreground">Mi flota</h1>
                     <p className="text-sm text-muted-foreground">
-                        Registra los vehículos y conductores con los que llevas tus residuos a planta.
+                        Registra los vehículos y conductores con los que llevas tus {terms.items} a planta.
                     </p>
                 </div>
                 {organizations && organizations.length > 1 && organization && (

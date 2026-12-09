@@ -9,10 +9,12 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { WasteRequestWizard } from '../../orders/components/wizard/WasteRequestWizard';
 import type { Catalogs, WizardTransport } from '../../orders/components/wizard/types';
+import { usePortalTerms } from '../lib/portal-terms';
 
 const routeApi = getRouteApi('/portal/solicitudes/nueva');
 
 export function PortalNewRequestPage() {
+    const terms = usePortalTerms();
     const { org } = routeApi.useSearch();
     const { data: organizations, isPending, error } = useQuery({
         queryKey: ['client-portal-organizations'],
@@ -29,7 +31,7 @@ export function PortalNewRequestPage() {
             <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-semibold text-foreground">Nueva solicitud</h1>
                 <p className="text-sm text-muted-foreground">
-                    Completa los pasos para solicitar la recolección de tus residuos.
+                    Completa los pasos para solicitar la recolección de tus {terms.items}.
                 </p>
             </div>
 
@@ -85,6 +87,7 @@ function OrganizationChooser({ organizations }: { organizations: ClientPortalOrg
 }
 
 function PortalWizard({ organizationId }: { organizationId: string }) {
+    const { wasteEnabled } = usePortalTerms(organizationId);
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const base = `/api/customer-portal/organizations/${encodeURIComponent(organizationId)}`;
@@ -168,6 +171,7 @@ function PortalWizard({ organizationId }: { organizationId: string }) {
             showPricing={false}
             initialValues={initialValues}
             wasteTypePortalOrgId={organizationId}
+            wasteEnabled={wasteEnabled}
             subjectKey={`portal:${organizationId}`}
             fleet={{
                 basePath: `/api/customer-portal/organizations/${organizationId}/fleet`,

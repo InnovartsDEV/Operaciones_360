@@ -29,6 +29,7 @@ import {
     StatusIcon,
 } from './PortalDetailParts';
 import { OnlineButton } from '@/components/OnlineButton';
+import { usePortalTerms } from '../lib/portal-terms';
 
 export function PortalDetailDesktop({
     wasteRequest,
@@ -47,13 +48,14 @@ export function PortalDetailDesktop({
     onAccept,
     onReject,
 }: PortalDetailViewProps) {
+    const terms = usePortalTerms();
     const [rejecting, setRejecting] = useState(false);
     const [reason, setReason] = useState('');
     const [requesterOpen, setRequesterOpen] = useState(false);
     const [quoteDetailOpen, setQuoteDetailOpen] = useState(false);
 
     const organizationName = useOrganizationName();
-    const presentation = statusPresentation(wasteRequest, organizationName);
+    const presentation = statusPresentation(wasteRequest, organizationName, terms);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
     const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 
@@ -101,7 +103,7 @@ export function PortalDetailDesktop({
                     <WasteRequestOverdueBadge overdue={wasteRequest.overdue} requiresTransport={wasteRequest.requiresTransport} />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                    {wasteSummary(wasteRequest)} · Radicada el{' '}
+                    {wasteSummary(wasteRequest, terms)} · Radicada el{' '}
                     {portalDate.format(new Date(wasteRequest.submittedAt))}
                 </p>
             </div>
@@ -231,8 +233,8 @@ export function PortalDetailDesktop({
                     )}
 
                     <Section
-                        title="Residuos"
-                        hint="Residuos declarados y la cantidad a tratar."
+                        title={terms.itemsTitle}
+                        hint={terms.itemsDeclaredHint}
                         variant="inline"
                     >
                         <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
@@ -251,8 +253,8 @@ export function PortalDetailDesktop({
                         title="Recolección"
                         hint={
                             wasteRequest.requiresTransport
-                                ? 'Dónde y cuándo recogemos tus residuos.'
-                                : 'Dónde y cuándo entregas tus residuos en planta.'
+                                ? `Dónde y cuándo recogemos tus ${terms.items}.`
+                                : `Dónde y cuándo entregas tus ${terms.items} en planta.`
                         }
                         variant="inline"
                     >

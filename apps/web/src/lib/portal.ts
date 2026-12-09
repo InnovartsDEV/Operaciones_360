@@ -38,13 +38,16 @@ export function newRequestLabel(organizations?: ClientPortalOrganization[]): str
         : 'Nueva solicitud de cotización';
 }
 
-export function wasteSummary(wasteRequest: WasteRequest): string {
+export function wasteSummary(
+    wasteRequest: WasteRequest,
+    terms: { item: string; items: string } = { item: 'residuo', items: 'residuos' },
+): string {
     const labels = wasteRequest.items
         .map((item) => item.wasteType?.name)
         .filter((name): name is string => !!name);
     if (labels.length) return labels.join(' · ');
     const count = wasteRequest.items.length;
-    return `${count} residuo${count === 1 ? '' : 's'}`;
+    return `${count} ${count === 1 ? terms.item : terms.items}`;
 }
 
 export function needsClientResponse(wasteRequest: WasteRequest): boolean {

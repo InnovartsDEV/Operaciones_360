@@ -4,6 +4,7 @@ import { formatWeightKg } from '../../../../lib/weighing';
 import { shouldShowWasteRequestProgress } from '../../orders/lib/waste-request-progress';
 import { WasteRequestProgressBar } from '../../orders/components/WasteRequestProgressSection';
 import { Section } from './PortalDetailParts';
+import { usePortalTerms } from '../lib/portal-terms';
 
 const percentFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
 
@@ -14,13 +15,14 @@ export function PortalProgressSection({
     wasteRequest: WasteRequest;
     variant?: 'card' | 'inline';
 }) {
+    const terms = usePortalTerms();
     const progress = wasteRequest.progress;
     if (!progress || !shouldShowWasteRequestProgress(wasteRequest) || progress.deliveredKg <= 0) return null;
     const known = progress.requestedKg !== null;
     const items = progress.items.filter((item) => item.deliveredKg > 0 || item.requestedKg !== null);
 
     return (
-        <Section title="Avance" hint="Kilos de tus residuos pesados en el Parque Ambiental." variant={variant}>
+        <Section title="Avance" hint={`Kilos de tus ${terms.items} pesados ${terms.siteIn}.`} variant={variant}>
             <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                     <span className="font-medium text-foreground tabular-nums">
@@ -47,7 +49,7 @@ export function PortalProgressSection({
                     <ul className="flex flex-col divide-y divide-border text-sm">
                         {items.map((item) => (
                             <li key={item.itemId} className="flex items-baseline justify-between gap-3 py-1.5">
-                                <span className="text-foreground">{item.wasteTypeName ?? 'Residuo'}</span>
+                                <span className="text-foreground">{item.wasteTypeName ?? terms.itemTitle}</span>
                                 <span className="text-right tabular-nums text-muted-foreground">
                                     <span className="font-medium text-foreground">{formatWeightKg(item.deliveredKg)}</span>
                                     {item.requestedKg !== null ? ` / ${formatWeightKg(item.requestedKg)}` : ''}
@@ -56,7 +58,7 @@ export function PortalProgressSection({
                         ))}
                         {progress.otherKg > 0 && (
                             <li className="flex items-baseline justify-between gap-3 py-1.5">
-                                <span className="text-foreground">Otros residuos</span>
+                                <span className="text-foreground">Otros {terms.items}</span>
                                 <span className="font-medium tabular-nums text-foreground">
                                     {formatWeightKg(progress.otherKg)}
                                 </span>

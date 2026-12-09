@@ -8,6 +8,7 @@ import type {
 } from '@repo/shared';
 import { AlarmClock, AlertTriangle, CheckCircle2, Clock, FileText, Truck, XCircle } from 'lucide-react';
 import { formatWeightKg } from '../../../../lib/weighing';
+import { WASTE_PORTAL_TERMS, type PortalTerms } from './portal-terms';
 
 export type LabeledRow = { label: string; value: string };
 
@@ -43,7 +44,11 @@ export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
     destructive: 'bg-destructive/12 text-destructive',
 };
 
-export function statusPresentation(wasteRequest: WasteRequest, organizationName = 'la empresa'): StatusPresentation {
+export function statusPresentation(
+    wasteRequest: WasteRequest,
+    organizationName = 'la empresa',
+    terms: PortalTerms = WASTE_PORTAL_TERMS,
+): StatusPresentation {
     if (wasteRequest.overdue) {
         return {
             icon: AlarmClock,
@@ -76,7 +81,7 @@ export function statusPresentation(wasteRequest: WasteRequest, organizationName 
         return {
             icon: Clock,
             heading: 'Estamos programando la siguiente recolección',
-            description: 'Ya pesamos parte de tus residuos. Pronto te confirmaremos el siguiente vehículo.',
+            description: `Ya pesamos parte de tus ${terms.items}. Pronto te confirmaremos el siguiente vehículo.`,
             tone: 'primary',
         };
     }
@@ -135,7 +140,7 @@ export function statusPresentation(wasteRequest: WasteRequest, organizationName 
                               ? ` de ${formatWeightKg(wasteRequest.progress.requestedKg)}`
                               : ''
                       } pesados en planta. Te avisaremos cuando el servicio se complete.`
-                    : 'Ya pesamos parte de tus residuos en planta. Te avisaremos cuando el servicio se complete.',
+                    : `Ya pesamos parte de tus ${terms.items} en planta. Te avisaremos cuando el servicio se complete.`,
             tone: 'primary',
         },
         PENDIENTE_CREACION_SIESA: {

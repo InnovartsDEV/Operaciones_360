@@ -14,6 +14,7 @@ import { DataTable } from '../../../../components/data-table';
 import { RowActions } from '../../../../components/row-actions';
 import { Badge } from '../../../../components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../components/ui/tooltip';
+import { usePortalTerms } from '../lib/portal-terms';
 
 const dateTimeFormatter = new Intl.DateTimeFormat('es-CO', {
     dateStyle: 'short',
@@ -86,12 +87,12 @@ function emptyWeightBadge(row: ClientWeighingReportRow): string | null {
     return row.netWeightMethod === 'ENTRADA_TARA' ? 'Tara registrada' : 'Pesado a la salida';
 }
 
-function netWeightBadge(row: ClientWeighingReportRow): { label: string; hint: string } | null {
+function netWeightBadge(row: ClientWeighingReportRow, items: string): { label: string; hint: string } | null {
     if (row.netWeight === null) return null;
     if (row.sharedTrip) {
         return {
             label: 'Tu parte del viaje',
-            hint: 'El vehículo trajo residuos de varios clientes: el neto del tiquete se reparte en proporción a lo declarado por cada uno.',
+            hint: `El vehículo trajo ${items} de varios clientes: el neto del tiquete se reparte en proporción a lo declarado por cada uno.`,
         };
     }
     return row.netWeightMethod === 'ENTRADA_TARA'
@@ -115,6 +116,7 @@ function Difference({ value }: { value: number | null }) {
 }
 
 export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReportRow[] }) {
+    const terms = usePortalTerms();
     const navigate = useNavigate();
 
     const columns = useMemo<ColumnDef<ClientWeighingReportRow>[]>(
@@ -194,9 +196,9 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
             },
             {
                 id: 'waste',
-                header: 'Producto / Residuo',
+                header: terms.reportItemHeader,
                 accessorKey: 'wasteTypeName',
-                meta: { mobileLabel: 'Residuo' },
+                meta: { mobileLabel: terms.itemTitle },
                 cell: ({ row }) => (
                     <div className="flex w-64 flex-col whitespace-normal">
                         <Text value={row.original.wasteTypeName} className="font-medium" />
@@ -216,7 +218,7 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
                 header: () => (
                     <HintHeader
                         label="Cantidad solicitada"
-                        hint="Kilos declarados para este ticket: lo informado por el conductor o, si no hay, lo que pediste en la solicitud. Si el ticket trae varios residuos, es la suma."
+                        hint={`Kilos declarados para este ticket: lo informado por el conductor o, si no hay, lo que pediste en la solicitud. Si el ticket trae varios ${terms.items}, es la suma.`}
                     />
                 ),
                 accessorFn: (row) => row.requestedKg ?? -1,
@@ -251,13 +253,13 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
                 header: () => (
                     <HintHeader
                         label="Peso neto recibido"
-                        hint="Peso lleno menos peso vacío: lo que realmente descargaste. Coincide con el neto del tiquete, salvo cuando el vehículo trajo residuos de otros clientes (ahí ves solo tu parte)."
+                        hint={`Peso lleno menos peso vacío: lo que realmente descargaste. Coincide con el neto del tiquete, salvo cuando el vehículo trajo ${terms.items} de otros clientes (ahí ves solo tu parte).`}
                     />
                 ),
                 accessorFn: (row) => row.netWeight ?? -1,
                 meta: { mobileLabel: 'Neto recibido' },
                 cell: ({ row }) => {
-                    const badge = netWeightBadge(row.original);
+                    const badge = netWeightBadge(row.original, terms.items);
                     return <KgWithBadge value={row.original.netWeight} badge={badge?.label ?? null} hint={badge?.hint} />;
                 },
             },
@@ -309,7 +311,7 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
                 ),
             },
         ],
-        [navigate],
+        [navigate, terms],
     );
 
     return (

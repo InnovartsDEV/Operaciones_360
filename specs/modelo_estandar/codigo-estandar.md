@@ -421,7 +421,7 @@ En las acciones de fila, el aporte da la etiqueta, el ícono, cuándo se muestra
 | K7-D | ¿`reports` a `pom/orders`, y selectores de ítem y Lugares a `tms` (C6.7a)? | **Sí.** No son de residuos; el nombre engaña |
 
 
-### 3.10 Diseño de C6.8, textos de residuos en empresas sin Residuos (M5) (2026-12-09, aprobado: K8-A a K8-D sí)
+### 3.10 Diseño de C6.8, textos de residuos en empresas sin Residuos (M5) (2026-12-09, aprobado: K8-A a K8-D sí; hecho, TRASPASO item 77: además, sin Residuos el asistente del portal deja de pedir campos de residuos y el menú del portal oculta Generadores e Informes)
 
 **Regla:** con `WASTE` prendido, cada texto queda exactamente como hoy, así que BIOGER no ve ningún cambio. Sin `WASTE`, se usa el texto genérico de `lib/business-terms.ts` ("producto", "lugar", "solicitud"). Se agregan los términos que falten y no se inventa otro mecanismo.
 

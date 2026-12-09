@@ -29,6 +29,7 @@ import {
     WasteRequestStatusBadge,
 } from '../../orders/components/waste-request-status-badge';
 import { PortalRequestDocumentsDialog } from './PortalRequestDocumentsDialog';
+import { usePortalTerms } from '../lib/portal-terms';
 
 type PortalStatusFilter = WasteRequestDisplayStatus | 'TODAS';
 
@@ -93,6 +94,7 @@ function AuthorizationCheck({
 }
 
 export function PortalRequestsTable({ requests }: { requests: WasteRequest[] }) {
+    const terms = usePortalTerms();
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState<PortalStatusFilter>('TODAS');
@@ -276,7 +278,7 @@ export function PortalRequestsTable({ requests }: { requests: WasteRequest[] }) 
                             <Input
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Buscar por folio, documento, RUT o residuo"
+                                placeholder={`Buscar por folio, documento, RUT o ${terms.item}`}
                                 aria-label="Buscar solicitudes"
                                 className="pl-8"
                             />
