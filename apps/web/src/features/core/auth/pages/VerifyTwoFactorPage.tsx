@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { authClient } from '../../../../lib/auth-client';
 import { sessionQueryKey, sessionQueryOptions } from '../../../../lib/session';
 import { externalHomePath } from '../../../../lib/roles';
-import { resolvePostLoginPath } from '../../../../lib/organization';
+import { resetUserScopedCache, resolvePostLoginPath } from '../../../../lib/organization';
 import { fadeUp } from '../../../../lib/motion';
 import { AuthLayout } from '../../../../components/AuthLayout';
 import { Input } from '../../../../components/ui/input';
@@ -26,6 +26,7 @@ export function VerifyTwoFactorPage() {
             if (error) throw error;
         },
         onSuccess: async () => {
+            await resetUserScopedCache(queryClient);
             await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
             const session = await queryClient.ensureQueryData(sessionQueryOptions());
             const destination =
