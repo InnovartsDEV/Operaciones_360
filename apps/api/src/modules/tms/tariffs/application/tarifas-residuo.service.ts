@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { TariffStatus } from '@prisma/client';
 import type {
@@ -13,27 +14,38 @@ import type {
 } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { ClientsService } from '../../clients/application/clients.service';
 import {
   TARIFA_RESIDUO_REPOSITORY,
   type TarifaResiduoRepositoryPort,
   type TarifaResiduoSelectableFilter,
 } from '../domain/ports/tarifa-residuo.repository.port';
+import {
+  TARIFF_ITEM_RULES,
+  type TariffItemRulesPort,
+} from '../domain/ports/tariff-item-rules.port';
+import { NEUTRAL_TARIFF_ITEM_RULES } from '../domain/neutral-tariff-item-rules';
 
 const MAX_LIMIT = 500;
 
 @Injectable()
 export class TarifasResiduoService {
+  private readonly rules: TariffItemRulesPort;
+
   constructor(
     @Inject(TARIFA_RESIDUO_REPOSITORY)
     private readonly repository: TarifaResiduoRepositoryPort,
     private readonly clientsService: ClientsService,
     private readonly prisma: PrismaService,
-  ) {}
+    @Optional()
+    @Inject(TARIFF_ITEM_RULES)
+    rules?: TariffItemRulesPort,
+  ) {
+    this.rules = rules ?? NEUTRAL_TARIFF_ITEM_RULES;
+  }
 
   async create(organizationId: string, input: CreateTarifaResiduo) {
-    const dto = await this.scopeTreatment(organizationId, input, true);
+    const dto = await this.rules.scopeTreatment(organizationId, input, true);
     await this.assertUniqueName(organizationId, dto.name);
     await this.assertValidReferences(
       organizationId,
@@ -76,7 +88,7 @@ export class TarifasResiduoService {
   }
 
   async update(id: string, organizationId: string, input: UpdateTarifaResiduo) {
-    const dto = await this.scopeTreatment(organizationId, input, false);
+    const dto = await this.rules.scopeTreatment(organizationId, input, false);
     const existing = await this.findOwned(id, organizationId);
     if (dto.name) {
       await this.assertUniqueName(organizationId, dto.name, id);
@@ -172,18 +184,6 @@ export class TarifasResiduoService {
     }
   }
 
-  private async scopeTreatment<
-    T extends { tratamientoId?: string | null | undefined },
-  >(organizationId: string, dto: T, isNew: boolean): Promise<T> {
-    if (!(await isModuleEnabled(this.prisma, organizationId, 'WASTE'))) {
-      return { ...dto, tratamientoId: undefined };
-    }
-    if (isNew && !dto.tratamientoId) {
-      throw new BadRequestException('Seleccione un tratamiento.');
-    }
-    return dto;
-  }
-
   private async assertUniqueCombination(
     organizationId: string,
     wasteTypeId: string,
@@ -218,11 +218,8 @@ export class TarifasResiduoService {
         select: { id: true },
       }),
       tratamientoId
-        ? this.prisma.wasteTreatment.findFirst({
-            where: { id: tratamientoId, organizationId, deletedAt: null },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
+        ? this.rules.treatmentExists(organizationId, tratamientoId)
+        : Promise.resolve(false),
       this.prisma.parameter.findFirst({
         where: {
           id: measurementUnitId,
@@ -245,11 +242,7 @@ export class TarifasResiduoService {
       throw new BadRequestException('Unidad de medida no válida.');
     }
     if (!tratamientoId) return;
-    const pair = await this.prisma.wasteTreatmentRule.findUnique({
-      where: { tratamientoId_wasteTypeId: { tratamientoId, wasteTypeId } },
-      select: { id: true },
-    });
-    if (!pair) {
+    if (!(await this.rules.treatmentAppliesTo(tratamientoId, wasteTypeId))) {
       throw new BadRequestException(
         'El tratamiento no está asociado al tipo de residuo seleccionado.',
       );
