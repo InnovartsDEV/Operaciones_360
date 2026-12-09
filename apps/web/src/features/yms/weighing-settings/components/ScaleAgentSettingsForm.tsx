@@ -3,16 +3,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { scaleAgentSettingsSchema, type ScaleAgentSettings } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import type { ApiError } from '../../lib/api-client';
-import { updateWeighingSettings, weighingSettingsQueryKey, weighingSettingsQueryOptions } from '../../lib/weighing';
-import { useOnlineStatus } from '../../hooks/use-online-status';
-import { Alert, AlertDescription } from '../ui/alert';
-import { Button } from '../ui/button';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Skeleton } from '../ui/skeleton';
-import { Textarea } from '../ui/textarea';
+import type { ApiError } from '../../../../lib/api-client';
+import { updateWeighingSettings, weighingSettingsQueryKey, weighingSettingsQueryOptions } from '../../../../lib/weighing';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
+import { Button } from '../../../../components/ui/button';
+import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Skeleton } from '../../../../components/ui/skeleton';
+import { Textarea } from '../../../../components/ui/textarea';
 
 export function ScaleAgentSettingsForm({ onDone }: { onDone: () => void }) {
     const { data: settings, isPending } = useQuery(weighingSettingsQueryOptions());

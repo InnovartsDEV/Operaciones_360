@@ -23,13 +23,13 @@ import {
     SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../lib/api-client';
-import { usePermissions } from '../lib/permissions';
-import { formatDateOnly } from '../lib/date-only';
-import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
-import { useWasteTypesByIds } from '../lib/waste-types';
-import { useDrivers, useVehicle } from '../features/tms/scheduling';
-import { STALE } from '../lib/query-config';
+import { apiClient, ApiError } from '../../../../lib/api-client';
+import { usePermissions } from '../../../../lib/permissions';
+import { formatDateOnly } from '../../../../lib/date-only';
+import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../../../../lib/waste-request-catalogs';
+import { useWasteTypesByIds } from '../../../../lib/waste-types';
+import { useDrivers, useVehicle } from '../../../tms/scheduling';
+import { STALE } from '../../../../lib/query-config';
 import {
     formatNetWeightMethod,
     formatWeighingTime,
@@ -41,38 +41,38 @@ import {
     weighingKeys,
     weighingTripsQueryOptions,
     type WeighingTripFilters,
-} from '../lib/weighing';
-import { rowFade, rowStagger } from '../lib/motion';
-import { ParkEntryTypeBadges } from './park-entry-type-badge';
-import { DisposalTripStatusBadge, UnloadPendingBadge } from './disposal-trip-status-badge';
+} from '../../../../lib/weighing';
+import { rowFade, rowStagger } from '../../../../lib/motion';
+import { ParkEntryTypeBadges } from '../../../../components/park-entry-type-badge';
+import { DisposalTripStatusBadge, UnloadPendingBadge } from '../../../../components/disposal-trip-status-badge';
 import { presentTicket } from '../lib/weighing-ticket';
-import { tripEvidencePhotoUrl, useTripEvidence } from '../lib/collection-evidence';
-import { CollectionEvidenceDetails } from './CollectionEvidenceDetails';
-import { PlateLookupPanel } from './PlateLookupPanel';
-import { WeighingEntryForm } from './forms/WeighingEntryForm';
-import { WeighingExitForm } from './forms/WeighingExitForm';
-import { WeighingAllocationForm } from './forms/WeighingAllocationForm';
-import { WeighingExportDialog } from './forms/WeighingExportDialog';
-import { WeighingUnloadConfirmDialog } from './forms/WeighingUnloadConfirmDialog';
-import { scalesQueryKey } from './forms/ScaleForm';
-import { treatmentsQueryKey } from './forms/TreatmentForm';
-import { MotionTableBody, MotionTableRow } from './motion-table';
-import { DesktopOnly, RecordCard, RecordCardList } from './record-card';
-import { OfflineOrSkeleton } from './pwa/OfflineOrSkeleton';
+import { tripEvidencePhotoUrl, useTripEvidence } from '../../../../lib/collection-evidence';
+import { CollectionEvidenceDetails } from '../../../../components/CollectionEvidenceDetails';
+import { PlateLookupPanel } from '../../../../components/PlateLookupPanel';
+import { WeighingEntryForm } from './WeighingEntryForm';
+import { WeighingExitForm } from './WeighingExitForm';
+import { WeighingAllocationForm } from './WeighingAllocationForm';
+import { WeighingExportDialog } from './WeighingExportDialog';
+import { WeighingUnloadConfirmDialog } from './WeighingUnloadConfirmDialog';
+import { scalesQueryKey } from '../../scales/components/ScaleForm';
+import { treatmentsQueryKey } from '../../../../components/forms/TreatmentForm';
+import { MotionTableBody, MotionTableRow } from '../../../../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../../../../components/record-card';
+import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { TruckDustAnimation } from './TruckDustAnimation';
-import { Badge } from './ui/badge';
-import { Alert, AlertDescription } from './ui/alert';
-import { Button } from './ui/button';
-import { DatePicker } from './ui/date-picker';
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Skeleton } from './ui/skeleton';
-import { Table, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { RowActions } from './row-actions';
-import { useOnlineStatus } from '../hooks/use-online-status';
+import { Badge } from '../../../../components/ui/badge';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
+import { Button } from '../../../../components/ui/button';
+import { DatePicker } from '../../../../components/ui/date-picker';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
+import { Skeleton } from '../../../../components/ui/skeleton';
+import { Table, TableCell, TableHead, TableHeader, TableRow } from '../../../../components/ui/table';
+import { RowActions } from '../../../../components/row-actions';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
 const ALL_STATUSES = 'all';
 

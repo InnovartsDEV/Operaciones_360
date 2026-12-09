@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 
 export function WeighingDialogFrame({
     title,

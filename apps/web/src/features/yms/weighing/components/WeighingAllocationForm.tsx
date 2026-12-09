@@ -8,15 +8,15 @@ import {
     type DisposalTrip,
 } from '@repo/shared';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { formatDateOnly } from '../../lib/date-only';
-import { formatWeightKg, weighingKeys } from '../../lib/weighing';
-import { useWasteTypesByIds } from '../../lib/waste-types';
-import { useOnlineStatus } from '../../hooks/use-online-status';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Textarea } from '../ui/textarea';
+import { apiClient, ApiError } from '../../../../lib/api-client';
+import { formatDateOnly } from '../../../../lib/date-only';
+import { formatWeightKg, weighingKeys } from '../../../../lib/weighing';
+import { useWasteTypesByIds } from '../../../../lib/waste-types';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { Button } from '../../../../components/ui/button';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Textarea } from '../../../../components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
 import { OnlineButton } from '@/components/OnlineButton';

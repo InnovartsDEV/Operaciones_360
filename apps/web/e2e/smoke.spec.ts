@@ -33,6 +33,8 @@ const ADMIN_PAGES = [
   '/roles',
   '/route-schedule',
   '/scales',
+  '/scales?tab=scales',
+  '/scales?tab=weighing',
   '/settings/security',
   '/system-settings',
   '/tariffs',

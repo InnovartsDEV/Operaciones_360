@@ -3,14 +3,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Scale, CreateScale } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Checkbox } from '../ui/checkbox';
-import { Alert, AlertDescription } from '../ui/alert';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { useOnlineStatus } from '../../hooks/use-online-status';
+import { apiClient, ApiError } from '../../../../lib/api-client';
+import { Button } from '../../../../components/ui/button';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Checkbox } from '../../../../components/ui/checkbox';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
 export const scalesQueryKey = ['scales'] as const;
 

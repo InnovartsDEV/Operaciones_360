@@ -1,11 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, type ChangeEvent, type ReactNode } from 'react';
 import { formatWeightInput, parseWeightInput, type Scale } from '@repo/shared';
-import { formatWeightKg } from '../../lib/weighing';
+import { formatWeightKg } from '../../../../lib/weighing';
 import { Radio } from 'lucide-react';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { Button } from '../../../../components/ui/button';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 
 export function FieldError({ id, message }: { id: string; message: string | null }) {
     if (!message) return null;

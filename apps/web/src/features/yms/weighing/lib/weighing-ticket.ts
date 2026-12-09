@@ -1,7 +1,7 @@
 import type { DisposalTripTicketStage } from '@repo/shared';
 import { toast } from 'sonner';
-import { ApiError, OFFLINE_MESSAGE } from './api-client';
-import { translateApiMessage } from './i18n-errors';
+import { ApiError, OFFLINE_MESSAGE } from '../../../../lib/api-client';
+import { translateApiMessage } from '../../../../lib/i18n-errors';
 
 const BLOB_URL_LIFETIME_MS = 5 * 60 * 1000;
 

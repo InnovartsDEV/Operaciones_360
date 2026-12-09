@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { ApiError } from '../../lib/api-client';
-import { confirmTripUnload, formatWeightKg, weighingKeys } from '../../lib/weighing';
+import type { ApiError } from '../../../../lib/api-client';
+import { confirmTripUnload, formatWeightKg, weighingKeys } from '../../../../lib/weighing';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -11,7 +11,7 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-} from '../ui/alert-dialog';
+} from '../../../../components/ui/alert-dialog';
 
 export function WeighingUnloadConfirmDialog({
     trip,

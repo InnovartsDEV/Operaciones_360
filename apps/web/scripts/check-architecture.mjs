@@ -18,11 +18,10 @@ const ALLOWED = {
 
 const EXCEPTIONS = [
   'components/WasteRequestVehiclesSection -> features/tms/scheduling',
-  'components/WeighingTab -> features/tms/scheduling',
   'components/forms -> features/tms/scheduling',
 ];
 
-const MAX_EXCEPTIONS = 3;
+const MAX_EXCEPTIONS = 2;
 
 const IMPORT = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 const EXTENSIONS = ['.ts', '.tsx'];

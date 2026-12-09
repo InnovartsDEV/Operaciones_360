@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Power, PowerOff } from 'lucide-react';
 import { toast } from 'sonner';
-import type { ApiError } from '../lib/api-client';
-import { usePermissions } from '../lib/permissions';
-import { updateWeighingSettings, weighingSettingsQueryKey, weighingSettingsQueryOptions } from '../lib/weighing';
-import { useOnlineStatus } from '../hooks/use-online-status';
-import { cn } from '../lib/utils';
-import { Button } from './ui/button';
-import { Skeleton } from './ui/skeleton';
+import type { ApiError } from '../../../../lib/api-client';
+import { usePermissions } from '../../../../lib/permissions';
+import { updateWeighingSettings, weighingSettingsQueryKey, weighingSettingsQueryOptions } from '../../../../lib/weighing';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { cn } from '../../../../lib/utils';
+import { Button } from '../../../../components/ui/button';
+import { Skeleton } from '../../../../components/ui/skeleton';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -18,7 +18,7 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-} from './ui/alert-dialog';
+} from '../../../../components/ui/alert-dialog';
 
 export function WeighingActivationPanel() {
     const queryClient = useQueryClient();
