@@ -131,7 +131,7 @@ export class ClientTools implements AiToolCollection {
           },
           numeroDocumento: {
             type: 'string',
-            description: 'Número de documento sin dígito de verificación',
+            description: 'Número de identificación sin dígito de verificación',
           },
           direccion: { type: 'string', description: 'Dirección' },
           telefono: { type: 'string', description: 'Teléfono' },

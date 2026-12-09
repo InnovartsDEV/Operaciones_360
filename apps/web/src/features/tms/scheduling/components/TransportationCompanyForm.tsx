@@ -262,7 +262,7 @@ export function TransportationCompanyForm({
                             )}
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="company-number-document">Número de documento</Label>
+                            <Label htmlFor="company-number-document">Número de identificación</Label>
                             <Input
                                 id="company-number-document"
                                 required

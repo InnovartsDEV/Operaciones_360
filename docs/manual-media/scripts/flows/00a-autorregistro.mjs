@@ -23,7 +23,7 @@ await run('00a-autorregistro', {}, async ({ page, goto, shot, snapshot }) => {
   if (STOP === 'form') return void (await snapshot('form'));
   const type = async (label, value) => page.getByLabel(label, { exact: true }).pressSequentially(value, { delay: 25 });
   await type('Razón social o nombre', NUEVO.name);
-  await type('NIT o número de documento', NUEVO.documentNumber);
+  await type('NIT o número de identificación', NUEVO.documentNumber);
   await type('Persona de contacto (opcional)', NUEVO.contact);
   await type('Correo electrónico', NUEVO.email);
   await type('Teléfono', NUEVO.phone);

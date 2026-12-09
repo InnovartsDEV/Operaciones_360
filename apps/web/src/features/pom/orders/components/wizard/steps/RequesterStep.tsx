@@ -92,7 +92,7 @@ export const RequesterStep = memo(function RequesterStep({
                         </Select>
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="wrw-document-number">Número de documento</Label>
+                        <Label htmlFor="wrw-document-number">Número de identificación</Label>
                         <div className="relative">
                             <Input
                                 id="wrw-document-number"

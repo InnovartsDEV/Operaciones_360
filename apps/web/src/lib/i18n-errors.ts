@@ -74,7 +74,7 @@ const AUTH_ERROR_CODE_MAP: Record<string, string> = {
 
 const FIELD_LABELS: Record<string, string> = {
   requesterDocumentTypeId: "Tipo de documento",
-  requesterDocumentNumber: "Número de documento",
+  requesterDocumentNumber: "Número de identificación",
   requesterRut: "RUT",
   requesterName: "Razón social o nombre",
   requesterEmail: "Correo del solicitante",
@@ -118,7 +118,7 @@ const FIELD_LABELS: Record<string, string> = {
   driverName: "Nombre del conductor",
   pickupDate: "Fecha de recolección",
   serviceDate: "Fecha",
-  documentNumber: "Número de documento",
+  documentNumber: "Número de identificación",
   documentKind: "Tipo de documento",
   expiresAt: "Fecha de vencimiento",
   crewConfirmed: "Tripulación",

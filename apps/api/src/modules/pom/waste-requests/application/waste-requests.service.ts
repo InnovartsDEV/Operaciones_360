@@ -157,7 +157,7 @@ const CSV_HEADER = [
   'Estado',
   'Canal',
   'Tipo de documento',
-  'Número de documento',
+  'Número de identificación',
   'RUT',
   'Nombre',
   'Correo',

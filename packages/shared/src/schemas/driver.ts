@@ -39,7 +39,7 @@ function refineDriverDocumentNumber(
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['numberDocument'],
-            message: 'Número de documento inválido para el tipo seleccionado',
+            message: 'Número de identificación inválido para el tipo seleccionado',
         });
     }
 }

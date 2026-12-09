@@ -45,7 +45,7 @@ const requiredText = (label: string) => z.string().min(1, `${label} es obligator
 const transportationCompanyBaseSchema = z.object({
     name: requiredText('El nombre'),
     typeDocument: z.enum(transportationCompanyDocumentTypes, { message: 'Selecciona un tipo de documento' }),
-    numberDocument: requiredText('El número de documento'),
+    numberDocument: requiredText('El número de identificación'),
     country: requiredText('El país'),
     deparment: requiredText('El departamento'),
     city: requiredText('La ciudad'),
@@ -68,7 +68,7 @@ function refineDocumentNumber(
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['numberDocument'],
-            message: 'Número de documento inválido para el tipo seleccionado',
+            message: 'Número de identificación inválido para el tipo seleccionado',
         });
     }
 }

@@ -129,7 +129,7 @@ export function GeneratorForm({
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="generator-document-number">
-                            Número de documento<span className="text-destructive"> *</span>
+                            Número de identificación<span className="text-destructive"> *</span>
                         </Label>
                         <Input
                             id="generator-document-number"

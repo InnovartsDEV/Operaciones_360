@@ -13,7 +13,7 @@ export function normalizeGeneratorDocument(documentTypeCode: string | null | und
 export const createGeneratorSchema = z.object({
     name: z.string().trim().min(1, 'Ingresa el nombre o razón social del generador.').max(200),
     documentTypeId: z.string().min(1, 'Selecciona el tipo de documento.'),
-    documentNumber: z.string().trim().min(1, 'Ingresa el número de documento.').max(50),
+    documentNumber: z.string().trim().min(1, 'Ingresa el número de identificación.').max(50),
 });
 export type CreateGenerator = z.infer<typeof createGeneratorSchema>;
 

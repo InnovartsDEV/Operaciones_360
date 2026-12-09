@@ -127,7 +127,7 @@ export function ClientRegisterForm({ slug, organizationName }: { slug?: string; 
 
             <motion.form variants={fadeUp} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 {field('name', 'Razón social o nombre', { autoComplete: 'organization', required: true })}
-                {field('documentNumber', 'NIT o número de documento', {
+                {field('documentNumber', 'NIT o número de identificación', {
                     autoComplete: 'off',
                     inputMode: 'text',
                     required: true,

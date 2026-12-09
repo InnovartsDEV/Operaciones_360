@@ -513,7 +513,7 @@ export function WasteRequestDetail({
                                         NIT_DOCUMENT_TYPE_CODE && (
                                         <DetailRow label="NIT" value={wasteRequest.requesterDocumentNumber} />
                                     )}
-                                    <DetailRow label="Número de documento" value={wasteRequest.requesterDocumentNumber} />
+                                    <DetailRow label="Número de identificación" value={wasteRequest.requesterDocumentNumber} />
                                     {wasteRequest.requesterRut && (
                                         <DetailRow label="RUT" value={wasteRequest.requesterRut} />
                                     )}

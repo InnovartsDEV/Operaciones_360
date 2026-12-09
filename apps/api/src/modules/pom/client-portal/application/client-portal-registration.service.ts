@@ -71,7 +71,7 @@ export class ClientPortalRegistrationService {
     const document = dto.documentNumber.trim();
     const documentNumber = normalizeDocumentNumber(document);
     if (!documentNumber) {
-      throw new BadRequestException('Número de documento inválido.');
+      throw new BadRequestException('Número de identificación inválido.');
     }
 
     const existingClient = await this.prisma.client.findFirst({

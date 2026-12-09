@@ -145,7 +145,7 @@ export function ClientDriverForm({
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="client-driver-number-document">
-                            Número de documento<span className="text-destructive"> *</span>
+                            Número de identificación<span className="text-destructive"> *</span>
                         </Label>
                         <Input
                             id="client-driver-number-document"

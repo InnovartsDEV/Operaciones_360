@@ -192,7 +192,7 @@ export function DriverForm({
                             )}
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="driver-number-document">Número de documento</Label>
+                            <Label htmlFor="driver-number-document">Número de identificación</Label>
                             <Input
                                 id="driver-number-document"
                                 required

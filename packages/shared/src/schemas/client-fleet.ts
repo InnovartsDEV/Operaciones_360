@@ -53,7 +53,7 @@ function refineClientDriverDocument(
         ctx.addIssue({
             code: 'custom',
             path: ['numberDocument'],
-            message: 'Número de documento inválido para el tipo seleccionado',
+            message: 'Número de identificación inválido para el tipo seleccionado',
         });
     }
 }
@@ -62,7 +62,7 @@ const clientDriverFieldsSchema = z.object({
     name: z.string().trim().min(1, 'El nombre es obligatorio.').max(150),
     phone: z.string().trim().max(30).nullish(),
     typeDocument: z.enum(driverDocumentTypes, { message: 'Selecciona un tipo de documento' }),
-    numberDocument: z.string().trim().min(1, 'El número de documento es obligatorio.'),
+    numberDocument: z.string().trim().min(1, 'El número de identificación es obligatorio.'),
 });
 
 export const createClientDriverSchema = clientDriverFieldsSchema.superRefine(refineClientDriverDocument);
