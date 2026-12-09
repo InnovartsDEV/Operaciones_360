@@ -421,6 +421,39 @@ En las acciones de fila, el aporte da la etiqueta, el ícono, cuándo se muestra
 | K7-D | ¿`reports` a `pom/orders`, y selectores de ítem y Lugares a `tms` (C6.7a)? | **Sí.** No son de residuos; el nombre engaña |
 
 
+### 3.10 Diseño de C6.8, textos de residuos en empresas sin Residuos (M5) (2026-12-09, aprobado: K8-A a K8-D sí)
+
+**Regla:** con `WASTE` prendido, cada texto queda exactamente como hoy, así que BIOGER no ve ningún cambio. Sin `WASTE`, se usa el texto genérico de `lib/business-terms.ts` ("producto", "lugar", "solicitud"). Se agregan los términos que falten y no se inventa otro mecanismo.
+
+**Inventario:**
+
+| Dónde | Textos con "residuo" | Cómo sabe si hay Residuos |
+|---|---|---|
+| Tarifas por cliente (`tms/clients/components/ClientTariffsForm.tsx`) | Título y descripción de la sección ("Tarifas de residuo", "según residuo, tratamiento…") | `useBusinessTerms` (admin) |
+| Selector de ítem (`tms/items/components/WasteTypeCombobox.tsx`) | Etiqueta, marcador, "Cargando…", "Buscar…" (4) | En programación (tms) y báscula (yms), `useBusinessTerms`. En el portal del conductor no lo sabe (ver K8-A) |
+| Asistente (`core/assistant/pages/AssistantPage.tsx`) | 13 mensajes de "Consultando tarifas de residuo…" y similares, el texto de bienvenida ("…tratamientos y solicitudes de residuos") y una sugerencia sobre tratamientos | `useBusinessTerms` (admin) |
+| Portal del cliente (`pom/customer-portal`, `lib/portal.ts`) | 58 textos en 21 archivos: detalle de solicitud, servicios, detalle de servicio, entregas en planta, avance, línea de tiempo, pesajes, informe | No lo sabe: la lista de empresas del portal (`/customer-portal/organizations`) no trae los servicios prendidos |
+| "Parque Ambiental" | 6 textos del portal (avance y línea de tiempo) | Es el nombre del sitio de BIOGER, no un término |
+
+Los mensajes del asistente sobre tratamientos solo salen si la empresa tiene Residuos (esas herramientas son de `waste/`), así que se quedan.
+
+**Fases:** una sola, C6.8, con un commit para el admin (tarifas, selector, asistente) y otro para los portales.
+
+**Cómo se prueba:**
+- Lo de siempre: build, lint, `routeTree.gen.ts` idéntico y humo.
+- Para BIOGER no puede cambiar ningún texto. Se toma el texto visible de cada pantalla tocada antes y después, y debe ser igual.
+- Con terew, las pantallas tocadas no deben decir "residuo". Para el portal del cliente hace falta un cliente de terew con acceso al portal; la prueba lo crea si no existe, como hace con `HUMO-01`.
+
+**Decisiones del dueño:**
+
+| # | Pregunta | Recomendación |
+|---|---|---|
+| K8-A | Los portales del cliente y del conductor no saben si la empresa tiene Residuos. ¿Se agrega `wasteEnabled` a `/customer-portal/organizations` y a `/driver-portal/profile`? Es un cambio pequeño y solo aditivo en la API (el diseño de C6 decía que la API no cambiaba hasta C6.8) | **Sí.** Sin eso, los portales no pueden elegir el texto. Alternativa: dejar los portales para C7 |
+| K8-B | ¿Todo el portal del cliente (58 textos) o solo el detalle de servicio, que es lo que nombraba M5? | **Todo el portal.** Si no, una empresa sin Residuos ve "residuos" en la pantalla siguiente |
+| K8-C | "Parque Ambiental": ¿qué ve una empresa sin Residuos? | **"la planta".** Con Residuos sigue "Parque Ambiental", para que BIOGER no cambie. Que cada empresa ponga el nombre de su sitio queda anotado con la marca por empresa (M1) |
+| K8-D | El asistente le habla de vos al usuario ("Preguntá", "Consultá"); el resto de la app le habla de tú. ¿Se corrige aquí? | **Sí**, es el mismo archivo. Es lo único que cambia también para BIOGER |
+
+
 ## 4. Fases
 
 Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles en cada una: 93+ suites, casos 05 a 40, foto de la API (misma fecha), y BIOGER igual en el navegador.

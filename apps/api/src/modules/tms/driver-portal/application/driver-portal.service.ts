@@ -122,6 +122,7 @@ import {
   type VehicleDeparture,
   type VehicleDepartureRepositoryPort,
 } from '../domain/ports/vehicle-departure.repository.port';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
 
 const DRIVER_NOTIFICATION_TEMPLATES = [
   'sendAssignmentNotice',
@@ -326,6 +327,11 @@ export class DriverPortalService {
     ]);
 
     const branding = parseBranding(organization?.metadata);
+    const wasteEnabled = await isModuleEnabled(
+      this.prisma,
+      driver.organizationId,
+      'WASTE',
+    );
 
     return {
       driver: {
@@ -339,6 +345,7 @@ export class DriverPortalService {
         id: driver.organizationId,
         name: organization?.name ?? '',
         logoUrl: organization?.logo ?? branding.logoUrl,
+        wasteEnabled,
         branding: {
           ...branding,
           logoUrl: organization?.logo ?? branding.logoUrl,

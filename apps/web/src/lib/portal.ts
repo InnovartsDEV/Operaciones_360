@@ -28,6 +28,7 @@ export type ClientPortalOrganization = {
     organizationSlug: string;
     clientId: string | null;
     clientSiesaVerified: boolean;
+    wasteEnabled: boolean;
     branding?: OrganizationBranding | null;
 };
 

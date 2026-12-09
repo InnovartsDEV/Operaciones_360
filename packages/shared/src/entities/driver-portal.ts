@@ -24,6 +24,7 @@ export type DriverProfile = {
         id: string;
         name: string;
         logoUrl: string | null;
+        wasteEnabled: boolean;
         branding: OrganizationBranding;
     };
     route: { id: string; name: string | null } | null;

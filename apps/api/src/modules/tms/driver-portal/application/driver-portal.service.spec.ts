@@ -1060,6 +1060,9 @@ describe('DriverPortalService.getProfile', () => {
     ]);
     Object.assign(prisma, {
       organization: { findUnique: jest.fn().mockResolvedValue(null) },
+      organizationModule: {
+        findMany: jest.fn().mockResolvedValue([{ module: 'WASTE' }]),
+      },
     });
     const locateServices = jest.fn().mockResolvedValue({ candidates: [] });
     Object.assign(service['plannedRouteService'], { locateServices });
@@ -1067,6 +1070,7 @@ describe('DriverPortalService.getProfile', () => {
     const profile = await service.getProfile('u');
 
     expect(profile.kpis).toMatchObject({ assigned: 3, completed: 2 });
+    expect(profile.organization.wasteEnabled).toBe(true);
     expect(locateServices).toHaveBeenCalledWith(ORG, [
       expect.objectContaining({ id: 's-1' }),
       expect.objectContaining({ id: 's-2' }),
