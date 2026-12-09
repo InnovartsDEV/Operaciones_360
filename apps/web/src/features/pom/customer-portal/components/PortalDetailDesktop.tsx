@@ -147,7 +147,7 @@ export function PortalDetailDesktop({
                                     <p className="text-[13px] text-muted-foreground">
                                         {wasteRequest.paymentTerms === 'CREDITO'
                                             ? 'Pago a crédito · sujeto al estudio de crédito de tu empresa.'
-                                            : 'Pago anticipado · el servicio se agenda al confirmar la cotización.'}
+                                            : 'Pago anticipado · Pago antes de la prestación del servicio.'}
                                     </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
