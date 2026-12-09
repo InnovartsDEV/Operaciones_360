@@ -25,7 +25,7 @@ import { UpdateScheduledServicePriorityDto } from './dto/update-scheduled-servic
 import { RecordScheduledServiceResultDto } from './dto/record-scheduled-service-result.dto';
 
 @RequireActiveOrg()
-@Controller(['trip-stops', 'scheduled-services'])
+@Controller('trip-stops')
 export class ScheduledServicesController {
   constructor(
     private readonly scheduledServicesService: ScheduledServicesService,

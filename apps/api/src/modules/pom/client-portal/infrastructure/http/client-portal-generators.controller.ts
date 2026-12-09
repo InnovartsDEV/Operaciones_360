@@ -16,10 +16,7 @@ import { RequiresModule } from '../../../../../common/decorators/requires-module
 
 @Roles(['client'])
 @RequiresModule('CUSTOMER_PORTAL', 'WASTE')
-@Controller([
-  'customer-portal/organizations/:organizationId/generators',
-  'client-portal/organizations/:organizationId/generators',
-])
+@Controller('customer-portal/organizations/:organizationId/generators')
 export class ClientPortalGeneratorsController {
   constructor(private readonly service: ClientPortalGeneratorsService) {}
 

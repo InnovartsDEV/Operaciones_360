@@ -26,7 +26,7 @@ import { ExcludeServiceDto } from './dto/exclude-service.dto';
 import { ReassignVehicleDto } from './dto/reassign-vehicle.dto';
 
 @RequireActiveOrg()
-@Controller(['schedule', 'route-schedule'])
+@Controller('schedule')
 export class RouteScheduleController {
   constructor(
     private readonly routeScheduleService: RouteScheduleService,

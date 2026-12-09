@@ -26,10 +26,7 @@ import { streamFile } from '../../../../../common/http/stream-file';
 
 @RequireActiveOrg()
 @RequiresModule('ORDERS')
-@Controller([
-  'orders/:wasteRequestId/documents',
-  'waste-requests/:wasteRequestId/documents',
-])
+@Controller('orders/:wasteRequestId/documents')
 export class WasteRequestDocumentsController {
   constructor(
     private readonly documentsService: WasteRequestDocumentsService,

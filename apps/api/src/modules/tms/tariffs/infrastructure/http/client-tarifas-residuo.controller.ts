@@ -10,10 +10,7 @@ import { TarifasResiduoService } from '../../application/tarifas-residuo.service
 import { AssignClienteTarifaResiduoDto } from './dto/tarifa.dto';
 
 @RequireActiveOrg()
-@Controller([
-  'clients/:clientId/tariffs/items',
-  'clients/:clientId/tarifas-residuo',
-])
+@Controller('clients/:clientId/tariffs/items')
 export class ClientTarifasResiduoController {
   constructor(private readonly tarifasService: TarifasResiduoService) {}
 

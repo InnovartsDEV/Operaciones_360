@@ -12,10 +12,7 @@ class ClientWeighingReportQueryDto extends createZodDto(
 
 @Roles(['client'])
 @RequiresModule('CUSTOMER_PORTAL', 'WASTE')
-@Controller([
-  'customer-portal/organizations/:organizationId/reports',
-  'client-portal/organizations/:organizationId/reports',
-])
+@Controller('customer-portal/organizations/:organizationId/reports')
 export class ClientPortalReportsController {
   constructor(private readonly service: ClientPortalReportsService) {}
 

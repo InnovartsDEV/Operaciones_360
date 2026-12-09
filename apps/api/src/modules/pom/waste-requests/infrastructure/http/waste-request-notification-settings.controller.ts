@@ -12,10 +12,7 @@ import { RequiresModule } from '../../../../../common/decorators/requires-module
 
 @RequireActiveOrg()
 @RequiresModule('ORDERS')
-@Controller([
-  'orders/notification-settings',
-  'waste-requests/notification-settings',
-])
+@Controller('orders/notification-settings')
 export class WasteRequestNotificationSettingsController {
   constructor(private readonly service: WasteRequestNotificationsService) {}
 

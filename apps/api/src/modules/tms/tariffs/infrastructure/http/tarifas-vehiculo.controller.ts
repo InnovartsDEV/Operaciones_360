@@ -24,7 +24,7 @@ import {
 } from './dto/tarifa.dto';
 
 @RequireActiveOrg()
-@Controller(['tariffs/vehicles', 'tarifas-vehiculo'])
+@Controller('tariffs/vehicles')
 export class TarifasVehiculoController {
   constructor(private readonly tarifasService: TarifasVehiculoService) {}
 
