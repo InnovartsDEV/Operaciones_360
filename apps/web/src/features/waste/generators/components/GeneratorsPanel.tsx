@@ -20,10 +20,10 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { DataTable } from '../../data-table';
-import { RowActions } from '../../row-actions';
-import { GeneratorForm } from './GeneratorForm';
-import { generatorDocumentLabel, generatorKeys, useGenerators } from './generators-api';
+import { DataTable } from '../../../../components/data-table';
+import { RowActions } from '../../../../components/row-actions';
+import { GeneratorForm } from '../../../../components/waste/generators/GeneratorForm';
+import { generatorDocumentLabel, generatorKeys, useGenerators } from '../../../../components/waste/generators/generators-api';
 
 export function GeneratorsPanel({
     basePath,

@@ -24,12 +24,11 @@ const SHARED_WASTE = [
   'components/waste/generators/GeneratorForm.tsx',
   'components/waste/generators/GeneratorMultiSelect.tsx',
   'components/waste/generators/GeneratorSelect.tsx',
-  'components/waste/generators/GeneratorsPanel.tsx',
   'components/waste/generators/generators-api.ts',
   'components/waste/waste-classification-badges.tsx',
 ];
 
-const MAX_SHARED_WASTE = 6;
+const MAX_SHARED_WASTE = 5;
 
 const IMPORT = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 const EXTENSIONS = ['.ts', '.tsx'];

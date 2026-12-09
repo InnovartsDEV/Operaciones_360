@@ -156,7 +156,13 @@ async function ensureRow(request: APIRequestContext, path: string, body: object)
   expect(response.ok(), `crear un registro de prueba en ${path}`).toBeTruthy();
 }
 
-async function expectRowMenu(page: Page, path: string, visible: string[], hidden: string[]) {
+async function expectRowMenu(
+  page: Page,
+  path: string,
+  visible: string[],
+  hidden: string[],
+  options: { sequence?: string[]; open?: { item: string; dialog: RegExp } } = {},
+) {
   await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 });
   await page.getByRole('button', { name: /^Acciones/ }).first().click({ timeout: 30_000 });
   for (const name of visible) {
@@ -164,6 +170,19 @@ async function expectRowMenu(page: Page, path: string, visible: string[], hidden
   }
   for (const name of hidden) {
     await expect(page.getByRole('menuitem', { name }), `${path}: ${name} fuera del menú`).toHaveCount(0);
+  }
+  if (options.sequence) {
+    const labels = (await page.getByRole('menuitem').allInnerTexts()).map((label) => label.trim());
+    const positions = options.sequence.map((name) => labels.indexOf(name));
+    expect(positions, `${path}: orden ${options.sequence.join(' < ')} en ${labels.join(', ')}`).toEqual(
+      [...positions].sort((a, b) => a - b),
+    );
+  }
+  if (options.open) {
+    await page.getByRole('menuitem', { name: options.open.item }).click();
+    await expect(page.getByRole('dialog'), `${path}: ${options.open.item} abre su diálogo`).toContainText(
+      options.open.dialog,
+    );
   }
   await page.keyboard.press('Escape');
 }
@@ -199,8 +218,14 @@ test.describe('admin de la organización con todos los servicios', () => {
       await test.step(path, () => expectPageOpens(page, path));
     }
     await test.step('menús con Residuos y Siesa', async () => {
-      await expectRowMenu(page, '/clients', ['Generadores', 'Estado de cuenta'], []);
-      await expectRowMenu(page, '/disposal-sites', ['Residuos y tratamientos'], []);
+      await expectRowMenu(page, '/clients', ['Generadores', 'Estado de cuenta'], [], {
+        sequence: ['Estado de cuenta', 'Flota', 'Generadores', 'Editar'],
+        open: { item: 'Generadores', dialog: /Generadores de/ },
+      });
+      await expectRowMenu(page, '/disposal-sites', ['Residuos y tratamientos'], [], {
+        sequence: ['Residuos y tratamientos', 'Editar'],
+        open: { item: 'Residuos y tratamientos', dialog: /tratamiento/i },
+      });
     });
   });
 });

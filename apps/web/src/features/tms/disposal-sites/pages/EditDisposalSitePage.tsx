@@ -5,7 +5,7 @@ import { AlertCircle, Factory } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { AppLayout } from '../../../../components/AppLayout';
-import { DisposalSiteForm, disposalSitesQueryKey } from '../../../../components/forms/DisposalSiteForm';
+import { DisposalSiteForm, disposalSitesQueryKey } from '../components/DisposalSiteForm';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';

@@ -2,20 +2,20 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { DisposalSite, DisposalSiteTreatmentLink } from '@repo/shared';
 import { AlertCircle, ArrowRight } from 'lucide-react';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { usePermissions } from '../../lib/permissions';
-import { disposalSitesQueryKey } from './DisposalSiteForm';
-import { Button } from '../ui/button';
-import { Badge } from '../ui/badge';
-import { Skeleton } from '../ui/skeleton';
-import { Alert, AlertDescription } from '../ui/alert';
+import { apiClient, ApiError } from '../../../../lib/api-client';
+import { usePermissions } from '../../../../lib/permissions';
+import { disposalSitesQueryKey } from '../../../tms/disposal-sites/components/DisposalSiteForm';
+import { Button } from '../../../../components/ui/button';
+import { Badge } from '../../../../components/ui/badge';
+import { Skeleton } from '../../../../components/ui/skeleton';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from '../ui/dialog';
+} from '../../../../components/ui/dialog';
 
 export function DisposalSiteTreatmentsDialog({
     site,

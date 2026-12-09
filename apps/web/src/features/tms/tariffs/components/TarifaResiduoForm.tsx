@@ -6,7 +6,7 @@ import { AlertCircle, LandPlot } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { useParametersForType } from '../../../../lib/waste-request-catalogs';
-import { useTreatmentDisposalSiteResolver } from '../../../../lib/disposal-sites';
+import { useTreatmentDisposalSiteResolver } from '../../disposal-sites/lib/disposal-sites';
 import { tarifasResiduoQueryKey } from '../../../../lib/tariffs';
 import { Button } from '../../../../components/ui/button';
 import { WasteTypeSelect } from '../../items/components/WasteTypeSelect';

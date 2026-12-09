@@ -3,16 +3,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, CreateDisposalSite } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { AddressLocationMap } from '../AddressLocationMap';
-import { useBusinessTerms } from '../../lib/business-terms';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Checkbox } from '../ui/checkbox';
-import { Alert, AlertDescription } from '../ui/alert';
-import { useOnlineStatus } from '../../hooks/use-online-status';
-import { disposalSitesQueryKey } from '../../lib/disposal-sites';
+import { apiClient, ApiError } from '../../../../lib/api-client';
+import { AddressLocationMap } from '../../../../components/AddressLocationMap';
+import { useBusinessTerms } from '../../../../lib/business-terms';
+import { Button } from '../../../../components/ui/button';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Checkbox } from '../../../../components/ui/checkbox';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { disposalSitesQueryKey } from '../lib/disposal-sites';
 
 export { disposalSitesQueryKey };
 

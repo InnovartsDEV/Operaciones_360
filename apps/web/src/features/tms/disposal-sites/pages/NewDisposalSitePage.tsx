@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Factory } from 'lucide-react';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { AppLayout } from '../../../../components/AppLayout';
-import { DisposalSiteForm } from '../../../../components/forms/DisposalSiteForm';
+import { DisposalSiteForm } from '../components/DisposalSiteForm';
 
 export function NewDisposalSitePage() {
     const navigate = useNavigate();

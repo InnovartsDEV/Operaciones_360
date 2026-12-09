@@ -350,7 +350,7 @@ Cada módulo usa las mismas carpetas que hoy `features/scheduling`: `api/` (llam
 | K6-D | ¿M5 (textos de residuos) dentro de C6, en su propia fase? | **Sí**, C6.8, después de mover, para no mezclar traslado con cambios de texto |
 | K6-E | ¿Quitar los alias de la API al final de C6? | **Sí** (C6.9). Solo la web los usa; el portal del conductor instalado no los llama |
 
-### 3.9 Diseño de C6.7, residuos e integraciones en la web (2026-12-09, aprobado: K7-A a K7-D sí; C6.7a hecho, TRASPASO item 74: Lugares pasa a C6.7b y `TreatmentForm` se adelanta a C6.7a)
+### 3.9 Diseño de C6.7, residuos e integraciones en la web (2026-12-09, aprobado: K7-A a K7-D sí; C6.7a hecho, TRASPASO item 74: Lugares pasa a C6.7b y `TreatmentForm` se adelanta a C6.7a; C6.7b hecho, item 75: el registro es `extensionPoint(punto).register(aporte)`; paquete inicial +0,72 kB comprimido)
 
 **Qué hay hoy.** Después de C6.6, lo de residuos e integraciones sigue en `components/` y `lib/`. Varias pantallas de otras áreas lo importan:
 

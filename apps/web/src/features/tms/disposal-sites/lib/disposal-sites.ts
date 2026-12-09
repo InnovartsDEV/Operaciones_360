@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { DisposalSite, TreatmentWithWasteTypes } from '@repo/shared';
-import { apiClient } from './api-client';
-import { STALE } from './query-config';
+import { apiClient } from '../../../../lib/api-client';
+import { STALE } from '../../../../lib/query-config';
 
 export const disposalSitesQueryKey = ['disposal-sites'] as const;
 

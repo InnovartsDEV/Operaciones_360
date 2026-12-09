@@ -11,7 +11,7 @@ import { setTreatmentWasteTypesSchema } from '@repo/shared';
 import { AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
-import { disposalSitesQueryKey } from '../../../../lib/disposal-sites';
+import { disposalSitesQueryKey } from '../../../tms/disposal-sites/lib/disposal-sites';
 import { STALE } from '../../../../lib/query-config';
 import { WasteTypeSelect } from '../../../tms/items/components/WasteTypeSelect';
 import { Button } from '../../../../components/ui/button';

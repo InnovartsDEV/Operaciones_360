@@ -3,8 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck, Factory, ShieldCheck } from 'lucide-react';
-import { GeneratorsPanel } from '../../../../components/waste/generators/GeneratorsPanel';
+import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -19,13 +18,14 @@ import { ClientAccountStatement } from '../../../../components/ClientAccountStat
 import { ClientFleetDialogContent } from '../../../../components/client-fleet/ClientFleetDialogContent';
 import { ColumnMultiFilterHeader } from '../../../../components/column-multi-filter-header';
 import { RowActions } from '../../../../components/row-actions';
+import { sortRowActions, useRowActionExtensions } from '../../../../lib/extensions';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Sheet, SheetContent } from '../../../../components/ui/sheet';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { Dialog, DialogContent } from '../../../../components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../../../components/ui/alert-dialog';
 import { Input } from '../../../../components/ui/input';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
@@ -81,8 +81,8 @@ function buildClientsPath(
 
 export function ClientsPage() {
     const queryClient = useQueryClient();
-    const { can, hasModule } = usePermissions();
-    const wasteEnabled = hasModule('WASTE');
+    const { can } = usePermissions();
+    const clientExtensions = useRowActionExtensions('clients.row-actions');
     const navigate = useNavigate();
     const isOnline = useOnlineStatus();
     const [search, setSearch] = useState('');
@@ -185,7 +185,6 @@ export function ClientsPage() {
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
     const [tariffsTarget, setTariffsTarget] = useState<Client | null>(null);
     const [fleetTarget, setFleetTarget] = useState<Client | null>(null);
-    const [generatorsTarget, setGeneratorsTarget] = useState<Client | null>(null);
     const [accountStatementTarget, setAccountStatementTarget] = useState<Client | null>(null);
     const [inviteTarget, setInviteTarget] = useState<Client | null>(null);
     const [overdueCarteraTarget, setOverdueCarteraTarget] = useState<Client | null>(null);
@@ -386,10 +385,11 @@ export function ClientsPage() {
                 cell: ({ row }) => (
                     <RowActions
                         label="Acciones del cliente"
-                        items={[
+                        items={sortRowActions([
                             ...(can('siesa', 'read')
                                 ? [
                                       {
+                                          order: 10,
                                           label: 'Estado de cuenta',
                                           icon: Receipt,
                                           onSelect: () => setAccountStatementTarget(row.original),
@@ -399,6 +399,7 @@ export function ClientsPage() {
                             ...(can('tariff', 'assign')
                                 ? [
                                       {
+                                          order: 20,
                                           label: 'Tarifas',
                                           icon: Tag,
                                           onSelect: () => setTariffsTarget(row.original),
@@ -406,22 +407,16 @@ export function ClientsPage() {
                                   ]
                                 : []),
                             {
+                                order: 30,
                                 label: 'Flota',
                                 icon: Truck,
                                 onSelect: () => setFleetTarget(row.original),
                             },
-                            ...(wasteEnabled
-                                ? [
-                                      {
-                                          label: 'Generadores',
-                                          icon: Factory,
-                                          onSelect: () => setGeneratorsTarget(row.original),
-                                      },
-                                  ]
-                                : []),
+                            ...clientExtensions.actionsFor(row.original),
                             ...(can('client', 'update')
                                 ? [
                                       {
+                                          order: 50,
                                           label: 'Editar',
                                           icon: Pencil,
                                           onSelect: () => startEdit(row.original),
@@ -431,6 +426,7 @@ export function ClientsPage() {
                             ...(can('client', 'allowOverdueCartera')
                                 ? [
                                       {
+                                          order: 60,
                                           label: row.original.allowOverdueCarteraActions
                                               ? 'Quitar permiso con cartera'
                                               : 'Permitir acciones con cartera',
@@ -442,6 +438,7 @@ export function ClientsPage() {
                             ...(can('client', 'invitePortal') && row.original.email
                                 ? [
                                       {
+                                          order: 70,
                                           label: 'Dar acceso al portal',
                                           icon: Send,
                                           onSelect: () => setInviteTarget(row.original),
@@ -451,6 +448,7 @@ export function ClientsPage() {
                             ...(can('notification', 'read')
                                 ? [
                                       {
+                                          order: 80,
                                           label: 'Historial de correos',
                                           icon: Mail,
                                           onSelect: () => {
@@ -462,12 +460,12 @@ export function ClientsPage() {
                                       },
                                   ]
                                 : []),
-                        ]}
+                        ])}
                     />
                 ),
             },
         ];
-    }, [can, wasteEnabled, memberNameById, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
+    }, [can, clientExtensions, memberNameById, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
@@ -582,29 +580,7 @@ export function ClientsPage() {
                 </DialogContent>
             </Dialog>
 
-            <Dialog open={!!generatorsTarget} onOpenChange={(open) => !open && setGeneratorsTarget(null)}>
-                <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
-                    {generatorsTarget && (
-                        <>
-                            <DialogHeader className="border-b border-border px-6 py-4">
-                                <DialogTitle>Generadores de {generatorsTarget.name}</DialogTitle>
-                                <DialogDescription>
-                                    Empresas o personas que generan los residuos de este cliente. Un generador puede
-                                    estar en varios clientes.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                                <GeneratorsPanel
-                                    basePath={`/api/clients/${generatorsTarget.id}/generators`}
-                                    canAdd={can('client', 'update')}
-                                    canEdit={can('client', 'update')}
-                                    canRemove={can('client', 'update')}
-                                />
-                            </div>
-                        </>
-                    )}
-                </DialogContent>
-            </Dialog>
+            {clientExtensions.dialogs}
 
             <Dialog open={!!fleetTarget} onOpenChange={(open) => !open && setFleetTarget(null)}>
                 <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">

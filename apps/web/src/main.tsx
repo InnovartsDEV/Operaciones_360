@@ -10,6 +10,7 @@ import { registerDriverMutationDefaults } from './features/tms/driver-portal/lib
 import { Spinner } from './components/ui/spinner'
 import { routeTree } from './routeTree.gen'
 import { installStaleChunkRecovery } from './lib/stale-chunk-recovery'
+import './features/waste/register'
 import './index.css'
 
 installStaleChunkRecovery()

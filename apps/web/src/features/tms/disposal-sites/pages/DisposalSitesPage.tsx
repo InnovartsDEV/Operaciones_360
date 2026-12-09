@@ -2,14 +2,13 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, FixedRoute } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, Layers } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { AppLayout } from '../../../../components/AppLayout';
-import { disposalSitesQueryKey } from '../../../../components/forms/DisposalSiteForm';
-import { DisposalSiteTreatmentsDialog } from '../../../../components/forms/DisposalSiteTreatmentsDialog';
+import { disposalSitesQueryKey } from '../components/DisposalSiteForm';
 import { schedulingKeys } from '../../scheduling';
 import { StatStrip } from '../../../../components/StatStrip';
 import { Button } from '../../../../components/ui/button';
@@ -25,6 +24,7 @@ import { rowFade, rowStagger } from '../../../../lib/motion';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../../../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { RowActions } from '../../../../components/row-actions';
+import { sortRowActions, useRowActionExtensions } from '../../../../lib/extensions';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
 export function DisposalSitesPage() {
@@ -49,7 +49,7 @@ export function DisposalSitesPage() {
 
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [deleteTarget, setDeleteTarget] = useState<DisposalSite | null>(null);
-    const [treatmentsTarget, setTreatmentsTarget] = useState<DisposalSite | null>(null);
+    const siteExtensions = useRowActionExtensions('disposal-sites.row-actions');
 
     const routesBySite = useMemo(() => {
         const map = new Map<string, FixedRoute[]>();
@@ -112,19 +112,12 @@ export function DisposalSitesPage() {
     const renderSiteActions = (site: DisposalSite) => (
         <RowActions
             label={terms.siteActions}
-            items={[
-                ...(terms.wasteEnabled
-                    ? [
-                          {
-                              label: 'Residuos y tratamientos',
-                              icon: Layers,
-                              onSelect: () => setTreatmentsTarget(site),
-                          },
-                      ]
-                    : []),
+            items={sortRowActions([
+                ...siteExtensions.actionsFor(site),
                 ...(can('disposalSite', 'update')
                     ? [
                           {
+                              order: 20,
                               label: 'Editar',
                               icon: Pencil,
                               onSelect: () =>
@@ -138,6 +131,7 @@ export function DisposalSitesPage() {
                 ...(can('disposalSite', 'delete')
                     ? [
                           {
+                              order: 30,
                               label: 'Eliminar',
                               icon: Trash2,
                               destructive: true,
@@ -145,7 +139,7 @@ export function DisposalSitesPage() {
                           },
                       ]
                     : []),
-            ]}
+            ])}
         />
     );
 
@@ -170,12 +164,7 @@ export function DisposalSitesPage() {
 
                 {stats && <StatStrip stats={stats} />}
 
-            {treatmentsTarget && (
-                <DisposalSiteTreatmentsDialog
-                    site={treatmentsTarget}
-                    onClose={() => setTreatmentsTarget(null)}
-                />
-            )}
+            {siteExtensions.dialogs}
 
             {error && (
                 <Alert variant="destructive">
