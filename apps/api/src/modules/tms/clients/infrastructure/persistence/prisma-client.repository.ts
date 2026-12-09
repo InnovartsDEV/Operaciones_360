@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Prisma, Client as PrismaClient } from '@prisma/client';
 import {
   normalizeDocumentNumber,
@@ -6,13 +6,12 @@ import {
   type UpdateClient,
 } from '@repo/shared';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
+import { omitKeys } from '../../../../../common/extension/omit-keys';
 import {
-  WITH_CLIENT_WASTE_PROFILE,
-  createClientWasteProfile,
-  updateClientWasteProfile,
-  withClientWasteFields,
-  type ClientWasteFields,
-} from '../../../../../lib/client-waste-profile';
+  CLIENT_EXTENSION,
+  type ClientExtensionPort,
+} from '../../domain/ports/client-extension.port';
+import { NEUTRAL_CLIENT_EXTENSION } from '../../domain/neutral-client-extension';
 import { initialSiesaVerified } from '../../../../integrations/siesa/application/siesa-sync-health.service';
 import { Client } from '../../domain/entities/client.entity';
 import {
@@ -26,11 +25,12 @@ import {
   SetOverdueCarteraActionsData,
 } from '../../domain/ports/client.repository.port';
 
-function toClient(
-  row: PrismaClient & { wasteProfile: ClientWasteFields | null },
-): Client {
+type ClientInclude = Record<never, never>;
+
+function toClient(row: PrismaClient, extension: ClientExtensionPort): Client {
   return {
-    ...withClientWasteFields(row),
+    ...omitKeys(row, extension.keys),
+    ...extension.fields(row),
     tolerance: row.tolerance === null ? null : row.tolerance.toNumber(),
     creditLimit: row.creditLimit === null ? null : row.creditLimit.toNumber(),
   };
@@ -53,7 +53,18 @@ function resolveDocumentNumber(
 
 @Injectable()
 export class PrismaClientRepository implements ClientRepositoryPort {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly extension: ClientExtensionPort;
+  private readonly include: ClientInclude;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(CLIENT_EXTENSION)
+    extension?: ClientExtensionPort,
+  ) {
+    this.extension = extension ?? NEUTRAL_CLIENT_EXTENSION;
+    this.include = this.extension.include as ClientInclude;
+  }
 
   async create(
     organizationId: string,
@@ -93,11 +104,11 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         siesaVerified:
           options.siesaVerified ??
           (await initialSiesaVerified(this.prisma, organizationId)),
-        wasteProfile: createClientWasteProfile(dto),
+        ...this.extension.create(dto),
       },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return toClient(row);
+    return toClient(row, this.extension);
   }
 
   async findAll(
@@ -136,7 +147,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     const [rows, total] = await Promise.all([
       this.prisma.client.findMany({
         where,
-        include: WITH_CLIENT_WASTE_PROFILE,
+        include: this.include,
         orderBy: { createdAt: 'asc' },
         take: query.limit,
         skip: query.offset ?? 0,
@@ -144,7 +155,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
       this.prisma.client.count({ where }),
     ]);
 
-    return { items: rows.map(toClient), total };
+    return { items: rows.map((row) => toClient(row, this.extension)), total };
   }
 
   async findBasicInfo(organizationId: string): Promise<ClientBasicInfo[]> {
@@ -157,9 +168,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
   async findById(id: string): Promise<Client | null> {
     const row = await this.prisma.client.findUnique({
       where: { id, deletedAt: null },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return row ? toClient(row) : null;
+    return row ? toClient(row, this.extension) : null;
   }
 
   async findNamesByIds(ids: string[]): Promise<Record<string, string>> {
@@ -177,9 +188,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
   ): Promise<Client | null> {
     const row = await this.prisma.client.findFirst({
       where: { organizationId, code, deletedAt: null },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return row ? toClient(row) : null;
+    return row ? toClient(row, this.extension) : null;
   }
 
   async findByDocument(
@@ -188,9 +199,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
   ): Promise<Client | null> {
     const row = await this.prisma.client.findFirst({
       where: { organizationId, document, deletedAt: null },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return row ? toClient(row) : null;
+    return row ? toClient(row, this.extension) : null;
   }
 
   async findByDocumentNumber(
@@ -200,9 +211,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     if (!documentNumber) return null;
     const row = await this.prisma.client.findFirst({
       where: { organizationId, documentNumber, deletedAt: null },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return row ? toClient(row) : null;
+    return row ? toClient(row, this.extension) : null;
   }
 
   async findByEmail(
@@ -215,9 +226,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         email: { equals: email, mode: 'insensitive' },
         deletedAt: null,
       },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return row ? toClient(row) : null;
+    return row ? toClient(row, this.extension) : null;
   }
 
   async findPortalUserByEmail(
@@ -297,10 +308,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
       dto.document,
       dto.documentNumber,
     );
-    const profile = await db.clientWasteProfile.findUnique({
-      where: { clientId: id },
-      select: { clientId: true },
-    });
+    const extensionData = await this.extension.update(db, id, dto);
     const row = await db.client.update({
       where: { id },
       data: {
@@ -330,11 +338,11 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         requiresExitWeighing: dto.requiresExitWeighing,
         creditStatus: dto.creditStatus,
         siesaVerified: options.siesaVerified,
-        wasteProfile: updateClientWasteProfile(dto, profile !== null),
+        ...extensionData,
       },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return toClient(row);
+    return toClient(row, this.extension);
   }
 
   async recordCreditStudy(
@@ -350,9 +358,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         creditStudyAt: data.creditStudyAt,
         creditStudyBy: data.creditStudyBy,
       },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return toClient(row);
+    return toClient(row, this.extension);
   }
 
   async setOverdueCarteraActions(
@@ -362,17 +370,17 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     const row = await this.prisma.client.update({
       where: { id },
       data,
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return toClient(row);
+    return toClient(row, this.extension);
   }
 
   async remove(id: string): Promise<Client> {
     const row = await this.prisma.client.update({
       where: { id },
       data: { deletedAt: new Date() },
-      include: WITH_CLIENT_WASTE_PROFILE,
+      include: this.include,
     });
-    return toClient(row);
+    return toClient(row, this.extension);
   }
 }

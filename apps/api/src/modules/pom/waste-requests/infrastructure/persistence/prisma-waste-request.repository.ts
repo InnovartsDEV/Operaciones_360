@@ -11,6 +11,7 @@ import {
   type OrderExtensionPort,
 } from '../../domain/ports/order-extension.port';
 import { NEUTRAL_ORDER_EXTENSION } from '../../domain/neutral-order-extension';
+import { omitKeys } from '../../../../../common/extension/omit-keys';
 import {
   createOrderStops,
   ORDER_STOPS_SELECT,
@@ -128,13 +129,6 @@ function includeWith(extension: OrderExtensionPort): WasteRequestInclude {
       include: { ...BASE_INCLUDE.items.include, ...extension.lineInclude },
     },
   } as WasteRequestInclude;
-}
-
-function omitKeys<T extends object>(row: T, keys: readonly string[]): T {
-  if (keys.length === 0) return row;
-  const copy = { ...row } as Record<string, unknown>;
-  for (const key of keys) delete copy[key];
-  return copy as T;
 }
 
 type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {

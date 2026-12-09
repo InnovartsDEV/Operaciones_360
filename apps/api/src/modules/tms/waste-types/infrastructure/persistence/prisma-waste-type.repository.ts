@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Prisma, type ItemType as PrismaItemType } from '@prisma/client';
 import {
   WASTE_REQUEST_CATALOG_CODES,
   type CreateWasteType,
@@ -7,17 +7,26 @@ import {
   type WasteTypeListQuery,
 } from '@repo/shared';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
+import { omitKeys } from '../../../../../common/extension/omit-keys';
 import {
-  WITH_WASTE_PROFILE,
-  createWasteProfile,
-  updateWasteProfile,
-  withWasteFlags,
-} from '../../../../../lib/item-type-waste-profile';
+  ITEM_EXTENSION,
+  type ItemExtensionPort,
+} from '../../domain/ports/item-extension.port';
+import { NEUTRAL_ITEM_EXTENSION } from '../../domain/neutral-item-extension';
 import { WasteTypeEntity } from '../../domain/entities/waste-type.entity';
 import {
   WasteTypePage,
   WasteTypeRepositoryPort,
 } from '../../domain/ports/waste-type.repository.port';
+
+type ItemTypeInclude = Record<never, never>;
+
+function toWasteType(
+  row: PrismaItemType,
+  extension: ItemExtensionPort,
+): WasteTypeEntity {
+  return { ...omitKeys(row, extension.keys), ...extension.fields(row) };
+}
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
@@ -25,7 +34,21 @@ function escapeLike(value: string): string {
 
 @Injectable()
 export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly extension: ItemExtensionPort;
+  private readonly include: ItemTypeInclude;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(ITEM_EXTENSION)
+    extension?: ItemExtensionPort,
+  ) {
+    this.extension = extension ?? NEUTRAL_ITEM_EXTENSION;
+    this.include = this.extension.include as ItemTypeInclude;
+  }
+
+  private toEntity = (row: PrismaItemType): WasteTypeEntity =>
+    toWasteType(row, this.extension);
 
   async create(
     organizationId: string,
@@ -40,11 +63,11 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
         defaultMeasurementUnitId: dto.defaultMeasurementUnitId,
         lockMeasurementUnit: dto.lockMeasurementUnit,
         active: dto.active,
-        wasteProfile: createWasteProfile(dto),
+        ...this.extension.create(dto),
       },
-      include: WITH_WASTE_PROFILE,
+      include: this.include,
     });
-    return withWasteFlags(row);
+    return this.toEntity(row);
   }
 
   async findPage(
@@ -62,7 +85,7 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
     const [items, total] = await Promise.all([
       this.prisma.itemType.findMany({
         where,
-        include: WITH_WASTE_PROFILE,
+        include: this.include,
         orderBy:
           query.sort === 'name'
             ? [{ name: 'asc' }, { id: 'asc' }]
@@ -72,7 +95,7 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
       }),
       this.prisma.itemType.count({ where }),
     ]);
-    return { items: items.map(withWasteFlags), total };
+    return { items: items.map(this.toEntity), total };
   }
 
   private async searchPage(
@@ -105,23 +128,23 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
     const found = ids.length
       ? await this.prisma.itemType.findMany({
           where: { id: { in: ids } },
-          include: WITH_WASTE_PROFILE,
+          include: this.include,
         })
       : [];
     const byId = new Map(found.map((wasteType) => [wasteType.id, wasteType]));
     const items = ids
       .map((id) => byId.get(id))
       .filter((wasteType): wasteType is (typeof found)[number] => !!wasteType)
-      .map(withWasteFlags);
+      .map(this.toEntity);
     return { items, total: Number(counts[0]?.total ?? 0) };
   }
 
   async findById(id: string): Promise<WasteTypeEntity | null> {
     const row = await this.prisma.itemType.findFirst({
       where: { id, deletedAt: null },
-      include: WITH_WASTE_PROFILE,
+      include: this.include,
     });
-    return row ? withWasteFlags(row) : null;
+    return row ? this.toEntity(row) : null;
   }
 
   async findManyByIds(
@@ -130,10 +153,10 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
   ): Promise<WasteTypeEntity[]> {
     const rows = await this.prisma.itemType.findMany({
       where: { organizationId, id: { in: ids }, deletedAt: null },
-      include: WITH_WASTE_PROFILE,
+      include: this.include,
       orderBy: { name: 'asc' },
     });
-    return rows.map(withWasteFlags);
+    return rows.map(this.toEntity);
   }
 
   async findByCode(
@@ -142,16 +165,13 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
   ): Promise<WasteTypeEntity | null> {
     const row = await this.prisma.itemType.findFirst({
       where: { organizationId, code, deletedAt: null },
-      include: WITH_WASTE_PROFILE,
+      include: this.include,
     });
-    return row ? withWasteFlags(row) : null;
+    return row ? this.toEntity(row) : null;
   }
 
   async update(id: string, dto: UpdateWasteType): Promise<WasteTypeEntity> {
-    const profile = await this.prisma.itemTypeWasteProfile.findUnique({
-      where: { itemTypeId: id },
-      select: { itemTypeId: true },
-    });
+    const extensionData = await this.extension.update(this.prisma, id, dto);
     const row = await this.prisma.itemType.update({
       where: { id },
       data: {
@@ -161,20 +181,20 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
         defaultMeasurementUnitId: dto.defaultMeasurementUnitId,
         lockMeasurementUnit: dto.lockMeasurementUnit,
         active: dto.active,
-        wasteProfile: updateWasteProfile(dto, profile !== null),
+        ...extensionData,
       },
-      include: WITH_WASTE_PROFILE,
+      include: this.include,
     });
-    return withWasteFlags(row);
+    return this.toEntity(row);
   }
 
   async remove(id: string): Promise<WasteTypeEntity> {
     const row = await this.prisma.itemType.update({
       where: { id },
       data: { deletedAt: new Date() },
-      include: WITH_WASTE_PROFILE,
+      include: this.include,
     });
-    return withWasteFlags(row);
+    return this.toEntity(row);
   }
 
   async isMeasurementUnit(
@@ -207,7 +227,7 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
 
   async countReferences(id: string): Promise<number> {
     const counts = await Promise.all([
-      this.prisma.wasteTreatmentRule.count({ where: { wasteTypeId: id } }),
+      this.extension.countReferences(this.prisma, id),
       this.prisma.tariff.count({ where: { itemTypeId: id } }),
       this.prisma.orderLine.count({ where: { wasteTypeId: id } }),
       this.prisma.routeTemplateStopLine.count({
