@@ -3,14 +3,14 @@ import { vehicleNeedsTare, type Vehicle, type VehicleDocumentStatus } from '@rep
 import { AlertCircle, FileText, IdCard, Loader2 } from 'lucide-react';
 import type { ApiError } from '@/lib/api-client';
 import { useHasModule } from '@/lib/permissions';
-import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '@/lib/vehicle-documents';
+import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '@/features/tms/fleet/lib/vehicle-documents';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
-import { VehicleDocumentsList } from '@/components/vehicle/VehicleDocumentsList';
+import { VehicleDocumentsList } from '@/features/tms/fleet/components/vehicle/VehicleDocumentsList';
 import { useDeleteVehicleDocument, useUploadVehicleDocument, useVehicle, vehicleDocumentUrl } from '../api/hooks';
 import { VehicleTechnicalSheetSection } from './VehicleTechnicalSheetSection';
 

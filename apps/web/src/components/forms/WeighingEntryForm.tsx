@@ -53,7 +53,7 @@ import { treatmentsQueryKey } from './TreatmentForm';
 import { cn } from '../../lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { WasteTypeSelect } from '../WasteTypeSelect';
-import { WasteTypeCombobox } from '../driver-portal/WasteTypeCombobox';
+import { WasteTypeCombobox } from '../WasteTypeCombobox';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
 import { Badge } from '../ui/badge';

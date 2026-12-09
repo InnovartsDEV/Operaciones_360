@@ -29,7 +29,7 @@ import {
     VEHICLE_TECHNICAL_SHEET_GROUPS,
     VEHICLE_TECHNICAL_SHEET_STEPS,
     type VehicleTechnicalSheetStepId,
-} from '@/lib/vehicle-technical-sheet';
+} from '@/features/tms/fleet/lib/vehicle-technical-sheet';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

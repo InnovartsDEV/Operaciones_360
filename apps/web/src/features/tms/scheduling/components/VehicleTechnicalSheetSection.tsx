@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { VEHICLE_TECHNICAL_SHEET_LABELS, type VehicleTechnicalSheetView } from '@repo/shared';
 import { AlertCircle, FileText, Loader2, Pencil, ScanText, Sparkles } from 'lucide-react';
 import type { ApiError } from '@/lib/api-client';
-import { VEHICLE_TECHNICAL_SHEET_GROUPS } from '@/lib/vehicle-technical-sheet';
+import { VEHICLE_TECHNICAL_SHEET_GROUPS } from '@/features/tms/fleet/lib/vehicle-technical-sheet';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

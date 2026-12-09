@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { WasteTypeSelect } from '@/components/WasteTypeSelect';
 import { formatWeighingTime, formatWeightKg } from '@/lib/weighing';
-import { WasteTypeCombobox } from '@/components/driver-portal/WasteTypeCombobox';
+import { WasteTypeCombobox } from '@/components/WasteTypeCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

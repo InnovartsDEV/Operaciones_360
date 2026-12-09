@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { pageItems } from '../../../../lib/pagination';
-import { VEHICLE_PAGE_SIZES, type VehiclePage } from '../../../../lib/vehicle-cards';
+import { VEHICLE_PAGE_SIZES, type VehiclePage } from '../../fleet/lib/vehicle-cards';
 import { Button } from '../../../../components/ui/button';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';

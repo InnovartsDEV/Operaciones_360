@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
-import { NO_VEHICLE_TYPE } from '../../../../lib/vehicle-cards';
+import { NO_VEHICLE_TYPE } from '../../fleet/lib/vehicle-cards';
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-CO');
 

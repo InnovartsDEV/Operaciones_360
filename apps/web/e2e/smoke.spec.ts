@@ -202,7 +202,16 @@ test.describe('portal del cliente', () => {
 test.describe('portal del conductor', () => {
   test('cada pantalla abre sin errores', async ({ page }) => {
     await signIn(page.request, DRIVER_EMAIL);
-    for (const path of DRIVER_PAGES) {
+    const route = rowsOf(await apiGet(page.request, '/driver-portal/routes'))[0];
+    const service =
+      rowsOf(await apiGet(page.request, '/driver-portal/services/today'))[0] ??
+      rowsOf(await apiGet(page.request, '/driver-portal/services/upcoming'))[0];
+    const details = [
+      ...(route ? [`/conductor/rutas/${route.id}`] : []),
+      ...(service ? [`/conductor/servicios/${service.id}`] : []),
+    ];
+    expect(details.length, 'el conductor tiene una ruta o un servicio para abrir').toBeGreaterThan(0);
+    for (const path of [...DRIVER_PAGES, ...details]) {
       await test.step(path, () => expectPageOpens(page, path));
     }
   });

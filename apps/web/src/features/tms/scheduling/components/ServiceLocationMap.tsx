@@ -1,7 +1,7 @@
 import { Factory, MapPinIcon } from 'lucide-react';
 import { Map, MapMarker, MapPopup, MapTileLayer, MapZoomControl } from '@/components/ui/map';
-import { MapAutoResize } from '@/components/driver-portal/MapAutoResize';
-import { FitPoints } from '@/components/driver-portal/FitPoints';
+import { MapAutoResize } from '@/features/tms/driver-portal/components/MapAutoResize';
+import { FitPoints } from '@/features/tms/driver-portal/components/FitPoints';
 
 export type MapPoint = { lat: number; lng: number; label: string };
 

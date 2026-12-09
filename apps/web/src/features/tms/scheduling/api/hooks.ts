@@ -32,7 +32,7 @@ import type {
     VehicleTechnicalSheetView,
 } from '@repo/shared';
 import { apiClient, type ApiError } from '@/lib/api-client';
-import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from '@/lib/vehicle-documents';
+import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from '@/features/tms/fleet/lib/vehicle-documents';
 import { STALE } from '@/lib/query-config';
 import { schedulingKeys } from './query-keys';
 

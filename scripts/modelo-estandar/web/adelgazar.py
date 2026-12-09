@@ -156,6 +156,7 @@ for job in JOBS:
         if not any(local_name(e) == 'getRouteApi' for e in router):
             router.append(('named', 'getRouteApi', False))
 
+    body = re.sub(r"(import\(\s*['\"])([^'\"]+)(['\"])", lambda m: m.group(1) + respec(route_file, page_file, m.group(2)) + m.group(3), body)
     page_lines = [render_import(respec(route_file, page_file, spec), entries) for spec, entries in page_imports.items() if entries]
     for imp in imports:
         if imp['side_effect']:

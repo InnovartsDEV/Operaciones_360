@@ -5,13 +5,13 @@ import {
     hasActiveVehicleFilters,
     type VehicleFilters as VehicleFiltersValue,
     type VehicleStatusFilter,
-} from '../../../../lib/vehicle-filters';
+} from '../../fleet/lib/vehicle-filters';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { VehicleSortSelect } from './VehicleSortSelect';
-import type { VehicleSortKey } from '../../../../lib/vehicle-cards';
+import type { VehicleSortKey } from '../../fleet/lib/vehicle-cards';
 
 type VehicleFiltersProps = {
     filters: VehicleFiltersValue;

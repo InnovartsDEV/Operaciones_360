@@ -4,7 +4,7 @@ import {
     summarizeVehicleDocumentsTraffic,
     VEHICLE_DOCUMENT_TRAFFIC_CLASS,
     VEHICLE_DOCUMENT_TRAFFIC_DOT_CLASS,
-} from '@/lib/vehicle-documents';
+} from '@/features/tms/fleet/lib/vehicle-documents';
 
 export function VehicleDocsBadge({
     documents,

@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { vehicleNeedsTare, type FixedRoute, type Vehicle } from '@repo/shared';
 import { FileText, Gauge, IdCard, Pencil, Trash2, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../../../../lib/vehicle-documents';
+import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../../fleet/lib/vehicle-documents';
 import { Badge } from '../../../../components/ui/badge';
 import { Button } from '../../../../components/ui/button';
 
