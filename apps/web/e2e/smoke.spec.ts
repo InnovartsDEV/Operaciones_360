@@ -1,0 +1,183 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+const API_URL = process.env.E2E_API_URL ?? 'http://localhost:3000/api';
+const WEB_URL = process.env.E2E_WEB_URL ?? 'http://localhost:5173';
+const PASSWORD = process.env.E2E_PASSWORD ?? 'Estandar#2026x';
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'qa.estandar@local.test';
+const ORG_SLUG = process.env.E2E_ORG_SLUG ?? 'bioger';
+const NO_WASTE_ORG_SLUG = process.env.E2E_NO_WASTE_ORG_SLUG ?? 'terew';
+const PORTAL_EMAIL = process.env.E2E_PORTAL_EMAIL ?? 'qa+portal-garcia@bioger.test';
+const DRIVER_EMAIL = process.env.E2E_DRIVER_EMAIL ?? 'conductor.a@local.test';
+
+const ADMIN_PAGES = [
+  '/areas',
+  '/assistant',
+  '/audit-log',
+  '/axle-configurations',
+  '/clients',
+  '/delivery-proposals',
+  '/disposal-sites',
+  '/disposal-sites/new',
+  '/drivers',
+  '/fixed-routes',
+  '/forms',
+  '/items',
+  '/members',
+  '/notifications',
+  '/orders',
+  '/orders/new',
+  '/orders/settings',
+  '/organizations',
+  '/parameters',
+  '/reports',
+  '/roles',
+  '/route-schedule',
+  '/scales',
+  '/settings/security',
+  '/system-settings',
+  '/tariffs',
+  '/transportation-companies',
+  '/treatments',
+  '/users',
+  '/vehicles',
+  '/zones',
+];
+
+const PORTAL_PAGES = [
+  '/portal',
+  '/portal/certificados',
+  '/portal/flota',
+  '/portal/generadores',
+  '/portal/informes',
+  '/portal/servicios',
+  '/portal/solicitudes/nueva',
+];
+
+const DRIVER_PAGES = [
+  '/conductor/hoy',
+  '/conductor/historial',
+  '/conductor/notificaciones',
+  '/conductor/perfil',
+  '/conductor/rutas',
+  '/conductor/soporte',
+  '/conductor/vehiculo',
+];
+
+type Envelope<T> = { data?: T };
+
+function rowsOf(data: unknown): { id: string }[] {
+  if (Array.isArray(data)) return data as { id: string }[];
+  const items = (data as { items?: unknown } | null)?.items;
+  return Array.isArray(items) ? (items as { id: string }[]) : [];
+}
+
+async function apiGet<T>(request: APIRequestContext, path: string): Promise<T | undefined> {
+  const response = await request.get(`${API_URL}${path}`, { headers: { origin: WEB_URL } });
+  if (!response.ok()) return undefined;
+  return ((await response.json()) as Envelope<T>).data;
+}
+
+async function signIn(request: APIRequestContext, email: string) {
+  const response = await request.post(`${API_URL}/auth/sign-in/email`, {
+    data: { email, password: PASSWORD },
+    headers: { origin: WEB_URL },
+  });
+  expect(response.ok(), `iniciar sesión como ${email}`).toBeTruthy();
+}
+
+async function setActiveOrganization(request: APIRequestContext, organizationId: string) {
+  const response = await request.post(`${API_URL}/auth/organization/set-active`, {
+    data: { organizationId },
+    headers: { origin: WEB_URL },
+  });
+  expect(response.ok(), 'activar la organización').toBeTruthy();
+}
+
+async function organizationId(request: APIRequestContext, slug: string, support: boolean) {
+  const organizations =
+    (await apiGet<{ id: string; slug: string }[]>(request, '/admin/organizations')) ?? [];
+  const organization = organizations.find((row) => row.slug === slug);
+  expect(organization, `la organización ${slug} existe`).toBeTruthy();
+  if (support) {
+    const access = await request.post(
+      `${API_URL}/admin/organizations/${organization!.id}/access`,
+      { data: {}, headers: { origin: WEB_URL } },
+    );
+    expect(access.ok(), `acceso de soporte a ${slug}`).toBeTruthy();
+  }
+  return organization!.id;
+}
+
+async function expectPageOpens(page: Page, path: string) {
+  const problems: string[] = [];
+  const onConsole = (message: { type(): string; text(): string }) => {
+    if (message.type() === 'error') problems.push(`consola: ${message.text().slice(0, 200)}`);
+  };
+  const onResponse = (response: { url(): string; status(): number }) => {
+    if (response.url().startsWith(API_URL) && response.status() >= 500) {
+      problems.push(`${response.status()} ${response.url().replace(API_URL, '')}`);
+    }
+  };
+  page.on('console', onConsole);
+  page.on('response', onResponse);
+  await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 });
+  const errorScreen = await page.getByText(/Something went wrong|Algo salió mal/i).count();
+  if (errorScreen > 0) problems.push('pantalla de error');
+  page.off('console', onConsole);
+  page.off('response', onResponse);
+  expect(new URL(page.url()).pathname, `${path} no redirige al inicio de sesión`).not.toBe('/login');
+  expect(problems, `${path} abre sin errores`).toEqual([]);
+}
+
+async function adminDetailPages(request: APIRequestContext) {
+  const pages: string[] = [];
+  const order = rowsOf(await apiGet(request, '/orders?limit=1&offset=0'))[0];
+  if (order) pages.push(`/orders/${order.id}/edit`);
+  const route = rowsOf(await apiGet(request, '/route-templates'))[0];
+  if (route) pages.push(`/fixed-routes/${route.id}/edit`);
+  const site = rowsOf(await apiGet(request, '/disposal-sites'))[0];
+  if (site) pages.push(`/disposal-sites/${site.id}/edit`);
+  return pages;
+}
+
+test.describe('admin de la organización con todos los servicios', () => {
+  test('cada pantalla abre sin errores', async ({ page }) => {
+    await signIn(page.request, ADMIN_EMAIL);
+    await setActiveOrganization(page.request, await organizationId(page.request, ORG_SLUG, false));
+    for (const path of [...ADMIN_PAGES, ...(await adminDetailPages(page.request))]) {
+      await test.step(path, () => expectPageOpens(page, path));
+    }
+  });
+});
+
+test.describe('admin de una organización sin Residuos', () => {
+  test('cada pantalla abre sin errores', async ({ page }) => {
+    await signIn(page.request, ADMIN_EMAIL);
+    await setActiveOrganization(
+      page.request,
+      await organizationId(page.request, NO_WASTE_ORG_SLUG, true),
+    );
+    for (const path of [...ADMIN_PAGES, ...(await adminDetailPages(page.request))]) {
+      await test.step(path, () => expectPageOpens(page, path));
+    }
+  });
+});
+
+test.describe('portal del cliente', () => {
+  test('cada pantalla abre sin errores', async ({ page }) => {
+    await signIn(page.request, PORTAL_EMAIL);
+    const order = rowsOf(await apiGet(page.request, '/customer-portal/waste-requests'))[0];
+    for (const path of [...PORTAL_PAGES, ...(order ? [`/portal/${order.id}`] : [])]) {
+      await test.step(path, () => expectPageOpens(page, path));
+    }
+  });
+});
+
+test.describe('portal del conductor', () => {
+  test('cada pantalla abre sin errores', async ({ page }) => {
+    await signIn(page.request, DRIVER_EMAIL);
+    for (const path of DRIVER_PAGES) {
+      await test.step(path, () => expectPageOpens(page, path));
+    }
+  });
+});

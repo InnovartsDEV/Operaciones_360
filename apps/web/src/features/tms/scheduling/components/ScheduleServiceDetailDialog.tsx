@@ -33,7 +33,7 @@ import { RescheduledBadge } from "./RescheduledBadge";
 import { ServiceTypeBadge } from "./ServiceTypeBadge";
 import { WasteTypeChips } from "./WasteTypeChips";
 import type { MapPoint } from "./ServiceLocationMap";
-import { useBusinessTerms } from '../../../lib/business-terms';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 
 const ServiceLocationMap = lazy(() =>
   import("./ServiceLocationMap").then((module) => ({

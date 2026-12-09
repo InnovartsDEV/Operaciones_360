@@ -41,7 +41,8 @@ Prisma (schema at `apps/api/prisma/schema.prisma`, config in `apps/api/prisma.co
 ```
 pnpm dev       # vite
 pnpm build     # tsc -b && vite build
-pnpm lint      # eslint .
+pnpm lint      # eslint . (with eslint-suppressions.json baseline) + scripts/check-architecture.mjs (feature area dependencies)
+pnpm test:e2e  # Playwright smoke: every screen opens without errors (needs the API on :3000 against the test DB)
 pnpm preview
 ```
 

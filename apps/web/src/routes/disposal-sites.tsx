@@ -11,7 +11,7 @@ import { useBusinessTerms } from '../lib/business-terms';
 import { AppLayout } from '../components/AppLayout';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { DisposalSiteTreatmentsDialog } from '../components/forms/DisposalSiteTreatmentsDialog';
-import { schedulingKeys } from '../features/scheduling';
+import { schedulingKeys } from '../features/tms/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';

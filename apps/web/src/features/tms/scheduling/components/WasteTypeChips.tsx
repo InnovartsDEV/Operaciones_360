@@ -1,7 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useBusinessTerms } from '../../../lib/business-terms';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 
 const OVERFLOW_TOOLTIP_LIMIT = 10;
 

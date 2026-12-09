@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { formatDateOnly } from '../lib/date-only';
 import { cn } from '../lib/utils';
-import { STATUS_BADGE_CLASS, STATUS_LABEL, schedulingKeys } from '../features/scheduling';
+import { STATUS_BADGE_CLASS, STATUS_LABEL, schedulingKeys } from '../features/tms/scheduling';
 import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
 import { WasteRequestScheduleForm, type WasteRequestScheduleMode } from './forms/WasteRequestScheduleForm';
 import { WasteRequestDeliveryRescheduleForm } from './forms/WasteRequestDeliveryRescheduleForm';

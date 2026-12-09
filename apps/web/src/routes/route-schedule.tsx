@@ -58,7 +58,7 @@ import {
     buildLocalScheduleRows,
     weeksForRange,
     assignmentToast,
-} from '../features/scheduling';
+} from '../features/tms/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TruncatedText } from '../components/truncated-text';

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isScheduledServiceCompleted, type DriverRouteDetail } from '@repo/shared';
 import { CheckCircle2, Factory } from 'lucide-react';
 import { Map, MapMarker, MapPolyline, MapPopup, MapTileLayer, MapZoomControl } from '../ui/map';
-import { fetchRoadRoute } from '../../features/scheduling/lib/road-route';
+import { fetchRoadRoute } from '../../features/tms/scheduling/lib/road-route';
 import { FitPoints } from './FitPoints';
 import { MapAutoResize } from './MapAutoResize';
 

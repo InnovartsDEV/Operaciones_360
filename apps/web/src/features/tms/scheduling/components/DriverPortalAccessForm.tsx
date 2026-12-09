@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { schedulingKeys } from '../api/query-keys';
-import { useOnlineStatus } from '../../../hooks/use-online-status';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
 export function DriverPortalAccessForm({ driver, onDone }: { driver: Driver; onDone: () => void }) {
     const isOnline = useOnlineStatus();

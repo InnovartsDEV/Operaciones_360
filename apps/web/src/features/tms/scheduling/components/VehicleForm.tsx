@@ -32,7 +32,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
 import { useHasModule } from '@/lib/permissions';
-import { useOnlineStatus } from '../../../hooks/use-online-status';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { cn } from '@/lib/utils';
 
 type VehicleFormState = Omit<CreateVehicle, 'axleConfigurationId' | 'kind' | 'plate' | 'internalCode' | 'usageUnit'> & {

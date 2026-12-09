@@ -28,7 +28,7 @@ import { usePermissions } from '../lib/permissions';
 import { formatDateOnly } from '../lib/date-only';
 import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
 import { useWasteTypesByIds } from '../lib/waste-types';
-import { useDrivers, useVehicle } from '../features/scheduling';
+import { useDrivers, useVehicle } from '../features/tms/scheduling';
 import { STALE } from '../lib/query-config';
 import {
     formatNetWeightMethod,

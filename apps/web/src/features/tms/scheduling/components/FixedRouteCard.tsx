@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { WasteTypeChips } from './WasteTypeChips';
-import { useBusinessTerms } from '../../../lib/business-terms';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 
 const dateFormatter = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
 

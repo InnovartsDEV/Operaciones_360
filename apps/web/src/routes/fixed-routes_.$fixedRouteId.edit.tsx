@@ -6,7 +6,7 @@ import { AlertCircle, Route as RouteIcon } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
-import { FixedRouteForm, schedulingKeys } from '../features/scheduling';
+import { FixedRouteForm, schedulingKeys } from '../features/tms/scheduling';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 

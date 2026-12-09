@@ -42,7 +42,7 @@ import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../../lib/was
 import { STALE } from '../../lib/query-config';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
-import { useVehicle } from '../../features/scheduling';
+import { useVehicle } from '../../features/tms/scheduling';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';

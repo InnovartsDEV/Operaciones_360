@@ -8,7 +8,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { TransportationCompanyForm, schedulingKeys } from '../features/scheduling';
+import { TransportationCompanyForm, schedulingKeys } from '../features/tms/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';

@@ -4,7 +4,7 @@ import { closeWasteRequestSchema, type WasteRequest } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { schedulingKeys } from '../../features/scheduling';
+import { schedulingKeys } from '../../features/tms/scheduling';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Button } from '../ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';

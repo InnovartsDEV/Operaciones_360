@@ -14,7 +14,7 @@ import {
     DriverPortalAccessForm,
     schedulingKeys,
     useDriverCrewMembers,
-} from '../features/scheduling';
+} from '../features/tms/scheduling';
 import { ClientFleetBadge, FleetOwnerSelect } from '../components/client-fleet/FleetOwnerSelect';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';

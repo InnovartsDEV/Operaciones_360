@@ -20,7 +20,7 @@ import { formatDateOnly } from '../../lib/date-only';
 import { formatWeighingTime, formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
 import { presentTicket } from '../../lib/weighing-ticket';
 import { useWasteTypesByIds } from '../../lib/waste-types';
-import { useDrivers } from '../../features/scheduling';
+import { useDrivers } from '../../features/tms/scheduling';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Button } from '../ui/button';

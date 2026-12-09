@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { FixedRoute, ScheduledService, ScheduleServicesPage } from '@repo/shared';
-import { apiClient } from '../../../lib/api-client';
-import { retryTransientErrors } from '../../../lib/retry-policy';
+import { apiClient } from '../../../../lib/api-client';
+import { retryTransientErrors } from '../../../../lib/retry-policy';
 import { schedulingKeys } from './query-keys';
 import type { ScheduleWeekDay } from './hooks';
 

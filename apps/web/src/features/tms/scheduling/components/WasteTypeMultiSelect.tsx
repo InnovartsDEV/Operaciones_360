@@ -7,7 +7,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { WasteClassificationBadges } from '@/components/waste-classification-badges';
 import { WasteTypeOverflowBadge } from './WasteTypeChips';
-import { useBusinessTerms } from '../../../lib/business-terms';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 
 const PAGE_SIZE = 50;
 

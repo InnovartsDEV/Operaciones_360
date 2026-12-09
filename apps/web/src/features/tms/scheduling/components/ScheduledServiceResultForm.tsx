@@ -28,7 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { schedulingKeys } from '../api/query-keys';
 import { useClientWasteTypes, useServiceWeighingInfo } from '../api/hooks';
 import { usePermissions } from '@/lib/permissions';
-import { useBusinessTerms } from '../../../lib/business-terms';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 
 type DischargeRow = { wasteTypeId: string; quantity: string };
 

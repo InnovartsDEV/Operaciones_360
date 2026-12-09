@@ -16,7 +16,7 @@ import { useOnlineStatus } from '../hooks/use-online-status';
 import { OfflineEmptyState } from '../components/pwa/OfflineEmptyState';
 import { AppLayout } from '../components/AppLayout';
 const FixedRoutesMap = lazy(() =>
-    import('../features/scheduling/components/FixedRoutesMap').then((m) => ({ default: m.FixedRoutesMap })),
+    import('../features/tms/scheduling/components/FixedRoutesMap').then((m) => ({ default: m.FixedRoutesMap })),
 );
 import {
     FixedRouteCard,
@@ -28,7 +28,7 @@ import {
     type ToggleFixedRouteActiveVariables,
     usePlannedRoute,
     useDrivers,
-} from '../features/scheduling';
+} from '../features/tms/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -41,7 +41,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Label } from '../components/ui/label';
 import { DatePicker } from '../components/ui/date-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
-import { useClientFinalDestinations } from '../features/scheduling/integration/client-final-destination';
+import { useClientFinalDestinations } from '../features/tms/scheduling/integration/client-final-destination';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
 import {
     AlertDialog,

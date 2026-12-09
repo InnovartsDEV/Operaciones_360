@@ -24,7 +24,7 @@ import {
     useVehicleAssignments,
     assignmentToast,
     schedulingKeys,
-} from '../../features/scheduling';
+} from '../../features/tms/scheduling';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';

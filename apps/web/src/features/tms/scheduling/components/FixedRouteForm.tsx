@@ -42,8 +42,8 @@ import { CrewEditor } from './CrewEditor';
 import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { CreateDriverButton } from './CreateDriverButton';
-import { useOnlineStatus } from '../../../hooks/use-online-status';
-import { useBusinessTerms } from '../../../lib/business-terms';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 
 type ClientsResponse = { items: Client[]; total: number };
 type StopDraft = {

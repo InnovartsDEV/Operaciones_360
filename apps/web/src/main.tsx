@@ -5,7 +5,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { queryClient } from './lib/query-client'
 import { QUERY_CACHE_BUSTER, queryPersister } from './lib/query-persister'
 import { PERSISTED_QUERY_ROOTS, QUERY_CACHE_MAX_AGE } from './lib/offline'
-import { registerSchedulingMutationDefaults } from './features/scheduling/api/mutations'
+import { registerSchedulingMutationDefaults } from './features/tms/scheduling/api/mutations'
 import { registerDriverMutationDefaults } from './lib/driver-portal-mutations'
 import { Spinner } from './components/ui/spinner'
 import { routeTree } from './routeTree.gen'

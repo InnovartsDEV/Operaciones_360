@@ -28,7 +28,7 @@ import {
     VehicleAvailabilityDialog,
     VehicleDetailDialog,
     schedulingKeys,
-} from '../features/scheduling';
+} from '../features/tms/scheduling';
 import { DEFAULT_VEHICLE_FILTERS, filterVehicles, hasActiveVehicleFilters } from '../lib/vehicle-filters';
 import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../lib/vehicle-documents';
 import {
