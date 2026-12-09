@@ -29,7 +29,7 @@ const [[orderId, trips, value]] = sql(`select t.order_id, coalesce(t.trips_count
 check('El transporte no acepta una tarifa por ítem', sqlFails(`update order_transports set transport_tariff_id = '${itemTariff}' where order_id = '${orderId}'`, 'VEHICLE_TYPE'));
 
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
-const detail = await call(bioger, 'GET', `waste-requests/${orderId}`);
+const detail = await call(bioger, 'GET', `orders/${orderId}`);
 check(
   'La API responde viajes y valor de transporte desde order_transports',
   detail.ok && String(detail.data.tripsCount ?? '') === trips && (value === '' ? detail.data.transportValue === null : Number(detail.data.transportValue) === Number(value)) && !('transport' in detail.data),
@@ -37,7 +37,7 @@ check(
 );
 const [[noTransport]] = sql(`select o.id from orders o where o.organization_id = '${ORG}' and o.deleted_at is null and not exists (select 1 from order_transports t where t.order_id = o.id) limit 1`);
 if (noTransport) {
-  const empty = await call(bioger, 'GET', `waste-requests/${noTransport}`);
+  const empty = await call(bioger, 'GET', `orders/${noTransport}`);
   check('Una solicitud sin transporte responde vacío', empty.ok && empty.data.tripsCount === null && empty.data.vehicleTypeId === null && empty.data.transportValue === null, String(empty.status));
 }
 

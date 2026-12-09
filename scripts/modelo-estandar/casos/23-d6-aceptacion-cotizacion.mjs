@@ -32,7 +32,7 @@ sql(`insert into order_quotes (order_id, value, updated_at) values ('${orderId}'
 sql(`update orders set status = 'COTIZADA', status_changed_at = now() where id = '${orderId}'`);
 
 const portal = await login(PORTAL.email, PORTAL.password);
-const accepted = await call(portal, 'POST', `client-portal/waste-requests/${orderId}/respond`, { decision: 'ACEPTADA_CLIENTE' });
+const accepted = await call(portal, 'POST', `customer-portal/waste-requests/${orderId}/respond`, { decision: 'ACEPTADA_CLIENTE' });
 check('El cliente acepta la cotización desde el portal', accepted.ok, accepted.ok ? accepted.data.status : JSON.stringify(accepted.body).slice(0, 300));
 
 const [[status]] = sql(`select status from orders where id = '${orderId}'`);
@@ -66,8 +66,8 @@ const [[open, closedBadly]] = sql(`select
       where old.client_id = '${clientId}' and old.valid_until <> new.valid_from - 1)`);
 check('Cada tarifa del cliente queda con una sola versión vigente y las anteriores cerradas el día antes', open === '2' && closedBadly === '0', `${open} vigentes, ${closedBadly} mal cerradas`);
 
-const detail = await call(portal, 'GET', `client-portal/waste-requests/${orderId}`);
-const tariffs = await call(portal, 'GET', `client-portal/organizations/${ORG}/catalogs`);
+const detail = await call(portal, 'GET', `customer-portal/waste-requests/${orderId}`);
+const tariffs = await call(portal, 'GET', `customer-portal/organizations/${ORG}/catalogs`);
 const fingerprint = {
   accepted: { status: accepted.status, requestStatus: accepted.data?.status },
   status,
@@ -89,11 +89,11 @@ if (process.argv[3] !== 'sin-auditoria') {
     order by created_at desc limit 1), '{}')`)[0][0];
   const saved = sql(`select id, value, annual_increase_percent, coalesce(value_updated_at::text, 'null'), updated_at, status from tariffs where id in ('${lineTariffId}', '${vehicleTariffId}')`);
   const [[wasteValue]] = sql(`select value from tariffs where id = '${lineTariffId}'`);
-  const edited = await call(admin, 'PATCH', `tarifas-residuo/${lineTariffId}`, { value: Number(wasteValue) + 1 });
+  const edited = await call(admin, 'PATCH', `tariffs/items/${lineTariffId}`, { value: Number(wasteValue) + 1 });
   const wasteAudit = JSON.parse(lastAudit('tarifaresiduo.updated', lineTariffId));
   check('La auditoría guarda de cuánto a cuánto cambió una tarifa de residuo', edited.ok && wasteAudit.changes?.value?.from === Number(wasteValue) && wasteAudit.changes?.value?.to === Number(wasteValue) + 1, JSON.stringify(wasteAudit).slice(0, 160));
   const [[vehicleValue]] = sql(`select value from tariffs where id = '${vehicleTariffId}'`);
-  const vehicleEdited = await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}`, { value: Number(vehicleValue) + 1 });
+  const vehicleEdited = await call(admin, 'PATCH', `tariffs/vehicles/${vehicleTariffId}`, { value: Number(vehicleValue) + 1 });
   const vehicleAudit = JSON.parse(lastAudit('tarifavehiculo.updated', vehicleTariffId));
   check('La auditoría guarda de cuánto a cuánto cambió una tarifa de vehículo', vehicleEdited.ok && vehicleAudit.changes?.value?.to === Number(vehicleValue) + 1, JSON.stringify(vehicleAudit).slice(0, 160));
 
@@ -101,11 +101,11 @@ if (process.argv[3] !== 'sin-auditoria') {
     const kept = sql(`select t.id, t.annual_increase_percent, s.annual_increase_percent from tariffs t
       join (values ${saved.map(([id, , increase]) => `('${id}'::uuid, ${increase})`).join(', ')}) s(id, annual_increase_percent) on s.id = t.id`);
     check('Editar solo el valor no cambia el incremento anual (H15)', kept.length === 2 && kept.every(([, now, before]) => now === before), kept.map(([, now, before]) => `${before} → ${now}`).join(', '));
-    const inactive = await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}/status`, { status: 'INACTIVA' });
-    const editedInactive = await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}`, { value: Number(vehicleValue) + 2 });
+    const inactive = await call(admin, 'PATCH', `tariffs/vehicles/${vehicleTariffId}/status`, { status: 'INACTIVA' });
+    const editedInactive = await call(admin, 'PATCH', `tariffs/vehicles/${vehicleTariffId}`, { value: Number(vehicleValue) + 2 });
     const [[statusAfter]] = sql(`select status from tariffs where id = '${vehicleTariffId}'`);
     check('Editar una tarifa inactiva no la reactiva (H15)', inactive.ok && editedInactive.ok && statusAfter === 'INACTIVA', `${editedInactive.status} ${statusAfter}`);
-    await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}/status`, { status: 'ACTIVA' });
+    await call(admin, 'PATCH', `tariffs/vehicles/${vehicleTariffId}/status`, { status: 'ACTIVA' });
   }
   for (const [id, value, increase, valueUpdatedAt, updatedAt, status] of saved) {
     sql(`update tariffs set value = ${value}, annual_increase_percent = ${increase}, status = '${status}',

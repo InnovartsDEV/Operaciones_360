@@ -24,7 +24,7 @@ const [[sourceId]] = sql(`
   where o.organization_id = '${ORG}' and o.deleted_at is null and o.requires_transport and c.siesa_verified
     and exists (select 1 from order_line_wastes w join order_lines l on l.id = w.order_line_id where l.order_id = o.id and w.treatment_id is not null)
   order by o.folio limit 1`);
-const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;
+const source = (await call(bioger, 'GET', `orders/${sourceId}`)).data;
 check('La solicitud de origen se lee con sus datos de residuos', !!source?.contractType && source.items.every((i) => i.treatmentId && i.disposalSiteId && i.treatment?.name), JSON.stringify({ contract: source?.contractType, items: source?.items?.length }));
 
 const body = {
@@ -62,7 +62,7 @@ const body = {
   paymentTerms: 'CONTADO',
 };
 
-const created = await call(bioger, 'POST', 'waste-requests', body);
+const created = await call(bioger, 'POST', 'orders', body);
 check('BIOGER crea una solicitud', created.ok, created.ok ? created.data.status : JSON.stringify(created.body).slice(0, 300));
 if (created.ok) {
   const order = created.data;
@@ -85,11 +85,11 @@ if (created.ok) {
   const [[firstFrom, firstTo]] = sql(`select coalesce(from_status::text, '-'), to_status from order_status_changes where order_id = '${order.id}' order by changed_at, created_at limit 1`);
   check('El historial registra la creación', firstFrom === '-' && firstTo === order.status, `${firstFrom} → ${firstTo}`);
 
-  const list = await call(bioger, 'GET', `waste-requests?treatmentId=${body.items[0].treatmentId}&limit=200`);
+  const list = await call(bioger, 'GET', `orders?treatmentId=${body.items[0].treatmentId}&limit=200`);
   const listed = (list.data?.items ?? list.data ?? []).some?.((r) => r.id === order.id);
   check('El filtro por tratamiento la encuentra', list.ok && listed, String(list.status));
 
-  const edited = await call(bioger, 'PATCH', `waste-requests/${order.id}`, { ...body, clientId: undefined, isPublicUtility: false, nuapCode: null, contractType: 'PRIVATE', pickupAddress: 'Calle editada 33 # 1-01', pickupWeekdays: ['Mar'], pickupLat: 10.4, pickupLng: null });
+  const edited = await call(bioger, 'PATCH', `orders/${order.id}`, { ...body, clientId: undefined, isPublicUtility: false, nuapCode: null, contractType: 'PRIVATE', pickupAddress: 'Calle editada 33 # 1-01', pickupWeekdays: ['Mar'], pickupLat: 10.4, pickupLng: null });
   const [[pu2, nuap2, ct2]] = sql(`select is_public_utility, coalesce(nuap_code, '-'), contract_type from order_wastes where order_id = '${order.id}'`);
   check('Editar la solicitud actualiza order_wastes', edited.ok && pu2 === 'f' && nuap2 === '-' && ct2 === 'PRIVATE', `${edited.status} ${pu2} ${nuap2} ${ct2} ${edited.ok ? '' : JSON.stringify(edited.body).slice(0, 200)}`);
   const pickups = sql(`select address, array_to_string(weekdays, ','), lat is null and lng is null, location_id is not null from order_stops where order_id = '${order.id}'`);
@@ -99,13 +99,13 @@ if (created.ok) {
   const [[lines2, profiles2]] = sql(`select count(*), count(w.order_line_id) from order_lines l left join order_line_wastes w on w.order_line_id = l.id where l.order_id = '${order.id}'`);
   check('Las líneas reescritas conservan su perfil', lines2 === String(body.items.length) && profiles2 === lines2, `${lines2} ${profiles2}`);
 
-  const rejected = await call(bioger, 'PATCH', `waste-requests/${order.id}/status`, { status: 'RECHAZADA', reason: 'Prueba D4' });
+  const rejected = await call(bioger, 'PATCH', `orders/${order.id}/status`, { status: 'RECHAZADA', reason: 'Prueba D4' });
   check('BIOGER rechaza la solicitud', rejected.ok && rejected.data.status === 'RECHAZADA', `${rejected.status} ${rejected.ok ? '' : JSON.stringify(rejected.body).slice(0, 200)}`);
   const history = sql(`select coalesce(from_status::text, '-'), to_status, coalesce(reason, '-'), (changed_by_user_id is not null) from order_status_changes where order_id = '${order.id}' order by changed_at, created_at`);
   const last = history[history.length - 1];
   check('El historial registra el cambio con estado anterior, motivo y usuario', history.length === 2 && last[0] === order.status && last[1] === 'RECHAZADA' && last[2] === 'Prueba D4' && last[3] === 't', JSON.stringify(history));
 
-  const removed = await call(bioger, 'DELETE', `waste-requests/${order.id}`);
+  const removed = await call(bioger, 'DELETE', `orders/${order.id}`);
   check('BIOGER borra la solicitud de prueba', removed.ok, String(removed.status));
 }
 

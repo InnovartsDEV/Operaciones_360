@@ -28,7 +28,7 @@ const [[orderId, vehicleId, deliveryDate]] = sql(`select v.order_id, v.vehicle_i
   from order_client_delivery_vehicles v join order_client_deliveries d on d.order_id = v.order_id join orders o on o.id = v.order_id
   where v.is_principal and o.organization_id = '${ORG}' and o.deleted_at is null order by o.created_at limit 1`);
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
-const detail = await call(bioger, 'GET', `waste-requests/${orderId}`);
+const detail = await call(bioger, 'GET', `orders/${orderId}`);
 const shown = detail.data?.deliveryVehicles ?? [];
 check(
   'La API responde vehículos, principal y fecha desde las tablas nuevas',
@@ -59,7 +59,7 @@ const pool = new Pool({ connectionString: `postgresql://estandar:estandar@localh
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 const write = (changes) =>
   prisma.$transaction(async (tx) => tx.order.update({ where: { id: orderId }, data: await writeOrderClientDelivery(tx, orderId, changes), select: { id: true } }));
-const read = async () => (await call(bioger, 'GET', `waste-requests/${orderId}`)).data;
+const read = async () => (await call(bioger, 'GET', `orders/${orderId}`)).data;
 const original = { ids: detail.data.deliveryVehicleIds, principal: detail.data.deliveryPrincipalVehicleId, date: detail.data.deliveryDate };
 
 try {
@@ -92,7 +92,7 @@ try {
 const [[none] = []] = sql(`select o.id from orders o where o.organization_id = '${ORG}' and o.deleted_at is null
   and not exists (select 1 from order_client_delivery_vehicles v where v.order_id = o.id) and not exists (select 1 from order_client_deliveries d where d.order_id = o.id) limit 1`);
 if (none) {
-  const empty = await call(bioger, 'GET', `waste-requests/${none}`);
+  const empty = await call(bioger, 'GET', `orders/${none}`);
   check('Una solicitud sin entrega del cliente responde vacío', empty.ok && empty.data.deliveryVehicleIds.length === 0 && empty.data.deliveryPrincipalVehicleId === null && empty.data.deliveryDate === null, String(empty.status));
 }
 

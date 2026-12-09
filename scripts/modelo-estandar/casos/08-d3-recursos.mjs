@@ -35,7 +35,7 @@ async function upload(session, path, expiresAt) {
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
 
 // --- F3.1 · carriers ---------------------------------------------------------------
-const carrier = await call(bioger, 'POST', 'transportation-companies', {
+const carrier = await call(bioger, 'POST', 'carriers', {
   name: `Transportadora prueba D3 ${stamp}`,
   typeDocument: 'NIT',
   numberDocument: `90${stamp}1`,
@@ -55,11 +55,11 @@ if (carrier.ok) {
   const [[phones]] = sql(`select count(*) from carrier_phones where carrier_id = '${carrier.data.id}'`);
   const [[emails]] = sql(`select count(*) from carrier_emails where carrier_id = '${carrier.data.id}'`);
   check('Sus teléfonos y correos quedan en carrier_phones y carrier_emails', phones === '1' && emails === '1', `${phones} ${emails}`);
-  const edited = await call(bioger, 'PATCH', `transportation-companies/${carrier.data.id}`, { isOwnFleet: false });
+  const edited = await call(bioger, 'PATCH', `carriers/${carrier.data.id}`, { isOwnFleet: false });
   check('Se puede editar isOwnFleet', edited.ok && edited.data.isOwnFleet === false, String(edited.status));
-  const untouched = await call(bioger, 'PATCH', `transportation-companies/${carrier.data.id}`, { city: 'Palmira' });
+  const untouched = await call(bioger, 'PATCH', `carriers/${carrier.data.id}`, { city: 'Palmira' });
   check('Editar otro campo no cambia isOwnFleet', untouched.ok && untouched.data.isOwnFleet === false, String(untouched.data?.isOwnFleet));
-  const removed = await call(bioger, 'DELETE', `transportation-companies/${carrier.data.id}`);
+  const removed = await call(bioger, 'DELETE', `carriers/${carrier.data.id}`);
   check('BIOGER borra la transportadora de prueba', removed.ok, String(removed.status));
 }
 
@@ -119,12 +119,12 @@ if (vehicleId) {
 }
 
 // --- F3.1 · crew_members -------------------------------------------------------------
-const crew = await call(bioger, 'POST', 'driver-crew-members', { name: `Auxiliar D3 ${stamp}`, documentNumber: `55${stamp}` });
+const crew = await call(bioger, 'POST', 'crew-members', { name: `Auxiliar D3 ${stamp}`, documentNumber: `55${stamp}` });
 check('BIOGER registra un auxiliar', crew.ok, crew.ok ? '' : JSON.stringify(crew.body).slice(0, 200));
 if (crew.ok) {
   const [[n]] = sql(`select count(*) from crew_members where id = '${crew.data.id}'`);
   check('El auxiliar queda en crew_members', n === '1', n);
-  await call(bioger, 'DELETE', `driver-crew-members/${crew.data.id}`);
+  await call(bioger, 'DELETE', `crew-members/${crew.data.id}`);
 }
 
 // --- Equipos sin placa (Gan Dynamic) ----------------------------------------------
@@ -162,7 +162,7 @@ sql(`update scales set location_id = null where id = '${scaleId}'`);
 
 // --- H11 · catálogos de la flota en el núcleo --------------------------------------
 const core = await call(bioger, 'GET', 'vehicles/catalogs');
-const waste = await call(bioger, 'GET', 'waste-requests/catalogs');
+const waste = await call(bioger, 'GET', 'orders/catalogs');
 check('BIOGER obtiene los catálogos de flota del núcleo', core.ok, String(core.status));
 check(
   'Son los mismos tipos de vehículo y configuraciones de ejes que daba residuos',
@@ -174,7 +174,7 @@ const org = await call(bioger, 'POST', 'auth/organization/create', { name: `Empr
 if (org.ok) {
   const nueva = await login(ADMIN.email, ADMIN.password, org.body.id);
   const nc = await call(nueva, 'GET', 'vehicles/catalogs');
-  const nw = await call(nueva, 'GET', 'waste-requests/catalogs');
+  const nw = await call(nueva, 'GET', 'orders/catalogs');
   check('H11: una empresa sin WASTE obtiene los catálogos de flota', nc.ok && Array.isArray(nc.data?.vehicleType), String(nc.status));
   check('Desde C4, sin el servicio de solicitudes no ve sus catálogos', nw.status === 403, String(nw.status));
 

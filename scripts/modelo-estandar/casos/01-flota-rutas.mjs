@@ -20,7 +20,7 @@ save('driverId', driverId);
 
 // Transportadora con teléfono y correo.
 if (!state.carrierId) {
-  const r = await step('transportadora', admin, 'POST', 'transportation-companies', {
+  const r = await step('transportadora', admin, 'POST', 'carriers', {
     name: 'Transportes Prueba Estándar S.A.S.',
     typeDocument: 'NIT',
     numberDocument: '900123456-7',
@@ -44,7 +44,7 @@ if (!state.zoneId) {
 
 // Tripulante ligado a un conductor.
 if (!state.crewMemberId) {
-  const c = await step('tripulante', admin, 'POST', 'driver-crew-members', {
+  const c = await step('tripulante', admin, 'POST', 'crew-members', {
     name: 'Ayudante Prueba', documentNumber: '1012345678', role: 'Ayudante', driverId,
   });
   save('crewMemberId', c.data.id);
@@ -59,7 +59,7 @@ await step('hoja de vida', admin, 'PUT', `vehicles/${vehicleId}/technical-sheet`
 
 // Ruta fija con 2 paradas, varios residuos, tripulación, zona y celda.
 if (!state.fixedRouteId) {
-  const r = await step('ruta fija 2 paradas', admin, 'POST', 'fixed-routes', {
+  const r = await step('ruta fija 2 paradas', admin, 'POST', 'route-templates', {
     vehicleId, driverId, disposalSiteId: siteId, zoneId: state.subzoneId,
     name: 'Ruta prueba estándar', weekdays: ['Lun', 'Mié', 'Vie'],
     startDate: day(0), endDate: day(90),
@@ -76,7 +76,7 @@ if (!state.fixedRouteId) {
 const [[stopId]] = sql(`select id from fixed_route_stops where fixed_route_id = '${state.fixedRouteId}' order by "order" limit 1`);
 let monday = 1;
 while (new Date(`${day(monday)}T00:00:00Z`).getUTCDay() !== 1) monday++;
-await step('exclusión de parada', admin, 'POST', 'route-schedule/exclude', {
+await step('exclusión de parada', admin, 'POST', 'schedule/exclude', {
   fixedRouteStopId: stopId, date: day(monday), reason: 'Cliente cerrado por festivo (prueba)',
 }, { allowFail: true });
 

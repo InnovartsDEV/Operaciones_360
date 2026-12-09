@@ -43,7 +43,7 @@ const [[clientId, wasteTariffId]] = sql(`select c.id, t.id from clients c cross 
     and t.basis = 'ITEM_UNIT' and t.status = 'ACTIVA'
     and not exists (select 1 from client_tariffs ct where ct.client_id = c.id and ct.tariff_id = t.id)
   order by c.created_at, t.created_at limit 1`);
-const assigned = await call(bioger, 'POST', `clients/${clientId}/tarifas-residuo`, {
+const assigned = await call(bioger, 'POST', `clients/${clientId}/tariffs/items`, {
   tarifaResiduoId: wasteTariffId,
   negotiatedValue: 4321,
   validFrom: '2026-12-01',
@@ -52,15 +52,15 @@ const assigned = await call(bioger, 'POST', `clients/${clientId}/tarifas-residuo
 const [[rowWaste]] = sql(`select coalesce((select negotiated_value || ' ' || valid_from || ' ' || valid_until from client_tariffs where client_id = '${clientId}' and tariff_id = '${wasteTariffId}'), 'ninguna')`);
 check('BIOGER asigna una tarifa de residuo a un cliente y queda en client_tariffs', assigned.ok && rowWaste === '4321.00 2026-12-01 2027-11-30', `${assigned.status} ${rowWaste}`);
 
-const listed = await call(bioger, 'GET', `clients/${clientId}/tarifas-residuo`);
+const listed = await call(bioger, 'GET', `clients/${clientId}/tariffs/items`);
 const shown = (Array.isArray(listed.data) ? listed.data : []).find((a) => (a.tarifaResiduoId ?? a.tarifaResiduo?.id) === wasteTariffId);
 check('La API la devuelve en las tarifas del cliente', listed.ok && Number(shown?.negotiatedValue) === 4321, `${listed.status} ${shown ? 'encontrada' : 'no está'}`);
 
-const changed = await call(bioger, 'POST', `clients/${clientId}/tarifas-residuo`, { tarifaResiduoId: wasteTariffId, negotiatedValue: 5000 });
+const changed = await call(bioger, 'POST', `clients/${clientId}/tariffs/items`, { tarifaResiduoId: wasteTariffId, negotiatedValue: 5000 });
 const [[rowChanged, copies]] = sql(`select max(coalesce(negotiated_value::text, '') || ' ' || coalesce(valid_from::text, 'sin')), count(*) from client_tariffs where client_id = '${clientId}' and tariff_id = '${wasteTariffId}'`);
 check('Al asignarla otra vez cambia el valor, sin duplicar la fila', changed.ok && rowChanged === '5000.00 sin' && copies === '1', `${changed.status} ${rowChanged} ${copies} fila(s)`);
 
-const removed = await call(bioger, 'DELETE', `clients/${clientId}/tarifas-residuo/${wasteTariffId}`);
+const removed = await call(bioger, 'DELETE', `clients/${clientId}/tariffs/items/${wasteTariffId}`);
 const [[left]] = sql(`select count(*) from client_tariffs where client_id = '${clientId}' and tariff_id = '${wasteTariffId}'`);
 check('Al quitarla desaparece de client_tariffs', removed.ok && left === '0', `${removed.status} ${left}`);
 
@@ -69,10 +69,10 @@ const [[vehicleClientId, vehicleTariffId]] = sql(`select c.id, t.id from clients
     and t.basis = 'VEHICLE_TYPE' and t.status = 'ACTIVA'
     and not exists (select 1 from client_tariffs ct where ct.client_id = c.id and ct.tariff_id = t.id)
   order by c.created_at, t.created_at limit 1`);
-const vehicleAssigned = await call(bioger, 'POST', `clients/${vehicleClientId}/tarifas-vehiculo`, { tarifaVehiculoId: vehicleTariffId, negotiatedValue: 99000 });
+const vehicleAssigned = await call(bioger, 'POST', `clients/${vehicleClientId}/tariffs/vehicles`, { tarifaVehiculoId: vehicleTariffId, negotiatedValue: 99000 });
 const [[rowVehicle]] = sql(`select coalesce((select negotiated_value::text from client_tariffs where client_id = '${vehicleClientId}' and tariff_id = '${vehicleTariffId}'), 'ninguna')`);
 check('BIOGER asigna una tarifa de vehículo y queda en client_tariffs', vehicleAssigned.ok && rowVehicle === '99000.00', `${vehicleAssigned.status} ${rowVehicle}`);
-const vehicleRemoved = await call(bioger, 'DELETE', `clients/${vehicleClientId}/tarifas-vehiculo/${vehicleTariffId}`);
+const vehicleRemoved = await call(bioger, 'DELETE', `clients/${vehicleClientId}/tariffs/vehicles/${vehicleTariffId}`);
 const [[vehicleLeft]] = sql(`select count(*) from client_tariffs where client_id = '${vehicleClientId}' and tariff_id = '${vehicleTariffId}'`);
 check('Al quitarla desaparece de client_tariffs', vehicleRemoved.ok && vehicleLeft === '0', `${vehicleRemoved.status} ${vehicleLeft}`);
 

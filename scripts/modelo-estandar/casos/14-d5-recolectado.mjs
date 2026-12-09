@@ -49,7 +49,7 @@ const linksOf = (id) =>
       where r.trip_stop_id = '${id}'`).map(([item, lineItem]) => [item, lineItem || null]),
   );
 
-const created = await call(bioger, 'POST', 'scheduled-services', {
+const created = await call(bioger, 'POST', 'trip-stops', {
   vehicleId,
   clientId,
   serviceDate: day(171),
@@ -60,7 +60,7 @@ const created = await call(bioger, 'POST', 'scheduled-services', {
 check('BIOGER programa un servicio con un residuo', created.ok, created.ok ? created.data.id : JSON.stringify(created.body).slice(0, 300));
 if (created.ok) {
   const id = created.data.id;
-  const recorded = await call(bioger, 'PATCH', `scheduled-services/${id}/result`, {
+  const recorded = await call(bioger, 'PATCH', `trip-stops/${id}/result`, {
     executionResult: 'EJECUTADO',
     servicesAttendedCount: 1,
     discharges: [
@@ -74,15 +74,15 @@ if (created.ok) {
     check('Lo programado queda amarrado a su línea y lo no programado sin línea', links[a] === a && links[c] === null, `${short(links[a])} / ${short(links[c])}`);
     check('La API devuelve lo recogido igual que antes', (recorded.data.discharges ?? []).length === 2 && recorded.data.discharges.every((d) => 'wasteTypeId' in d && !('tripStopLineId' in d)), JSON.stringify(recorded.data.discharges?.map((d) => Object.keys(d).join(','))).slice(0, 200));
 
-    const edited = await call(bioger, 'PATCH', `scheduled-services/${id}`, { wasteTypeIds: [c] });
+    const edited = await call(bioger, 'PATCH', `trip-stops/${id}`, { wasteTypeIds: [c] });
     links = linksOf(id);
     check('Al editar los residuos, lo que se quitó queda sin línea y lo que se agregó se amarra solo', edited.ok && links[a] === null && links[c] === c, `${edited.status} ${short(links[a])} / ${short(links[c])}`);
 
-    const restored = await call(bioger, 'PATCH', `scheduled-services/${id}`, { wasteTypeIds: [a, c] });
+    const restored = await call(bioger, 'PATCH', `trip-stops/${id}`, { wasteTypeIds: [a, c] });
     links = linksOf(id);
     check('Al volver a programarlo todo, todo queda amarrado', restored.ok && links[a] === a && links[c] === c, `${restored.status} ${short(links[a])} / ${short(links[c])}`);
 
-    const again = await call(bioger, 'PATCH', `scheduled-services/${id}/result`, {
+    const again = await call(bioger, 'PATCH', `trip-stops/${id}/result`, {
       executionResult: 'EJECUTADO',
       servicesAttendedCount: 1,
       discharges: [{ wasteTypeId: c, quantity: 75, measurementUnitId: KG }],

@@ -30,7 +30,7 @@ check('La base rechaza dos vehículos del contrato en la misma posición', sqlFa
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
 const [[value, start, months, legal]] = sql(`select q.value, c.start_date, coalesce(c.duration_months::text, ''), coalesce(c.legal_representative, '')
   from order_quotes q join order_contracts c on c.order_id = q.order_id where q.order_id = '${quoted}'`);
-const detail = await call(bioger, 'GET', `waste-requests/${quoted}`);
+const detail = await call(bioger, 'GET', `orders/${quoted}`);
 check(
   'La API responde cotización y contrato desde las tablas nuevas',
   detail.ok && Number(detail.data.quotedValue) === Number(value) && String(detail.data.contractStartDate).startsWith(start)
@@ -43,13 +43,13 @@ const [[withVehicles, vehicleCount]] = sql(`select order_id, count(*) from order
 if (withVehicles) {
   const [[org]] = sql(`select organization_id from orders where id = '${withVehicles}'`);
   const session = org === ORG ? bioger : await login(ADMIN.email, ADMIN.password, org);
-  const vehicles = await call(session, 'GET', `waste-requests/${withVehicles}`);
+  const vehicles = await call(session, 'GET', `orders/${withVehicles}`);
   check('Los vehículos del contrato salen en orden y completos', vehicles.ok && vehicles.data.contractVehicles?.length === Number(vehicleCount) && vehicles.data.contractVehicles.every((v) => v.plate && v.driver), JSON.stringify(vehicles.data?.contractVehicles));
 }
 
 const [[noContract]] = sql(`select o.id from orders o where o.organization_id = '${ORG}' and o.deleted_at is null and not exists (select 1 from order_contracts c where c.order_id = o.id) limit 1`);
 if (noContract) {
-  const empty = await call(bioger, 'GET', `waste-requests/${noContract}`);
+  const empty = await call(bioger, 'GET', `orders/${noContract}`);
   check('Una solicitud sin contrato responde vacío', empty.ok && empty.data.contractStartDate === null && empty.data.contractVehicles === null && empty.data.legalRepresentative === null, String(empty.status));
 }
 

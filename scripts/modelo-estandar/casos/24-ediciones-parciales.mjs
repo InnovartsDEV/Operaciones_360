@@ -16,7 +16,7 @@ const [[routeId, routeName]] = sql(`select id, name from route_templates
   where organization_id = '${ORG}' and deleted_at is null and is_active order by created_at limit 1`);
 const [[existingCrew]] = sql(`select count(*) from route_template_crew_members where route_template_id = '${routeId}'`);
 const seeded = existingCrew === '0'
-  ? await call(bioger, 'PATCH', `fixed-routes/${routeId}`, {
+  ? await call(bioger, 'PATCH', `route-templates/${routeId}`, {
     crew: [
       { name: 'Ayudante Uno', documentNumber: '1000001', role: 'Ayudante' },
       { name: 'Ayudante Dos', documentNumber: '1000002', role: 'Ayudante' },
@@ -24,10 +24,10 @@ const seeded = existingCrew === '0'
   })
   : { ok: true };
 const [[crewBefore]] = sql(`select count(*) from route_template_crew_members where route_template_id = '${routeId}'`);
-const route = await call(bioger, 'PATCH', `fixed-routes/${routeId}`, { name: `${routeName} (editada)` });
+const route = await call(bioger, 'PATCH', `route-templates/${routeId}`, { name: `${routeName} (editada)` });
 const [[crewAfter]] = sql(`select count(*) from route_template_crew_members where route_template_id = '${routeId}'`);
 check('Editar solo el nombre de una ruta fija conserva su tripulación', seeded.ok && crewBefore !== '0' && route.ok && crewAfter === crewBefore, `${route.status} ${crewBefore} → ${crewAfter}`);
-await call(bioger, 'PATCH', `fixed-routes/${routeId}`, { name: routeName });
+await call(bioger, 'PATCH', `route-templates/${routeId}`, { name: routeName });
 
 const createdType = await call(bioger, 'POST', 'parameter-types', {
   code: `PRUEBA_PARCIAL_${Date.now().toString(36).toUpperCase()}`,
@@ -61,7 +61,7 @@ check('Editar solo el nombre de un cliente conserva su ciudad, mora y estado de 
 const [[wasteTypeId, wasteTypeName, hazardousBefore]] = sql(`select i.id, i.name, p.hazardous::text from item_types i
   join item_type_waste_profiles p on p.item_type_id = i.id
   where i.organization_id = '${ORG}' and i.deleted_at is null and p.hazardous order by i.created_at limit 1`);
-const wasteType = await call(bioger, 'PATCH', `waste-types/${wasteTypeId}`, { name: wasteTypeName });
+const wasteType = await call(bioger, 'PATCH', `items/${wasteTypeId}`, { name: wasteTypeName });
 const [[hazardousAfter]] = sql(`select hazardous::text from item_type_waste_profiles where item_type_id = '${wasteTypeId}'`);
 check('Editar solo el nombre de un tipo de residuo peligroso lo deja peligroso (H12)', wasteType.ok && hazardousAfter === hazardousBefore, `${wasteType.status} ${hazardousBefore} → ${hazardousAfter}`);
 

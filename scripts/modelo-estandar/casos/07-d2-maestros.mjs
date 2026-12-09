@@ -12,7 +12,7 @@ const stamp = Date.now().toString().slice(-6);
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
 
 // --- F2.1 · item_types + item_type_waste_profiles -----------------------------
-const created = await call(bioger, 'POST', 'waste-types', {
+const created = await call(bioger, 'POST', 'items', {
   code: `PRB-${stamp}`,
   name: `Residuo prueba D2 ${stamp}`,
   codigoRespel: 'Y1',
@@ -30,12 +30,12 @@ if (created.ok) {
   const [[respel, hazardous]] = sql(`select respel_code, hazardous from item_type_waste_profiles where item_type_id = '${id}'`);
   check('El RESPEL queda en item_type_waste_profiles', respel === 'Y1' && hazardous === 't', `${respel} ${hazardous}`);
 
-  const updated = await call(bioger, 'PATCH', `waste-types/${id}`, { codigoRespel: null, peligroso: false, ordinario: true });
+  const updated = await call(bioger, 'PATCH', `items/${id}`, { codigoRespel: null, peligroso: false, ordinario: true });
   check('BIOGER edita los datos RESPEL', updated.ok && updated.data.ordinario === true && updated.data.codigoRespel === null, JSON.stringify(updated.body).slice(0, 200));
   const [[respel2, hazardous2, ordinary2]] = sql(`select coalesce(respel_code, '-'), hazardous, ordinary from item_type_waste_profiles where item_type_id = '${id}'`);
   check('El perfil se actualiza', respel2 === '-' && hazardous2 === 'f' && ordinary2 === 't', `${respel2} ${hazardous2} ${ordinary2}`);
 
-  const renamed = await call(bioger, 'PATCH', `waste-types/${id}`, {
+  const renamed = await call(bioger, 'PATCH', `items/${id}`, {
     name: `Residuo prueba D2 ${stamp} editado`,
     codigoRespel: null,
     peligroso: false,
@@ -43,11 +43,11 @@ if (created.ok) {
   });
   check('Editar el nombre con el formulario completo conserva el perfil', renamed.ok && renamed.data.ordinario === true, JSON.stringify(renamed.data?.ordinario));
 
-  const found = await call(bioger, 'GET', `waste-types?search=${encodeURIComponent(`prueba D2 ${stamp}`)}`);
+  const found = await call(bioger, 'GET', `items?search=${encodeURIComponent(`prueba D2 ${stamp}`)}`);
   const row = found.data?.items?.find?.((item) => item.id === id) ?? found.data?.find?.((item) => item.id === id);
   check('La búsqueda lo encuentra con sus datos RESPEL', !!row && row.ordinario === true, JSON.stringify(row ?? found.data).slice(0, 200));
 
-  const removed = await call(bioger, 'DELETE', `waste-types/${id}`);
+  const removed = await call(bioger, 'DELETE', `items/${id}`);
   check('BIOGER borra el tipo de prueba', removed.ok, String(removed.status));
 }
 
@@ -146,7 +146,7 @@ const org = await call(bioger, 'POST', 'auth/organization/create', {
 check('Crear organización nueva', org.ok, org.ok ? '' : JSON.stringify(org.body).slice(0, 200));
 if (org.ok) {
   const nueva = await login(ADMIN.email, ADMIN.password, org.body.id);
-  const pallet = await call(nueva, 'POST', 'waste-types', { code: `PAL-${stamp}`, name: 'Pallet' });
+  const pallet = await call(nueva, 'POST', 'items', { code: `PAL-${stamp}`, name: 'Pallet' });
   check('La empresa nueva crea un tipo de carga', pallet.ok, pallet.ok ? '' : JSON.stringify(pallet.body).slice(0, 200));
   if (pallet.ok) {
     const [[count]] = sql(`select count(*) from item_type_waste_profiles where item_type_id = '${pallet.data.id}'`);

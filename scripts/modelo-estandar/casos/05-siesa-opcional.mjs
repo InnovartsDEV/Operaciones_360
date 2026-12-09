@@ -48,16 +48,16 @@ if (c2.ok) {
   const [[verified]] = sql(`select "siesa_verified" from clients where id = '${c2.data.id}'`);
   check('Sin Siesa: cliente nace verificado (no espera a un ERP)', verified === 't', verified);
 
-  const cartera = await call(s, 'GET', `siesa/clients/${c2.data.id}/cartera-status`);
+  const cartera = await call(s, 'GET', `integrations/siesa/clients/${c2.data.id}/cartera-status`);
   check(
     'Sin Siesa: estado de cartera al día, sin consultar Siesa',
     cartera.ok && cartera.data.hasOverdue === false && cartera.data.checkFailed === false,
     JSON.stringify(cartera.data),
   );
-  const statement = await call(s, 'GET', `siesa/clients/${c2.data.id}/account-statement`);
+  const statement = await call(s, 'GET', `integrations/siesa/clients/${c2.data.id}/account-statement`);
   check('Sin Siesa: estado de cuenta responde 400 "no activo"', statement.status === 400, JSON.stringify(statement.body?.message));
 }
-const sync = await call(s, 'GET', 'siesa/clients/sync');
+const sync = await call(s, 'GET', 'integrations/siesa/clients/sync');
 check('Sin Siesa: sincronización manual responde 400 "no activo"', sync.status === 400, JSON.stringify(sync.body?.message));
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);

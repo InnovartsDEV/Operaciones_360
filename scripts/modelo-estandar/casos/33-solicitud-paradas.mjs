@@ -40,11 +40,11 @@ check('Si cambia el cliente, la recogida pasa a una sede del nuevo cliente y vue
 
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
 const [[address, city, weekdays]] = sql(`select address, coalesce(city, ''), cardinality(weekdays) from order_stops where id = '${stopId}'`);
-const detail = await call(bioger, 'GET', `waste-requests/${orderId}`);
+const detail = await call(bioger, 'GET', `orders/${orderId}`);
 check('La API responde la recogida con los mismos campos', detail.ok && detail.data.pickupAddress === address && (detail.data.pickupCity ?? '') === city && detail.data.pickupWeekdays.length === Number(weekdays) && !('stops' in detail.data), `${detail.status} ${detail.data?.pickupAddress}`);
 const [[noStop]] = sql(`select o.id from orders o where o.organization_id = '${ORG}' and o.deleted_at is null and not exists (select 1 from order_stops s where s.order_id = o.id) limit 1`);
 if (noStop) {
-  const empty = await call(bioger, 'GET', `waste-requests/${noStop}`);
+  const empty = await call(bioger, 'GET', `orders/${noStop}`);
   check('Una solicitud sin recogida responde vacío', empty.ok && empty.data.pickupAddress === null && empty.data.pickupWeekdays.length === 0, String(empty.status));
 }
 

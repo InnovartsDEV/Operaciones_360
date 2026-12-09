@@ -35,7 +35,7 @@ const [[sourceId]] = sql(`
   select o.id from orders o join clients c on c.id = o.client_id
   where o.organization_id = '${ORG}' and o.deleted_at is null and o.requires_transport and c.siesa_verified
   order by o.folio limit 1`);
-const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;
+const source = (await call(bioger, 'GET', `orders/${sourceId}`)).data;
 const body = {
   clientId: source.clientId,
   requesterDocumentTypeId: source.requesterDocumentTypeId,
@@ -71,13 +71,13 @@ const body = {
   paymentTerms: 'CONTADO',
 };
 const [[before]] = sql(`select last_value from sequence_counters where organization_id = '${ORG}' and scope = 'ORDER_FOLIO' and scope_key = ''`);
-const created = await call(bioger, 'POST', 'waste-requests', body);
+const created = await call(bioger, 'POST', 'orders', body);
 check('BIOGER crea una solicitud', created.ok, created.ok ? created.data.status : JSON.stringify(created.body).slice(0, 300));
 if (created.ok) {
   const [[folio]] = sql(`select folio from orders where id = '${created.data.id}'`);
   const [[after]] = sql(`select last_value from sequence_counters where organization_id = '${ORG}' and scope = 'ORDER_FOLIO' and scope_key = ''`);
   check('El folio nuevo continúa el consecutivo de sequence_counters', Number(folio.replace(/\D/g, '')) === Number(before) + 1 && Number(after) === Number(before) + 1, `antes ${before}, folio ${folio}, después ${after}`);
-  await call(bioger, 'DELETE', `waste-requests/${created.data.id}`);
+  await call(bioger, 'DELETE', `orders/${created.data.id}`);
 }
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);

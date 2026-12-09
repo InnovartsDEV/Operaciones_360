@@ -21,7 +21,7 @@ tbl() { [ "$(q "select to_regclass('$1') is not null")" = "t" ] && echo "$1" || 
 # así que el orden de creación y los números de servicio cambian en cada corrida. Se crean antes, un día
 # a la vez y en orden, desde la semana del primer servicio hasta dos semanas después de hoy.
 while read -r d; do
-  [ -n "$d" ] && curl -s -b "$JAR" "$API/route-schedule?date=$d" > /dev/null
+  [ -n "$d" ] && curl -s -b "$JAR" "$API/schedule?date=$d" > /dev/null
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select to_char(d, 'YYYY-MM-DD') from generate_series(
      (select date_trunc('week', least(min(service_date), current_date)) from $(tbl trip_stops scheduled_services)),
@@ -48,57 +48,57 @@ CREW=$(q "select id from $(tbl crew_members driver_crew_members) order by docume
 
 ENDPOINTS=(
   "admin/system-settings"
-  "waste-requests"
-  "waste-requests/$WR"
-  "waste-requests/$WR_EXEC"
-  "waste-requests/reports/summary"
+  "orders"
+  "orders/$WR"
+  "orders/$WR_EXEC"
+  "orders/reports/summary"
   "clients"
   "clients?search=a"
   "clients/$CLIENT"
-  "waste-types"
-  "waste-types?search=ace"
-  "waste-types?active=true&sort=name"
+  "items"
+  "items?search=ace"
+  "items?active=true&sort=name"
   "disposal-sites"
-  "fixed-routes/client-waste-types?clientId=$CLIENT&date=$WEEK"
-  "fixed-routes/client-waste-types?clientId=$CLIENT&date=$WEEK&search=a"
-  "clients/$CLIENT/tarifas-residuo"
-  "clients/$CLIENT/tarifas-vehiculo"
+  "route-templates/client-waste-types?clientId=$CLIENT&date=$WEEK"
+  "route-templates/client-waste-types?clientId=$CLIENT&date=$WEEK&search=a"
+  "clients/$CLIENT/tariffs/items"
+  "clients/$CLIENT/tariffs/vehicles"
   "clients/$CLIENT/generators"
   "clients/$CLIENT/fleet"
-  "tarifas-residuo"
-  "tarifas-vehiculo"
+  "tariffs/items"
+  "tariffs/vehicles"
   "treatments"
   "vehicles"
   "vehicles/$VEH"
   "drivers"
-  "fixed-routes"
-  "fixed-routes/$ROUTE"
-  "route-schedule/week?start=$WEEK"
-  "route-schedule/services/$SVC/detail"
+  "route-templates"
+  "route-templates/$ROUTE"
+  "schedule/week?start=$WEEK"
+  "schedule/services/$SVC/detail"
   "delivery-proposals"
   "delivery-proposals?tab=history"
   "delivery-proposals/pending-count"
-  "transportation-companies"
+  "carriers"
   "zones"
-  "driver-crew-members"
+  "crew-members"
   "vehicles/$VEH_CASOS/technical-sheet"
-  "fixed-routes/$ROUTE_CASOS"
-  "route-schedule/week?start=$CASOS_DAY"
-  "weighing/trips?date=$CASOS_DAY"
-  "weighing/trips"
-  "weighing/trips/$TRIP/detail"
-  "weighing/trips/$TRIP/evidence"
+  "route-templates/$ROUTE_CASOS"
+  "schedule/week?start=$CASOS_DAY"
+  "weighings/trips?date=$CASOS_DAY"
+  "weighings/trips"
+  "weighings/trips/$TRIP/detail"
+  "weighings/trips/$TRIP/evidence"
   "vehicles?owner=bioger"
   "vehicles?owner=clients"
   "vehicles/$VEH_CLIENT"
   "drivers/$DRV"
-  "transportation-companies/$CARRIER"
+  "carriers/$CARRIER"
   "vehicle-assignments"
   "vehicle-assignments/$ASSIGN"
-  "driver-crew-members/$CREW"
+  "crew-members/$CREW"
   "scales"
   "axle-configurations"
-  "waste-requests/catalogs"
+  "orders/catalogs"
 )
 
 # Vehículos con documentos: el semáforo pasa del JSON a resource_documents en D3.
@@ -113,13 +113,13 @@ done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_D
 
 # Viajes de báscula: el listado filtra por un solo día (hoy por defecto), así que se pide cada fecha con viajes.
 while read -r d; do
-  [ -n "$d" ] && ENDPOINTS+=("weighing/trips?date=$d")
+  [ -n "$d" ] && ENDPOINTS+=("weighings/trips?date=$d")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select distinct to_char(service_date, 'YYYY-MM-DD') from $(tbl weighings disposal_trips) order by 1")
 
 # Solicitudes y propuestas sintéticas (casos/04-sinteticos.sql).
 while read -r id; do
-  [ -n "$id" ] && ENDPOINTS+=("waste-requests/$id")
+  [ -n "$id" ] && ENDPOINTS+=("orders/$id")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $WRT where folio like 'SIN-%' order by folio")
 while read -r id; do
@@ -129,20 +129,20 @@ done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_D
 
 # Detalle de cada viaje de báscula: es lo que más cambia con la migración (trip_stop, weighing, trip_stop_line).
 while read -r t; do
-  [ -n "$t" ] && ENDPOINTS+=("weighing/trips/$t/detail")
+  [ -n "$t" ] && ENDPOINTS+=("weighings/trips/$t/detail")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $(tbl weighings disposal_trips) order by ticket_number")
 
 # D4: cada solicitud viva con sus documentos, filtros de la lista y configuración.
 ENDPOINTS+=(
-  "waste-requests?status=PROGRAMADA"
-  "waste-requests?clientId=$CLIENT"
-  "waste-requests?search=a"
-  "waste-requests/notification-settings"
-  "waste-requests/export"
+  "orders?status=PROGRAMADA"
+  "orders?clientId=$CLIENT"
+  "orders?search=a"
+  "orders/notification-settings"
+  "orders/export"
 )
 while read -r id; do
-  [ -n "$id" ] && ENDPOINTS+=("waste-requests/$id" "waste-requests/$id/documents")
+  [ -n "$id" ] && ENDPOINTS+=("orders/$id" "orders/$id/documents")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $WRT where deleted_at is null order by folio")
 
@@ -157,32 +157,32 @@ ENT_STOP=$([ "$ENT" = weighing_entries ] && echo trip_stop_id || echo scheduled_
 
 # D5: planeación y ejecución. Cada ruta, cada servicio, cada semana con servicios, cada tiquete y sus fotos.
 ENDPOINTS+=(
-  "route-schedule?date=$WEEK"
-  "route-schedule/services?from=$WEEK&limit=200"
-  "route-schedule/services?from=$WEEK&overdue=true&limit=200"
-  "route-schedule/services?from=$WEEK&source=FIXED_ROUTE&limit=200"
-  "fixed-routes/client-final-destinations?clientId=$CLIENT"
-  "fixed-routes/client-reference/$CLIENT"
+  "schedule?date=$WEEK"
+  "schedule/services?from=$WEEK&limit=200"
+  "schedule/services?from=$WEEK&overdue=true&limit=200"
+  "schedule/services?from=$WEEK&source=FIXED_ROUTE&limit=200"
+  "route-templates/client-final-destinations?clientId=$CLIENT"
+  "route-templates/client-reference/$CLIENT"
   "organization/weighing-settings"
 )
-while read -r id; do [ -n "$id" ] && ENDPOINTS+=("fixed-routes/$id"); done < <(ids "select id from $RTT order by id")
+while read -r id; do [ -n "$id" ] && ENDPOINTS+=("route-templates/$id"); done < <(ids "select id from $RTT order by id")
 while read -r d; do
-  [ -n "$d" ] && ENDPOINTS+=("route-schedule/week?start=$d" "route-schedule/week-summary?start=$d")
+  [ -n "$d" ] && ENDPOINTS+=("schedule/week?start=$d" "schedule/week-summary?start=$d")
 done < <(ids "select distinct to_char(date_trunc('week', service_date), 'YYYY-MM-DD') from $SVT where service_date is not null order by 1")
 while read -r d v; do
-  [ -n "$d" ] && ENDPOINTS+=("route-schedule/planned-stops?date=$d&vehicleId=$v")
+  [ -n "$d" ] && ENDPOINTS+=("schedule/planned-stops?date=$d&vehicleId=$v")
 done < <(ids "select distinct to_char(service_date, 'YYYY-MM-DD') || ' ' || vehicle_id from $SVT where service_date is not null and vehicle_id is not null order by 1" | tr '|' ' ')
 while read -r id; do
-  [ -n "$id" ] && ENDPOINTS+=("route-schedule/services/$id/detail" "weighing/services/$id/weighing-info")
+  [ -n "$id" ] && ENDPOINTS+=("schedule/services/$id/detail" "weighings/services/$id/weighing-info")
 done < <(ids "select id from $SVT order by id")
-while read -r id; do [ -n "$id" ] && ENDPOINTS+=("weighing/trips/$id/evidence"); done < <(ids "select id from $DTT order by id")
+while read -r id; do [ -n "$id" ] && ENDPOINTS+=("weighings/trips/$id/evidence"); done < <(ids "select id from $DTT order by id")
 if [ "$(tbl stop_evidences x)" = "stop_evidences" ]; then
   PHOTOS_SQL="select distinct e.$ENTRY_WEIGHING || ' ' || r.trip_stop_id || ' ' || ph.id from stop_evidences ph join trip_stop_results r on r.id = ph.trip_stop_result_id join $ENT e on e.$ENT_STOP = r.trip_stop_id order by 1"
 else
   PHOTOS_SQL="select distinct e.trip_id || ' ' || r.scheduled_service_id || ' ' || ph.id from scheduled_service_result_photos ph join scheduled_service_results r on r.id = ph.scheduled_service_result_id join disposal_trip_entries e on e.scheduled_service_id = r.scheduled_service_id order by 1"
 fi
 while read -r t s p; do
-  [ -n "$t" ] && ENDPOINTS+=("weighing/trips/$t/evidence/$s/photos/$p")
+  [ -n "$t" ] && ENDPOINTS+=("weighings/trips/$t/evidence/$s/photos/$p")
 done < <(ids "$PHOTOS_SQL" 2>/dev/null | tr '|' ' ')
 while read -r id; do [ -n "$id" ] && ENDPOINTS+=("delivery-proposals/$id"); done < <(ids "select id from $PRT order by id")
 
@@ -200,23 +200,23 @@ curl -s -c "$PJAR" -b "$PJAR" -H 'content-type: application/json' -H 'origin: ht
 PORTAL_CLIENT=$(q "select cpa.client_id from client_portal_accounts cpa join users u on u.id = cpa.user_id where u.email = 'qa+portal-garcia@bioger.test'")
 PORTAL_ORG=$(q "select organization_id from client_portal_accounts where client_id = '$PORTAL_CLIENT'")
 PORTAL=(
-  "client-portal/waste-requests"
-  "client-portal/organizations"
-  "client-portal/organizations/$PORTAL_ORG/profile"
-  "client-portal/organizations/$PORTAL_ORG/deliveries/references"
-  "client-portal/organizations/$PORTAL_ORG/deliveries/proposals"
-  "client-portal/organizations/$PORTAL_ORG/deliveries/recurring"
-  "client-portal/organizations/$PORTAL_ORG/generators"
-  "client-portal/organizations/$PORTAL_ORG/reports/weighings"
-  "client-portal/notifications"
-  "client-portal/services"
+  "customer-portal/waste-requests"
+  "customer-portal/organizations"
+  "customer-portal/organizations/$PORTAL_ORG/profile"
+  "customer-portal/organizations/$PORTAL_ORG/deliveries/references"
+  "customer-portal/organizations/$PORTAL_ORG/deliveries/proposals"
+  "customer-portal/organizations/$PORTAL_ORG/deliveries/recurring"
+  "customer-portal/organizations/$PORTAL_ORG/generators"
+  "customer-portal/organizations/$PORTAL_ORG/reports/weighings"
+  "customer-portal/notifications"
+  "customer-portal/services"
 )
 while read -r id; do
-  [ -n "$id" ] && PORTAL+=("client-portal/waste-requests/$id" "client-portal/waste-requests/$id/documents" "client-portal/waste-requests/$id/quote-documents")
+  [ -n "$id" ] && PORTAL+=("customer-portal/waste-requests/$id" "customer-portal/waste-requests/$id/documents" "customer-portal/waste-requests/$id/quote-documents")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $WRT where client_id = '$PORTAL_CLIENT' and deleted_at is null order by folio")
-while read -r id; do [ -n "$id" ] && PORTAL+=("client-portal/services/$id"); done < <(ids "select id from $SVT where client_id = '$PORTAL_CLIENT' order by id")
-while read -r id; do [ -n "$id" ] && PORTAL+=("client-portal/weighings/$id"); done < <(ids "select distinct $ENTRY_WEIGHING from $ENT where client_id = '$PORTAL_CLIENT' order by 1" 2>/dev/null)
+while read -r id; do [ -n "$id" ] && PORTAL+=("customer-portal/services/$id"); done < <(ids "select id from $SVT where client_id = '$PORTAL_CLIENT' order by id")
+while read -r id; do [ -n "$id" ] && PORTAL+=("customer-portal/weighings/$id"); done < <(ids "select distinct $ENTRY_WEIGHING from $ENT where client_id = '$PORTAL_CLIENT' order by 1" 2>/dev/null)
 for ep in "${PORTAL[@]}"; do
   name="portal_$(echo "$ep" | sed -E 's#[/?=&]#_#g')"
   code=$(curl -s -b "$PJAR" -o "$OUT/$name.json" -w '%{http_code}' "$API/$ep")

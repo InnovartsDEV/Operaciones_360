@@ -24,7 +24,7 @@ const [[sourceId]] = sql(`
   join clients c on c.id = o.client_id
   where u.email = '${PORTAL.email}' and o.organization_id = '${ORG}' and o.deleted_at is null and o.requires_transport and c.siesa_verified
   order by o.folio limit 1`);
-const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;
+const source = (await call(bioger, 'GET', `orders/${sourceId}`)).data;
 const firstItem = source.items.find((item) => item.tarifaResiduoId) ?? source.items[0];
 const driverId = first(sql(`select d.id from drivers d join users u on u.id = d.user_id where u.email = '${DRIVER.email}'`));
 const vehicleId = first(sql(`
@@ -72,12 +72,12 @@ const body = (extra = {}) => ({
 });
 
 let orderId = null;
-const statusOf = async () => (await call(bioger, 'GET', `waste-requests/${orderId}`)).data;
+const statusOf = async () => (await call(bioger, 'GET', `orders/${orderId}`)).data;
 try {
   const off = await call(bioger, 'PUT', `admin/organizations/${ORG}/modules`, { modules: original.filter((m) => m !== 'WASTE') });
   check('Se apaga WASTE en BIOGER', off.ok);
 
-  const created = await call(bioger, 'POST', 'waste-requests', body());
+  const created = await call(bioger, 'POST', 'orders', body());
   orderId = created.data?.id ?? null;
   check('1. Crea la solicitud con lugar de entrega', created.ok, created.ok ? created.data.status : JSON.stringify(created.body).slice(0, 300));
   if (!orderId) throw new Error('sin solicitud');
@@ -86,31 +86,31 @@ try {
 
   const opened = order.updatedAt;
   const { clientId: _c, ...editBody } = body({ observations: `Editada F40 ${stamp}` });
-  const firstEdit = await call(bioger, 'PATCH', `waste-requests/${orderId}`, { ...editBody, expectedUpdatedAt: opened });
+  const firstEdit = await call(bioger, 'PATCH', `orders/${orderId}`, { ...editBody, expectedUpdatedAt: opened });
   check('2. Editar con la copia vigente guarda', firstEdit.ok, firstEdit.ok ? '' : `${firstEdit.status} ${firstEdit.body?.message}`);
-  const stale = await call(bioger, 'PATCH', `waste-requests/${orderId}`, { ...editBody, observations: 'Pisaría datos', expectedUpdatedAt: opened });
+  const stale = await call(bioger, 'PATCH', `orders/${orderId}`, { ...editBody, observations: 'Pisaría datos', expectedUpdatedAt: opened });
   check('   editar con una copia vieja responde 409', stale.status === 409 && String(stale.body?.message ?? '').includes('Recarga'), `${stale.status} ${stale.body?.message ?? ''}`);
   const [[observations]] = sql(`select observations from orders where id = '${orderId}'`);
   check('   la copia vieja no pisó los datos', observations === `Editada F40 ${stamp}`, observations);
-  const legacy = await call(bioger, 'PATCH', `waste-requests/${orderId}`, editBody);
+  const legacy = await call(bioger, 'PATCH', `orders/${orderId}`, editBody);
   check('   sin expectedUpdatedAt (portal y clientes viejos) sigue guardando', legacy.ok, legacy.ok ? '' : `${legacy.status}`);
 
   order = await statusOf();
   if (order.status === 'BLOQUEADA') {
     const decision = order.carteraHasOverdue
-      ? await call(bioger, 'PATCH', `waste-requests/${orderId}/cartera-decision`, { decision: 'APROBAR', reason: 'Prueba F40' })
-      : await call(bioger, 'PATCH', `waste-requests/${orderId}/status`, { status: 'PENDIENTE_COTIZACION', reason: 'Prueba F40' });
+      ? await call(bioger, 'PATCH', `orders/${orderId}/cartera-decision`, { decision: 'APROBAR', reason: 'Prueba F40' })
+      : await call(bioger, 'PATCH', `orders/${orderId}/status`, { status: 'PENDIENTE_COTIZACION', reason: 'Prueba F40' });
     check('3. BLOQUEADA pasa a PENDIENTE_COTIZACION', decision.ok && decision.data.status === 'PENDIENTE_COTIZACION', decision.ok ? decision.data.status : `${decision.status} ${decision.body?.message}`);
   } else {
-    const moved = await call(bioger, 'PATCH', `waste-requests/${orderId}/status`, { status: 'PENDIENTE_COTIZACION', reason: 'Prueba F40' });
+    const moved = await call(bioger, 'PATCH', `orders/${orderId}/status`, { status: 'PENDIENTE_COTIZACION', reason: 'Prueba F40' });
     check('3. PENDIENTE pasa a PENDIENTE_COTIZACION', moved.ok && moved.data.status === 'PENDIENTE_COTIZACION', moved.ok ? moved.data.status : `${moved.status} ${moved.body?.message}`);
   }
 
-  const forbidden = await call(bioger, 'PATCH', `waste-requests/${orderId}/status`, { status: 'COTIZADA' });
+  const forbidden = await call(bioger, 'PATCH', `orders/${orderId}/status`, { status: 'COTIZADA' });
   check('   COTIZADA no se pone a mano', forbidden.status === 400 || forbidden.status === 409, String(forbidden.status));
 
   if (USE_TE) {
-    const quote = await call(bioger, 'PATCH', `waste-requests/${orderId}/quote`, {
+    const quote = await call(bioger, 'PATCH', `orders/${orderId}/quote`, {
       value: 150000,
       observations: 'Cotización F40',
       contract: {
@@ -134,7 +134,7 @@ try {
 
   const portal = await login(PORTAL.email, PORTAL.password);
   if (USE_TE) {
-    const state = await call(portal, 'GET', `client-portal/waste-requests/${orderId}/quote-documents`);
+    const state = await call(portal, 'GET', `customer-portal/waste-requests/${orderId}/quote-documents`);
     const missing = state.data?.missingQuoteDocumentCodes ?? [];
     const pdf = new Blob([['%PDF-1.4', '1 0 obj<<>>endobj', 'trailer<<>>', '%%EOF', ''].join(String.fromCharCode(10))], { type: 'application/pdf' });
     const uploads = [];
@@ -142,7 +142,7 @@ try {
       const form = new FormData();
       form.append('documentKind', code);
       form.append('file', pdf, `${code.toLowerCase()}.pdf`);
-      const res = await fetch(`${API}/client-portal/waste-requests/${orderId}/documents`, {
+      const res = await fetch(`${API}/customer-portal/waste-requests/${orderId}/documents`, {
         method: 'POST',
         headers: { cookie: portal.cookie, origin: 'http://localhost:5173' },
         body: form,
@@ -151,10 +151,10 @@ try {
     }
     check('   el cliente sube los documentos que pide la cotización (contrato firmado incluido)', missing.includes('CONTRATO_FIRMADO') && uploads.every((u) => u.endsWith(':201') || u.endsWith(':200')), uploads.join(', ') || JSON.stringify(state.data).slice(0, 200));
   }
-  const accepted = await call(portal, 'POST', `client-portal/waste-requests/${orderId}/respond`, { decision: 'ACEPTADA_CLIENTE' });
+  const accepted = await call(portal, 'POST', `customer-portal/waste-requests/${orderId}/respond`, { decision: 'ACEPTADA_CLIENTE' });
   check('5. El cliente acepta en el portal y queda PROGRAMADA', accepted.ok && accepted.data.status === 'PROGRAMADA', accepted.ok ? accepted.data.status : `${accepted.status} ${accepted.body?.message}`);
 
-  const scheduled = await call(bioger, 'PATCH', `waste-requests/${orderId}/confirm-scheduling`, {
+  const scheduled = await call(bioger, 'PATCH', `orders/${orderId}/confirm-scheduling`, {
     vehicles: [{ vehicleId: anyVehicleId, driverId, driverName: 'Conductor A', pickupDate: day(1), pickupTime: `${String(5 + (Number(stamp) % 12)).padStart(2, '0')}:${String(Number(stamp) % 60).padStart(2, '0')}` }],
   });
   check('6. Se programa con vehículo y conductor', scheduled.ok, scheduled.ok ? scheduled.data.status : `${scheduled.status} ${scheduled.body?.message}`);
@@ -162,7 +162,7 @@ try {
   check('   queda una parada de viaje ligada a la solicitud', !!serviceId, serviceId ?? 'sin parada');
 
   if (serviceId) {
-    const detail = await call(bioger, 'GET', `route-schedule/services/${serviceId}/detail`);
+    const detail = await call(bioger, 'GET', `schedule/services/${serviceId}/detail`);
     check('7. La agenda muestra el lugar de entrega como destino', detail.ok && detail.data.deliveryAddress?.startsWith('Bodega F40') && detail.data.deliveryLat === 3.4 && detail.data.deliveryLng === -76.5, JSON.stringify(detail.data ? [detail.data.deliveryAddress, detail.data.deliveryLat, detail.data.deliveryLng] : detail.status));
     check('   y la recogida sigue siendo el punto del servicio', detail.ok && detail.data.lat === 3.4516, String(detail.data?.lat));
 
@@ -172,9 +172,9 @@ try {
   }
 
   if (KEEP) throw Object.assign(new Error('KEEP'), { keep: true });
-  const closed = await call(bioger, 'PATCH', `waste-requests/${orderId}/status`, { status: 'CERRADA', reason: 'Servicio cumplido F40' });
+  const closed = await call(bioger, 'PATCH', `orders/${orderId}/status`, { status: 'CERRADA', reason: 'Servicio cumplido F40' });
   check('9. PROGRAMADA pasa a CERRADA', closed.ok && closed.data.status === 'CERRADA', closed.ok ? closed.data.status : `${closed.status} ${closed.body?.message}`);
-  const reopen = await call(bioger, 'PATCH', `waste-requests/${orderId}/status`, { status: 'PENDIENTE', reason: 'Prueba F40' });
+  const reopen = await call(bioger, 'PATCH', `orders/${orderId}/status`, { status: 'PENDIENTE', reason: 'Prueba F40' });
   check('   CERRADA es final', !reopen.ok, String(reopen.status));
 
   const history = sql(`select to_status from order_status_changes where order_id = '${orderId}' order by changed_at, id`).map((r) => r[0]);

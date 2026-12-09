@@ -17,7 +17,7 @@ const [[sourceId]] = sql(`
   where o.organization_id = '${ORG}' and o.deleted_at is null and o.requires_transport and c.siesa_verified
     and exists (select 1 from order_line_wastes w join order_lines l on l.id = w.order_line_id where l.order_id = o.id and w.treatment_id is not null)
   order by o.folio limit 1`);
-const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;
+const source = (await call(bioger, 'GET', `orders/${sourceId}`)).data;
 const firstItem = source.items[0];
 
 const body = (extra = {}) => ({
@@ -54,12 +54,12 @@ try {
   const off = await call(bioger, 'PUT', `admin/organizations/${ORG}/modules`, { modules: original.filter((m) => m !== 'WASTE') });
   check('Se apaga WASTE en BIOGER para la prueba', off.ok, JSON.stringify(off.body?.message ?? '').slice(0, 120));
 
-  const requests = await call(bioger, 'GET', 'waste-requests');
+  const requests = await call(bioger, 'GET', 'orders');
   check('Sin residuos, las solicitudes responden 200', requests.status === 200, String(requests.status));
   const treatments = await call(bioger, 'GET', 'treatments');
   check('Sin residuos, los tratamientos siguen cerrados', treatments.status === 403, String(treatments.status));
 
-  const tariff = await call(bioger, 'POST', 'tarifas-residuo', {
+  const tariff = await call(bioger, 'POST', 'tariffs/items', {
     name: `Producto S6 ${stamp}`,
     value: 1000,
     wasteTypeId: firstItem.wasteTypeId,
@@ -70,7 +70,7 @@ try {
   const [[dimensions]] = sql(`select count(*) from tariff_waste_dimensions where tariff_id = '${tariffId}'`);
   check('Se crea una tarifa por producto sin tratamiento', tariff.ok && tariff.data.tratamientoId === null && tariff.data.disposalSite === null && dimensions === '0', tariff.ok ? '' : JSON.stringify(tariff.body).slice(0, 200));
 
-  const duplicated = await call(bioger, 'POST', 'tarifas-residuo', {
+  const duplicated = await call(bioger, 'POST', 'tariffs/items', {
     name: `Producto S6 bis ${stamp}`,
     value: 2000,
     wasteTypeId: firstItem.wasteTypeId,
@@ -81,10 +81,10 @@ try {
   sql(`insert into client_tariffs (organization_id, client_id, tariff_id, updated_at) values ('${ORG}', '${source.clientId}', '${tariffId}', now()) on conflict do nothing`);
   const items = [{ wasteTypeId: firstItem.wasteTypeId, approximateQuantity: 3, measurementUnitId: firstItem.measurementUnitId, tarifaResiduoId: tariffId, treatmentId: firstItem.treatmentId, disposalSiteId: firstItem.disposalSiteId }];
 
-  const noDropoff = await call(bioger, 'POST', 'waste-requests', body({ items }));
+  const noDropoff = await call(bioger, 'POST', 'orders', body({ items }));
   check('Con transporte y sin lugar de entrega responde 400', noDropoff.status === 400 && String(noDropoff.body?.message ?? '').includes('entrega'), `${noDropoff.status} ${noDropoff.body?.message ?? ''}`);
 
-  const created = await call(bioger, 'POST', 'waste-requests', body({
+  const created = await call(bioger, 'POST', 'orders', body({
     items,
     generatorIds: [],
     dropoffAddress: 'Carrera 45 # 10-20',
@@ -109,7 +109,7 @@ try {
       dropoffDepartment: source.pickupDepartment,
       dropoffCity: source.pickupCity,
     });
-    const edited = await call(bioger, 'PATCH', `waste-requests/${orderId}`, editBody);
+    const edited = await call(bioger, 'PATCH', `orders/${orderId}`, editBody);
     const [[editedAddress]] = sql(`select address from order_stops where order_id = '${orderId}' and kind = 'DELIVERY'`);
     check('Sin residuos, la edición sin tipo de recurso guarda el lugar de entrega', edited.ok && editedAddress === 'Carrera 46 # 11-30', edited.ok ? editedAddress : `${edited.status} ${edited.body?.message ?? ''}`);
   }
@@ -118,7 +118,7 @@ try {
   check('Se restauran los módulos de BIOGER', restored.ok && JSON.stringify(restored.data?.modules) === JSON.stringify(original), JSON.stringify(restored.data?.modules));
 }
 
-const needsTreatment = await call(bioger, 'POST', 'tarifas-residuo', {
+const needsTreatment = await call(bioger, 'POST', 'tariffs/items', {
   name: `Residuo S6 ${stamp}`,
   value: 1000,
   wasteTypeId: firstItem.wasteTypeId,
@@ -126,7 +126,7 @@ const needsTreatment = await call(bioger, 'POST', 'tarifas-residuo', {
 });
 check('Con residuos, la tarifa sin tratamiento responde 400', needsTreatment.status === 400, `${needsTreatment.status} ${needsTreatment.body?.message ?? ''}`);
 
-const noContractType = await call(bioger, 'POST', 'waste-requests', body({
+const noContractType = await call(bioger, 'POST', 'orders', body({
   items: [{ wasteTypeId: firstItem.wasteTypeId, approximateQuantity: 3, measurementUnitId: firstItem.measurementUnitId, tarifaResiduoId: firstItem.tarifaResiduoId, treatmentId: firstItem.treatmentId, disposalSiteId: firstItem.disposalSiteId }],
   generatorIds: [],
   isPublicUtility: false,
@@ -134,7 +134,7 @@ const noContractType = await call(bioger, 'POST', 'waste-requests', body({
 }));
 check('Con residuos, la solicitud sin tipo de recurso responde 400', noContractType.status === 400 && String(noContractType.body?.message ?? '').startsWith('contractType'), `${noContractType.status} ${noContractType.body?.message ?? ''}`);
 
-const again = await call(bioger, 'GET', `waste-requests/${sourceId}`);
+const again = await call(bioger, 'GET', `orders/${sourceId}`);
 check('Con residuos, una solicitud de BIOGER responde igual y sin lugar de entrega', again.ok && again.data.items.every((i, n) => i.treatmentId === source.items[n].treatmentId) && again.data.dropoffAddress === null, String(again.status));
 
 if (orderId) sql(`update orders set deleted_at = now() where id = '${orderId}'`);

@@ -22,7 +22,7 @@ const sourceId = first(sql(`
     and exists (select 1 from vehicles v where v.client_id = o.client_id and v.is_active and v.deleted_at is null)
   group by o.id order by o.folio limit 1`));
 if (!sourceId) throw new Error('sin solicitud de origen con tratamiento y dos generadores');
-const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;
+const source = (await call(bioger, 'GET', `orders/${sourceId}`)).data;
 const generatorIds = sql(`select party_id from client_parties where client_id = '${source.clientId}' order by party_id`).map((r) => r[0]);
 const line = source.items.find((item) => item.treatmentId);
 const clientVehicleId = first(sql(`select id from vehicles where client_id = '${source.clientId}' and is_active and deleted_at is null order by id limit 1`));
@@ -64,7 +64,7 @@ const body = (extra = {}) => ({
 
 let orderId = null;
 try {
-  const created = await call(bioger, 'POST', 'waste-requests', body());
+  const created = await call(bioger, 'POST', 'orders', body());
   orderId = created.data?.id ?? null;
   check('1. Crea la solicitud con generadores y tratamiento', created.ok, created.ok ? created.data.status : JSON.stringify(created.body).slice(0, 300));
   if (!orderId) throw new Error('sin solicitud');
@@ -81,28 +81,28 @@ try {
     nuapCode: `NUAP-${stamp}`,
     contractType: 'PUBLIC',
   });
-  const edited = await call(bioger, 'PATCH', `waste-requests/${orderId}`, editBody);
+  const edited = await call(bioger, 'PATCH', `orders/${orderId}`, editBody);
   check('2. Edita: un generador y servicio público', edited.ok, edited.ok ? '' : `${edited.status} ${edited.body?.message}`);
-  order = (await call(bioger, 'GET', `waste-requests/${orderId}`)).data;
+  order = (await call(bioger, 'GET', `orders/${orderId}`)).data;
   check('   queda un solo generador', order.generators.length === 1 && order.generators[0].id === generatorIds[0]);
   check('   guarda servicio público, NUAP y tipo de recurso', order.isPublicUtility === true && order.nuapCode === `NUAP-${stamp}` && order.contractType === 'PUBLIC', `${order.isPublicUtility} ${order.nuapCode} ${order.contractType}`);
   check('   en la base: 1 generador y 1 fila de order_wastes', first(sql(`select count(*) from order_waste_generators where order_id = '${orderId}'`)) === '1' && first(sql(`select count(*) from order_wastes where order_id = '${orderId}'`)) === '1');
   check('   la línea conserva el tratamiento', order.items[0].treatmentId === line.treatmentId);
 
   const { clientId: _c2, ...plainBody } = body({ generatorIds: [] });
-  const cleared = await call(bioger, 'PATCH', `waste-requests/${orderId}`, plainBody);
+  const cleared = await call(bioger, 'PATCH', `orders/${orderId}`, plainBody);
   order = cleared.data;
   check('3. Edita sin generadores ni servicio público: queda el cliente como generador', cleared.ok && order.generators.length === 1 && order.isPublicUtility === false && order.nuapCode === null && first(sql(`select count(*) from order_waste_generators where order_id = '${orderId}'`)) === '1' && first(sql(`select count(*) from order_wastes where order_id = '${orderId}'`)) === '1', `${cleared.status} ${order?.generators?.map((g) => g.name).join(' | ')}`);
 
-  const listed = await call(bioger, 'GET', `waste-requests?treatmentId=${line.treatmentId}&search=${encodeURIComponent(order.folio)}&limit=50&offset=0`);
+  const listed = await call(bioger, 'GET', `orders?treatmentId=${line.treatmentId}&search=${encodeURIComponent(order.folio)}&limit=50&offset=0`);
   check('4. La lista filtrada por tratamiento la incluye', listed.ok && listed.data.items.some((item) => item.id === orderId), `${listed.data?.items?.length ?? listed.status}`);
   const other = first(sql(`select id from waste_treatments where organization_id = '${ORG}' and id <> '${line.treatmentId}' and deleted_at is null limit 1`));
   if (other) {
-    const excluded = await call(bioger, 'GET', `waste-requests?treatmentId=${other}&search=${encodeURIComponent(order.folio)}&limit=50&offset=0`);
+    const excluded = await call(bioger, 'GET', `orders?treatmentId=${other}&search=${encodeURIComponent(order.folio)}&limit=50&offset=0`);
     check('   filtrada por otro tratamiento no la incluye', excluded.ok && !excluded.data.items.some((item) => item.id === orderId));
   }
 } finally {
-  if (orderId) await call(bioger, 'DELETE', `waste-requests/${orderId}`);
+  if (orderId) await call(bioger, 'DELETE', `orders/${orderId}`);
 }
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);

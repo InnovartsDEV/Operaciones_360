@@ -24,7 +24,7 @@ const sourceId = first(`
   join clients c on c.id = o.client_id
   where u.email = '${PORTAL_EMAIL}' and o.organization_id = '${ORG}' and o.deleted_at is null and o.requires_transport and c.siesa_verified
   order by o.folio limit 1`);
-const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;
+const source = (await call(bioger, 'GET', `orders/${sourceId}`)).data;
 const firstItem = source.items.find((item) => item.tarifaResiduoId) ?? source.items[0];
 const body = (extra = {}) => ({
   clientId: source.clientId,
@@ -57,7 +57,7 @@ const body = (extra = {}) => ({
 });
 const created = [];
 const createOrder = async () => {
-  const res = await call(bioger, 'POST', 'waste-requests', body());
+  const res = await call(bioger, 'POST', 'orders', body());
   if (res.data?.id) created.push(res.data.id);
   return res;
 };
@@ -69,9 +69,9 @@ try {
   check('Prender Cotización sin portal deja el portal prendido', withPortal.ok && withPortal.data.modules.includes('CUSTOMER_PORTAL'), JSON.stringify(withPortal.data?.modules));
 
   await setModules(without('ORDERS'));
-  const noOrders = await call(bioger, 'GET', 'waste-requests');
+  const noOrders = await call(bioger, 'GET', 'orders');
   check('Sin Solicitudes, la lista de solicitudes responde 403', noOrders.status === 403, String(noOrders.status));
-  const scheduleStill = await call(bioger, 'GET', 'fixed-routes');
+  const scheduleStill = await call(bioger, 'GET', 'route-templates');
   check('   y las rutas fijas siguen funcionando', scheduleStill.status === 200, String(scheduleStill.status));
   const vehiclesStill = await call(bioger, 'GET', 'vehicles');
   check('   y la flota sigue funcionando', vehiclesStill.ok, String(vehiclesStill.status));
@@ -87,23 +87,23 @@ try {
   await setModules(without('CREDIT_CHECK', 'QUOTES'));
   const noQuotes = await createOrder();
   sql(`update orders set status = 'PENDIENTE', pendiente_de_programacion = false where id = '${noQuotes.data?.id}'`);
-  const toQuote = await call(bioger, 'PATCH', `waste-requests/${noQuotes.data?.id}/status`, { status: 'PENDIENTE_COTIZACION' });
+  const toQuote = await call(bioger, 'PATCH', `orders/${noQuotes.data?.id}/status`, { status: 'PENDIENTE_COTIZACION' });
   check('Sin Cotización, no se puede mandar a cotizar', toQuote.status === 400, `${toQuote.status} ${toQuote.body?.message ?? ''}`);
-  const preview = await call(bioger, 'POST', `waste-requests/${noQuotes.data?.id}/quote/preview`, {});
+  const preview = await call(bioger, 'POST', `orders/${noQuotes.data?.id}/quote/preview`, {});
   check('   ni previsualizar una cotización (403)', preview.status === 403, String(preview.status));
-  const direct = await call(bioger, 'PATCH', `waste-requests/${noQuotes.data?.id}/status`, { status: 'PROGRAMADA' });
+  const direct = await call(bioger, 'PATCH', `orders/${noQuotes.data?.id}/status`, { status: 'PROGRAMADA' });
   check('   y de PENDIENTE pasa directo a PROGRAMADA, pendiente de programación', direct.ok && direct.data.status === 'PROGRAMADA' && direct.data.pendienteDeProgramacion === true, direct.ok ? `${direct.data.status} ${direct.data.pendienteDeProgramacion}` : `${direct.status} ${direct.body?.message}`);
 
   await setModules(without('QUOTES'));
   const blocked = await createOrder();
   sql(`update order_credit_checks set has_overdue = true, check_failed = false where order_id = '${blocked.data?.id}'`);
-  const decision = await call(bioger, 'PATCH', `waste-requests/${blocked.data?.id}/cartera-decision`, { decision: 'APROBAR', reason: 'Prueba C4' });
+  const decision = await call(bioger, 'PATCH', `orders/${blocked.data?.id}/cartera-decision`, { decision: 'APROBAR', reason: 'Prueba C4' });
   check('Sin Cotización, aprobar la cartera vencida deja la solicitud PROGRAMADA', decision.ok && decision.data.status === 'PROGRAMADA' && decision.data.pendienteDeProgramacion === true, decision.ok ? decision.data.status : `${decision.status} ${decision.body?.message}`);
 
   await setModules(original);
   const withQuotes = await createOrder();
   sql(`update orders set status = 'PENDIENTE', pendiente_de_programacion = false where id = '${withQuotes.data?.id}'`);
-  const direct2 = await call(bioger, 'PATCH', `waste-requests/${withQuotes.data?.id}/status`, { status: 'PROGRAMADA', reason: 'Prueba C4' });
+  const direct2 = await call(bioger, 'PATCH', `orders/${withQuotes.data?.id}/status`, { status: 'PROGRAMADA', reason: 'Prueba C4' });
   check('Con Cotización, un pedido PENDIENTE no se salta la cotización', direct2.status === 400, `${direct2.status} ${direct2.body?.message ?? ''}`);
 
   await setModules(without('RECEIVING'));
@@ -118,7 +118,7 @@ try {
     sql(`update order_credit_checks set has_overdue = false, check_failed = false where order_id = '${order.data?.id}'`);
     sql(`update orders set status = 'PENDIENTE_COTIZACION' where id = '${order.data?.id}'`);
     sql(`delete from client_portal_accounts where client_id = '${source.clientId}'`);
-    const quote = await call(bioger, 'PATCH', `waste-requests/${order.data?.id}/quote`, {
+    const quote = await call(bioger, 'PATCH', `orders/${order.data?.id}/quote`, {
       value: 150000,
       observations: 'Cotización C4',
       contract: {

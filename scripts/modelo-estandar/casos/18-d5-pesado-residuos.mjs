@@ -38,7 +38,7 @@ const [[generatorId]] = sql(`select cp.party_id from client_parties cp join part
   where cp.client_id = '${clientId}' and p.role = 'GENERATOR' order by cp.created_at limit 1`);
 const [[scaleId]] = sql(`select id from scales where deleted_at is null and active and organization_id = '${ORG}' order by code limit 1`);
 
-const entry = await call(bioger, 'POST', `weighing/trips/${weighingId}/entry`, {
+const entry = await call(bioger, 'POST', `weighings/trips/${weighingId}/entry`, {
   scaleId,
   weight: 9800,
   observations: 'Entrada D5.4d-2',
@@ -52,7 +52,7 @@ if (entry.ok) {
     where e.weighing_id = '${weighingId}' and e.trip_stop_id = '${stopId}' and e.item_type_id = '${itemId}'`);
   check('Sus datos de residuos quedan en weighing_entry_wastes', generator === generatorId && treatment === treatmentId && site !== 'ninguna' && manifest === 'MAN-D54D-0002', `${entryId.slice(-4)} celda ${site.slice(-4)}`);
 
-  const detail = await call(bioger, 'GET', `weighing/trips/${weighingId}/detail`);
+  const detail = await call(bioger, 'GET', `weighings/trips/${weighingId}/detail`);
   const shown = (detail.data?.trip?.entries ?? detail.data?.entries ?? []).find((e) => e.id === entryId);
   check('El detalle del pesaje devuelve los datos de residuos igual que antes', detail.ok && shown?.manifestNumber === 'MAN-D54D-0002' && shown?.treatmentId === treatmentId && !('wasteProfile' in (shown ?? {})), `${detail.status} ${shown ? Object.keys(shown).length + ' campos' : 'sin entrada'}`);
 

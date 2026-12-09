@@ -16,7 +16,7 @@ const [[orderId]] = sql(`
     and o.status in ('PENDIENTE', 'PENDIENTE_COTIZACION') and t.transport_tariff_id is not null and t.vehicle_tariff_value is not null
     and exists (select 1 from order_lines l where l.order_id = o.id and l.tariff_id is not null)
   order by o.folio limit 1`);
-const before = (await call(bioger, 'GET', `waste-requests/${orderId}`)).data;
+const before = (await call(bioger, 'GET', `orders/${orderId}`)).data;
 const item = before.items.find((i) => i.tarifaResiduoId && i.tariffValue !== null);
 
 const bodyOf = (wr, items) => ({
@@ -66,11 +66,11 @@ const [[oldVehicle]] = sql(`select value from tariffs where id = '${before.tarif
 const [[oldItem]] = sql(`select value from tariffs where id = '${item.tarifaResiduoId}'`);
 try {
   sql(`update tariffs set value = value + 1000 where id in ('${before.tarifaVehiculoId}', '${item.tarifaResiduoId}')`);
-  const selectable = await call(bioger, 'GET', `tarifas-vehiculo/selectable?vehicleTypeId=${before.vehicleTypeId}&clientId=${before.clientId}`);
+  const selectable = await call(bioger, 'GET', `tariffs/vehicles/selectable?vehicleTypeId=${before.vehicleTypeId}&clientId=${before.clientId}`);
   const catalogVehicle = selectable.data.find((t) => t.id === before.tarifaVehiculoId)?.value;
   check('El catálogo ya tiene otro precio de transporte', catalogVehicle !== before.vehicleTariffValue, `${catalogVehicle} vs ${before.vehicleTariffValue}`);
 
-  const same = await call(bioger, 'PATCH', `waste-requests/${orderId}`, bodyOf(before, itemsOf(before)));
+  const same = await call(bioger, 'PATCH', `orders/${orderId}`, bodyOf(before, itemsOf(before)));
   const after = same.data;
   check('Editar sin cambios responde 200', same.ok, same.ok ? '' : `${same.status} ${same.body?.message ?? ''}`);
   if (same.ok) {
@@ -81,7 +81,7 @@ try {
     check('Conserva el total', after.tariffValue === before.tariffValue, `${after.tariffValue} vs ${before.tariffValue}`);
   }
 
-  const doubled = await call(bioger, 'PATCH', `waste-requests/${orderId}`, bodyOf(before, itemsOf(before, 2)));
+  const doubled = await call(bioger, 'PATCH', `orders/${orderId}`, bodyOf(before, itemsOf(before, 2)));
   if (doubled.ok) {
     const doubledItem = doubled.data.items.find((i) => i.tarifaResiduoId === item.tarifaResiduoId);
     check('Con otra cantidad, la línea usa el precio guardado', doubledItem.tariffValue === item.tariffValue && Math.abs(doubledItem.lineValue - item.lineValue * 2) < 0.01, `${doubledItem.lineValue} vs ${item.lineValue * 2}`);
@@ -91,7 +91,7 @@ try {
 } finally {
   sql(`update tariffs set value = ${oldVehicle} where id = '${before.tarifaVehiculoId}'`);
   sql(`update tariffs set value = ${oldItem} where id = '${item.tarifaResiduoId}'`);
-  const restored = await call(bioger, 'PATCH', `waste-requests/${orderId}`, bodyOf(before, itemsOf(before)));
+  const restored = await call(bioger, 'PATCH', `orders/${orderId}`, bodyOf(before, itemsOf(before)));
   check('La solicitud vuelve a sus cantidades', restored.ok && restored.data.tariffValue === before.tariffValue, `${restored.status} ${restored.data?.tariffValue} vs ${before.tariffValue}`);
 }
 

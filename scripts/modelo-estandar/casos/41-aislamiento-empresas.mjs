@@ -110,13 +110,13 @@ const ids = {
 };
 
 const byPrefix = {
-  areas: 'areas', clients: 'clients', 'delivery-proposals': 'proposals', siesa: 'clients',
-  'tarifas-residuo': 'itemTariff', 'tarifas-vehiculo': 'vehicleTariff', treatments: 'treatments',
-  'waste-requests': 'orders', forms: 'forms', members: 'members', 'axle-configurations': 'axle',
+  areas: 'areas', clients: 'clients', 'delivery-proposals': 'proposals', 'integrations/siesa': 'clients',
+  'tariffs/items': 'itemTariff', 'tariffs/vehicles': 'vehicleTariff', treatments: 'treatments',
+  'orders': 'orders', forms: 'forms', members: 'members', 'axle-configurations': 'axle',
   'disposal-sites': 'facilities', 'parameter-types': 'parameterTypes', parameters: 'parameters', scales: 'scales',
-  'waste-types': 'itemTypes', zones: 'zones', roles: 'roles', vehicles: 'vehicles', weighing: 'weighings',
-  'fixed-routes': 'routeTemplates', 'route-schedule': 'tripStops', 'driver-crew-members': 'crew', drivers: 'drivers',
-  'transportation-companies': 'carriers', 'vehicle-assignments': 'assignments', 'scheduled-services': 'tripStops',
+  'items': 'itemTypes', zones: 'zones', roles: 'roles', vehicles: 'vehicles', weighings: 'weighings',
+  'route-templates': 'routeTemplates', 'schedule': 'tripStops', 'crew-members': 'crew', drivers: 'drivers',
+  'carriers': 'carriers', 'vehicle-assignments': 'assignments', 'trip-stops': 'tripStops',
 };
 const byParam = {
   ':clientId': 'clients', ':wasteRequestId': 'orders', ':documentId': 'orderDocument', ':draftId': 'orderDraft',
@@ -126,8 +126,8 @@ const byParam = {
 };
 const byRoute = {
   '/clients/:id/fleet/vehicles/:vehicleId': 'clientVehicle', '/clients/:id/fleet/drivers/:driverId': 'clientDriver',
-  '/clients/:id/generators/:generatorId': 'clientGenerator', '/weighing/scales/:id': 'scales',
-  '/weighing/trips/:tripId/evidence/:serviceId': 'weighingService', '/vehicles/:id/documents/:type': 'SOAT',
+  '/clients/:id/generators/:generatorId': 'clientGenerator', '/weighings/scales/:id': 'scales',
+  '/weighings/trips/:tripId/evidence/:serviceId': 'weighingService', '/vehicles/:id/documents/:type': 'SOAT',
 };
 
 const files = [];
@@ -142,12 +142,12 @@ for (const f of files) {
   let m;
   while ((m = re.exec(src))) routes.push({ method: m[1].toUpperCase(), path: '/' + [base, m[2] ?? ''].filter(Boolean).join('/') });
 }
-const staffRoute = (r) => !/^\/(admin|client-portal|driver-portal|public|auth|health|me|ai|permissions|email-logs)(\/|$)/.test(r.path)
+const staffRoute = (r) => !/^\/(admin|customer-portal|driver-portal|public|auth|health|me|ai|permissions|email-logs)(\/|$)/.test(r.path)
   && !r.path.startsWith('/organization/');
 
 const resolve = (path) => {
   const segments = path.split('/').filter(Boolean);
-  const prefix = segments[0];
+  const prefix = ['tariffs', 'integrations'].includes(segments[0]) ? segments.slice(0, 2).join('/') : segments[0];
   let built = '';
   const used = [];
   for (const [index, segment] of segments.entries()) {
@@ -165,44 +165,44 @@ const resolve = (path) => {
 };
 
 const QUERY = {
-  '/waste-requests/:id/vehicles-availability': `date=${day(1)}`,
-  '/waste-requests/:id/vehicle-availability': `date=${day(1)}`,
+  '/orders/:id/vehicles-availability': `date=${day(1)}`,
+  '/orders/:id/vehicle-availability': `date=${day(1)}`,
   '/vehicles/:id/availability': `date=${day(1)}`,
-  '/weighing/trips/:id/ticket': 'stage=entry',
+  '/weighings/trips/:id/ticket': 'stage=entry',
 };
 const reason = { reason: 'Prueba de aislamiento C0' };
 const BODIES = {
   'PATCH /clients/:id/credit-study': { status: 'RECHAZADO', reason: 'Prueba C0' },
   'PATCH /clients/:id/overdue-cartera-actions': { allowed: false, reason: 'Prueba C0' },
   'POST /delivery-proposals/:id/reject': reason,
-  'POST /waste-requests/:id/vehicles/:serviceId/cancel': reason,
-  'POST /waste-requests/:id/delivery-windows/:windowId/cancel': reason,
-  'POST /waste-requests/:id/close': reason,
-  'PATCH /waste-requests/:id/trips': { trips: 1 },
-  'PATCH /waste-requests/:id/cartera-decision': { decision: 'RECHAZAR', reason: 'Prueba C0' },
-  'PATCH /waste-requests/:id/status': { status: 'RECHAZADA', reason: 'Prueba C0' },
-  'PATCH /waste-requests/:id/axle-configuration': { axleConfigurationId: '00000000-0000-7000-8000-000000000000' },
+  'POST /orders/:id/vehicles/:serviceId/cancel': reason,
+  'POST /orders/:id/delivery-windows/:windowId/cancel': reason,
+  'POST /orders/:id/close': reason,
+  'PATCH /orders/:id/trips': { trips: 1 },
+  'PATCH /orders/:id/cartera-decision': { decision: 'RECHAZAR', reason: 'Prueba C0' },
+  'PATCH /orders/:id/status': { status: 'RECHAZADA', reason: 'Prueba C0' },
+  'PATCH /orders/:id/axle-configuration': { axleConfigurationId: '00000000-0000-7000-8000-000000000000' },
   'PATCH /forms/:formId/versions/:versionId/fields/reorder': { fieldIds: [] },
   'POST /forms/:formId/submissions': { data: {} },
   'PATCH /members/:id/user': { name: 'Prueba C0', email: 'prueba.c0@local.test' },
   'POST /members/:id/password': { newPassword: 'PruebaC0#2026x' },
   'POST /drivers/:id/portal-access/password': { password: 'PruebaC0#2026x' },
-  'PATCH /scheduled-services/:id/status': { status: 'CANCELADO' },
-  'PATCH /scheduled-services/:id/priority': { priority: 'BAJA' },
-  'PATCH /scheduled-services/:id/result': { executionResult: 'NO_EJECUTADO' },
-  'PATCH /scheduled-services/:id': { label: 'Prueba C0' },
-  'PATCH /weighing/trips/:id/allocation': { reason: 'Prueba C0', entries: [] },
+  'PATCH /trip-stops/:id/status': { status: 'CANCELADO' },
+  'PATCH /trip-stops/:id/priority': { priority: 'BAJA' },
+  'PATCH /trip-stops/:id/result': { executionResult: 'NO_EJECUTADO' },
+  'PATCH /trip-stops/:id': { label: 'Prueba C0' },
+  'PATCH /weighings/trips/:id/allocation': { reason: 'Prueba C0', entries: [] },
   'POST /clients/:id/generators': { name: 'Prueba C0', documentTypeId: '00000000-0000-7000-8000-000000000000', documentNumber: '1' },
-  'POST /weighing/clients/:clientId/generators': { name: 'Prueba C0', documentTypeId: '00000000-0000-7000-8000-000000000000', documentNumber: '1' },
-  'POST /clients/:clientId/tarifas-residuo': { tarifaResiduoId: '00000000-0000-7000-8000-000000000000' },
-  'POST /clients/:clientId/tarifas-vehiculo': { tarifaVehiculoId: '00000000-0000-7000-8000-000000000000' },
+  'POST /weighings/clients/:clientId/generators': { name: 'Prueba C0', documentTypeId: '00000000-0000-7000-8000-000000000000', documentNumber: '1' },
+  'POST /clients/:clientId/tariffs/items': { tarifaResiduoId: '00000000-0000-7000-8000-000000000000' },
+  'POST /clients/:clientId/tariffs/vehicles': { tarifaVehiculoId: '00000000-0000-7000-8000-000000000000' },
 };
 Object.assign(BODIES, {
-  'PATCH /tarifas-residuo/:id/status': { status: 'INACTIVA' },
-  'PATCH /tarifas-vehiculo/:id/status': { status: 'INACTIVA' },
+  'PATCH /tariffs/items/:id/status': { status: 'INACTIVA' },
+  'PATCH /tariffs/vehicles/:id/status': { status: 'INACTIVA' },
   'PUT /treatments/:id/waste-types': { items: [] },
   'PATCH /forms/:formId/versions/:versionId/fields/reorder': { fieldIds: ['00000000-0000-7000-8000-000000000000'] },
-  'PATCH /weighing/trips/:id/allocation': { reason: 'Prueba C0', entries: [{ entryId: '00000000-0000-7000-8000-000000000000', allocatedKg: 1 }] },
+  'PATCH /weighings/trips/:id/allocation': { reason: 'Prueba C0', entries: [{ entryId: '00000000-0000-7000-8000-000000000000', allocatedKg: 1 }] },
 });
 const bodyFor = (route) => {
   if (BODIES[`${route.method} ${route.path}`]) return BODIES[`${route.method} ${route.path}`];
@@ -211,9 +211,9 @@ const bodyFor = (route) => {
 };
 const REVIEWED_EMPTY = {
   'GET /clients/:id/generators/document-types': 'catálogo de tipos de documento de la empresa activa; no usa el id',
-  'GET /weighing/clients/:clientId/generators/document-types': 'mismo catálogo; no usa el id',
-  'GET /weighing/services/:scheduledServiceId/weighing-info': 'busca el pesaje con la empresa activa y responde null',
-  'GET /fixed-routes/client-reference/:clientId': 'busca la referencia con la empresa activa y responde null',
+  'GET /weighings/clients/:clientId/generators/document-types': 'mismo catálogo; no usa el id',
+  'GET /weighings/services/:scheduledServiceId/weighing-info': 'busca el pesaje con la empresa activa y responde null',
+  'GET /route-templates/client-reference/:clientId': 'busca la referencia con la empresa activa y responde null',
 };
 const sensitive = new Set(Object.values(ids).filter(Boolean));
 sensitive.add(ORG);
@@ -269,15 +269,15 @@ check(`Listados de la otra empresa sin datos de BIOGER (${lists.length})`, listL
 const portal = await login(PORTAL.email, PORTAL.password);
 const foreignOrder = first(`select o.id from orders o where o.organization_id = ${B} and o.deleted_at is null and o.client_id <> (
   select a.client_id from client_portal_accounts a join users u on u.id = a.user_id where u.email = '${PORTAL.email}') limit 1`);
-const portalOrder = await call(portal, 'GET', `client-portal/waste-requests/${foreignOrder}`);
+const portalOrder = await call(portal, 'GET', `customer-portal/waste-requests/${foreignOrder}`);
 check('El cliente del portal no ve la solicitud de otro cliente', [403, 404].includes(portalOrder.status), String(portalOrder.status));
-const portalDocs = await call(portal, 'GET', `client-portal/waste-requests/${foreignOrder}/documents`);
+const portalDocs = await call(portal, 'GET', `customer-portal/waste-requests/${foreignOrder}/documents`);
 check('   ni sus documentos', [403, 404].includes(portalDocs.status), String(portalDocs.status));
 const foreignService = first(`select s.id from trip_stops s where s.organization_id = ${B} and s.client_id <> (
   select a.client_id from client_portal_accounts a join users u on u.id = a.user_id where u.email = '${PORTAL.email}') limit 1`);
-const portalService = await call(portal, 'GET', `client-portal/services/${foreignService}`);
+const portalService = await call(portal, 'GET', `customer-portal/services/${foreignService}`);
 check('   ni el servicio de otro cliente', [403, 404].includes(portalService.status), String(portalService.status));
-const portalOtherOrg = await call(portal, 'GET', `client-portal/organizations/${otherOrg}/profile`);
+const portalOtherOrg = await call(portal, 'GET', `customer-portal/organizations/${otherOrg}/profile`);
 check('   ni entra a otra empresa por la URL', [403, 404].includes(portalOtherOrg.status), String(portalOtherOrg.status));
 
 const driver = await login(DRIVER.email, DRIVER.password);

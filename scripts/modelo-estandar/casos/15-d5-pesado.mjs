@@ -39,7 +39,7 @@ check('El cliente de cada entrada existe', orphanClient === '0', orphanClient);
 const [[entryId, weighingId, stopId, itemId, lineId]] = sql(`select e.id, e.weighing_id, e.trip_stop_id, e.item_type_id, e.trip_stop_line_id from weighing_entries e
   where e.trip_stop_line_id is not null order by e.created_at limit 1`);
 
-const detail = await call(bioger, 'GET', `weighing/trips/${weighingId}/detail`);
+const detail = await call(bioger, 'GET', `weighings/trips/${weighingId}/detail`);
 const entries = detail.data?.trip?.entries ?? detail.data?.entries ?? [];
 check('El detalle del pesaje responde con sus entradas, sin campos nuevos', detail.ok && entries.length > 0 && entries.every((e) => !('tripStopLineId' in e)), `${detail.status} ${entries.length} entradas`);
 

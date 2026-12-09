@@ -20,11 +20,11 @@ const superadmin = await login(ADMIN.email, ADMIN.password);
 const anonymous = { cookie: '' };
 
 try {
-  const bioger = await call(anonymous, 'GET', 'client-portal/register/bioger');
+  const bioger = await call(anonymous, 'GET', 'customer-portal/register/bioger');
   check('El enlace de BIOGER muestra su nombre', bioger.ok && bioger.data.name === 'BIOGER', JSON.stringify(bioger.data));
-  const other = await call(anonymous, 'GET', `client-portal/register/${OTHER_SLUG}`);
+  const other = await call(anonymous, 'GET', `customer-portal/register/${OTHER_SLUG}`);
   check('El enlace de otra empresa muestra la suya', other.ok && other.data.slug === OTHER_SLUG, JSON.stringify(other.data));
-  const missing = await call(anonymous, 'GET', 'client-portal/register/no-existe-c2');
+  const missing = await call(anonymous, 'GET', 'customer-portal/register/no-existe-c2');
   check('Un enlace de una empresa que no existe responde 404', missing.status === 404, String(missing.status));
 
   const existingDocument = first(`select c.document_number from clients c where c.organization_id = '${ORG}' and c.deleted_at is null and c.document_number is not null
@@ -40,10 +40,10 @@ try {
     password: 'ClienteC2#2026x',
     confirmPassword: 'ClienteC2#2026x',
   });
-  const sameDocumentOther = await call(anonymous, 'POST', `client-portal/register/${OTHER_SLUG}`, registration(existingDocument, `c2.${stamp}@cliente.test`));
+  const sameDocumentOther = await call(anonymous, 'POST', `customer-portal/register/${OTHER_SLUG}`, registration(existingDocument, `c2.${stamp}@cliente.test`));
   const createdInOther = first(`select organization_id from clients where email = 'c2.${stamp}@cliente.test'`);
   check('Un documento que ya es cliente de BIOGER se puede registrar en otra empresa', sameDocumentOther.ok && createdInOther === otherOrg, sameDocumentOther.ok ? '' : `${sameDocumentOther.status} ${sameDocumentOther.body?.message}`);
-  const sameDocumentBioger = await call(anonymous, 'POST', 'client-portal/register/bioger', registration(existingDocument, `c2b.${stamp}@cliente.test`));
+  const sameDocumentBioger = await call(anonymous, 'POST', 'customer-portal/register/bioger', registration(existingDocument, `c2b.${stamp}@cliente.test`));
   check('   pero en BIOGER, donde ya existe, responde 409', sameDocumentBioger.status === 409, `${sameDocumentBioger.status} ${sameDocumentBioger.body?.message ?? ''}`);
 
   const otherAdmin = await login('qa.otra@local.test', ADMIN.password, otherOrg);
@@ -58,10 +58,10 @@ try {
   const audit = first(`select metadata::text from audit_logs where entity_type = 'OrganizationIntegration' and organization_id = '${otherOrg}' order by created_at desc limit 1`) ?? '';
   check('   y la auditoría no guarda la llave', !audit.includes(`llave-secreta-${stamp}`), audit.slice(0, 120));
   const otherSession = otherAdmin;
-  const syncPartial = await call(otherSession, 'GET', 'siesa/clients/sync');
+  const syncPartial = await call(otherSession, 'GET', 'integrations/siesa/clients/sync');
   check('Sin URL ni token, la sincronización dice qué falta en esta empresa', syncPartial.status === 503 && String(syncPartial.body?.message ?? '').includes('URL'), `${syncPartial.status} ${syncPartial.body?.message ?? ''}`);
   await call(superadmin, 'PUT', siesaBase, { baseUrl: 'http://127.0.0.1:9/EjecutarConsulta', conniToken: `token-${stamp}`, timeoutMs: 2000 });
-  const syncFull = await call(otherSession, 'GET', 'siesa/clients/sync');
+  const syncFull = await call(otherSession, 'GET', 'integrations/siesa/clients/sync');
   check('Con todo configurado, intenta conectar con el Siesa de esta empresa (aquí no existe)', syncFull.status >= 500 && !String(syncFull.body?.message ?? '').includes('no está configurado'), `${syncFull.status} ${syncFull.body?.message ?? ''}`);
   await call(superadmin, 'PUT', siesaBase, { enabled: false, baseUrl: null, idCompania: null, conniKey: null, conniToken: null });
 
@@ -74,7 +74,7 @@ try {
   sql(`update organization_integrations set enabled = false where organization_id = '${ORG}' and provider = 'TEMPLATE_ENGINE'`);
   const pending = first(`select id from orders where organization_id = '${ORG}' and deleted_at is null and status = 'PENDIENTE_COTIZACION' order by folio limit 1`);
   if (pending) {
-    const preview = await call(await login(ADMIN.email, ADMIN.password, ORG), 'POST', `waste-requests/${pending}/quote/preview`, {
+    const preview = await call(await login(ADMIN.email, ADMIN.password, ORG), 'POST', `orders/${pending}/quote/preview`, {
       value: 1000,
       contract: { legalRepresentative: 'Rep', legalRepresentativeDocument: '1', legalRepresentativeDocumentPlace: 'Cali', durationMonths: 1, startDate: '2026-12-08', endDate: '2027-01-08' },
     });

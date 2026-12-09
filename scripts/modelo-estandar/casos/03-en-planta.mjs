@@ -24,7 +24,7 @@ const [[wasteTypeId, treatmentId]] = sql(`select t.waste_type_id, t.tratamiento_
 const [[generatorId]] = sql(`select generador_id from cliente_generador where client_id = '${cardenas.id}' limit 1`);
 
 if (!state.serviceC1) {
-  const r = await step('servicio C1 BGR360', admin, 'POST', 'scheduled-services', {
+  const r = await step('servicio C1 BGR360', admin, 'POST', 'trip-stops', {
     vehicleId: vehId, driverId, clientId: cardenas.id, serviceDate: today, pickupTime: '07:30',
     label: 'servicio C1 en planta (prueba estándar)', estimatedLoad: 800, wasteTypeIds: [wasteTypeId],
   });
@@ -54,7 +54,7 @@ const [[tripId, tripStatus]] = sql(`select id, status from disposal_trips where 
 save('tripC', tripId);
 const [[scaleId]] = sql(`select id from scales where deleted_at is null and active order by code limit 1`);
 if (tripStatus === 'PENDIENTE_INGRESO') {
-  await step('entrada báscula viaje C', admin, 'POST', `weighing/trips/${tripId}/entry`, {
+  await step('entrada báscula viaje C', admin, 'POST', `weighings/trips/${tripId}/entry`, {
     scaleId, weight: 15200, confirmOverCapacity: true,
     entries: [{ scheduledServiceId: svc, wasteTypeId, clientId: cardenas.id, generatorId, treatmentId, manifestNumber: 'MAN-PRB-0004', declaredKg: 640 }],
   });

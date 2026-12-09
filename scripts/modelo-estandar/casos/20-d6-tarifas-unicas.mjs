@@ -65,7 +65,7 @@ const [[wasteTypeId, treatmentId, kg]] = sql(`select t.waste_type_id, t.tratamie
     and not exists (select 1 from ${RES} o where o.waste_type_id = t.waste_type_id and o.tratamiento_id = t.tratamiento_id
       and o.measurement_unit_id = u.id and o.deleted_at is null)
   order by t.created_at, u.code limit 1`);
-const created = await call(bioger, 'POST', 'tarifas-residuo', {
+const created = await call(bioger, 'POST', 'tariffs/items', {
   name: 'Tarifa D6.2a residuo',
   value: 1234.5,
   wasteTypeId,
@@ -77,22 +77,22 @@ if (created.ok) {
   const id = created.data.id;
   const [[basis, treatment]] = sql(`select t.basis, d.treatment_id from tariffs t join tariff_waste_dimensions d on d.tariff_id = t.id where t.id = '${id}'`);
   check('Queda en la tabla única como ITEM_UNIT con su tratamiento', basis === 'ITEM_UNIT' && treatment === treatmentId, `${basis} ${treatment.slice(-4)}`);
-  const edited = await call(bioger, 'PATCH', `tarifas-residuo/${id}`, { value: 2000 });
+  const edited = await call(bioger, 'PATCH', `tariffs/items/${id}`, { value: 2000 });
   const [[value]] = sql(`select value from tariffs where id = '${id}'`);
   check('Al editar el valor, la tabla única lo sigue', edited.ok && value === '2000.00', `${edited.status} ${value}`);
-  const inactive = await call(bioger, 'PATCH', `tarifas-residuo/${id}/status`, { status: 'INACTIVA' });
+  const inactive = await call(bioger, 'PATCH', `tariffs/items/${id}/status`, { status: 'INACTIVA' });
   const [[status]] = sql(`select status from tariffs where id = '${id}'`);
   check('Al cambiar el estado, la tabla única lo sigue', inactive.ok && status === 'INACTIVA', `${inactive.status} ${status}`);
-  const removed = await call(bioger, 'DELETE', `tarifas-residuo/${id}`);
+  const removed = await call(bioger, 'DELETE', `tariffs/items/${id}`);
   const [[deleted]] = sql(`select (deleted_at is not null)::text from tariffs where id = '${id}'`);
   check('Al borrarla, la tabla única la marca borrada', removed.ok && deleted === 'true', `${removed.status} ${deleted}`);
 }
 
 const [[vehicleTariffId, vehicleValue]] = sql(`select id, value from ${VEH} v where organization_id = '${ORG}' and deleted_at is null order by created_at limit 1`);
-const vehicle = await call(bioger, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}`, { value: 777777 });
+const vehicle = await call(bioger, 'PATCH', `tariffs/vehicles/${vehicleTariffId}`, { value: 777777 });
 const [[vehicleBasis, newValue, dims]] = sql(`select t.basis, t.value, (select count(*) from tariff_waste_dimensions d where d.tariff_id = t.id) from tariffs t where t.id = '${vehicleTariffId}'`);
 check('BIOGER edita una tarifa de vehículo y la tabla única la sigue, sin datos de residuos', vehicle.ok && vehicleBasis === 'VEHICLE_TYPE' && newValue === '777777.00' && dims === '0', `${vehicle.status} ${vehicleBasis} ${newValue} ${dims}`);
-await call(bioger, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}`, { value: Number(vehicleValue) });
+await call(bioger, 'PATCH', `tariffs/vehicles/${vehicleTariffId}`, { value: Number(vehicleValue) });
 
 check('Todo sigue igual después de los cambios', differences() === '0/0', differences());
 check('Una tarifa por ítem sin unidad se rechaza (CHECK)', sqlFails(`update tariffs set measurement_unit_id = null where basis = 'ITEM_UNIT' and id = (select id from tariffs where basis = 'ITEM_UNIT' limit 1)`));

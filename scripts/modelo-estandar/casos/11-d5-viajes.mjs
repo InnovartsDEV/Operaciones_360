@@ -54,9 +54,9 @@ const body = (label, pickupTime) => ({
 });
 const tripsOf = (date) => sql(`select id from trips where vehicle_id = '${vehicleId}' and start_date = '${date}'`).map(([id]) => id);
 
-const a = await call(bioger, 'POST', 'scheduled-services', body('Servicio D5.2 A', '08:00'));
+const a = await call(bioger, 'POST', 'trip-stops', body('Servicio D5.2 A', '08:00'));
 check('BIOGER crea un servicio', a.ok, a.ok ? a.data.id : JSON.stringify(a.body).slice(0, 300));
-const b = await call(bioger, 'POST', 'scheduled-services', body('Servicio D5.2 B', '10:00'));
+const b = await call(bioger, 'POST', 'trip-stops', body('Servicio D5.2 B', '10:00'));
 check('BIOGER crea otro servicio para el mismo vehículo y día', b.ok, b.ok ? b.data.id : JSON.stringify(b.body).slice(0, 300));
 if (a.ok && b.ok) {
   const [[tripA, kindA]] = sql(`select trip_id, kind from trip_stops where id = '${a.data.id}'`);
@@ -64,20 +64,20 @@ if (a.ok && b.ok) {
   check('El primer servicio crea su viaje', tripsOf(firstDay).length === 1 && tripA === tripsOf(firstDay)[0] && kindA === 'PICKUP', `${tripA} ${kindA}`);
   check('El segundo servicio usa el mismo viaje', tripB === tripA, `${tripB}`);
 
-  const movedA = await call(bioger, 'PATCH', `scheduled-services/${a.data.id}`, { serviceDate: secondDay });
+  const movedA = await call(bioger, 'PATCH', `trip-stops/${a.data.id}`, { serviceDate: secondDay });
   const [[tripA2]] = sql(`select trip_id from trip_stops where id = '${a.data.id}'`);
   check('Mover un servicio de día lo pasa al viaje de ese día', movedA.ok && tripA2 !== tripA && tripsOf(secondDay)[0] === tripA2, `${movedA.status} ${movedA.ok ? '' : JSON.stringify(movedA.body).slice(0, 200)}`);
   check('El viaje de origen sigue porque le queda una parada', tripsOf(firstDay).length === 1, String(tripsOf(firstDay).length));
   const [[dateFrom = '']] = sql(`select coalesce(metadata->'changes'->'serviceDate'->>'from', '') from audit_logs where entity_type = 'ScheduledService' and entity_id = '${a.data.id}' and action like '%updated' order by created_at desc limit 1`);
   check('La auditoría registra el cambio de día del servicio', dateFrom.startsWith(firstDay), dateFrom || 'sin cambios registrados');
 
-  const movedB = await call(bioger, 'PATCH', `scheduled-services/${b.data.id}`, { serviceDate: secondDay });
+  const movedB = await call(bioger, 'PATCH', `trip-stops/${b.data.id}`, { serviceDate: secondDay });
   const [[tripB2]] = sql(`select trip_id from trip_stops where id = '${b.data.id}'`);
   check('El segundo servicio llega al mismo viaje del nuevo día', movedB.ok && tripB2 === tripA2, `${movedB.status}`);
   check('El viaje que se quedó sin paradas se borra', tripsOf(firstDay).length === 0, String(tripsOf(firstDay).length));
 
-  const ca = await call(bioger, 'DELETE', `scheduled-services/${a.data.id}`);
-  const cb = await call(bioger, 'DELETE', `scheduled-services/${b.data.id}`);
+  const ca = await call(bioger, 'DELETE', `trip-stops/${a.data.id}`);
+  const cb = await call(bioger, 'DELETE', `trip-stops/${b.data.id}`);
   const [[left]] = sql(`select count(*) from trip_stops where id in ('${a.data.id}', '${b.data.id}')`);
   const remaining = tripsOf(secondDay).length;
   check('Cancelar los servicios de prueba responde bien', ca.ok && cb.ok, `${ca.status} ${cb.status}`);
@@ -87,13 +87,13 @@ if (a.ok && b.ok) {
 const thirdDay = day(152);
 const parallel = await Promise.all(
   ['07:00', '09:00', '11:00'].map((time) =>
-    call(bioger, 'POST', 'scheduled-services', { ...body(`Servicio D5.2 paralelo ${time}`, time), serviceDate: thirdDay }),
+    call(bioger, 'POST', 'trip-stops', { ...body(`Servicio D5.2 paralelo ${time}`, time), serviceDate: thirdDay }),
   ),
 );
 const created = parallel.filter((r) => r.ok).map((r) => r.data.id);
 const [[parallelTrips]] = sql(`select count(distinct trip_id) from trip_stops where id = any('{${created.join(',')}}'::uuid[])`);
 check('Tres servicios creados a la vez para el mismo vehículo y día quedan en un solo viaje', created.length === 3 && parallelTrips === '1' && tripsOf(thirdDay).length === 1, `${created.length} creados, ${parallelTrips} viajes`);
-for (const id of created) await call(bioger, 'DELETE', `scheduled-services/${id}`);
+for (const id of created) await call(bioger, 'DELETE', `trip-stops/${id}`);
 check('Al borrarlos, su viaje también se borra', tripsOf(thirdDay).length === 0, String(tripsOf(thirdDay).length));
 
 // --- Reglas nuevas en la base ------------------------------------------------------------

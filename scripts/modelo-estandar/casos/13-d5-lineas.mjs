@@ -35,7 +35,7 @@ const [[clientId, wastes]] = sql(`select c.id, string_agg(distinct tr.waste_type
 const [first, second] = wastes.split(',');
 const linesOf = (id) => sql(`select item_type_id from trip_stop_lines where trip_stop_id = '${id}' order by item_type_id`).map(([w]) => w);
 
-const created = await call(bioger, 'POST', 'scheduled-services', {
+const created = await call(bioger, 'POST', 'trip-stops', {
   vehicleId,
   clientId,
   serviceDate: day(170),
@@ -49,13 +49,13 @@ if (created.ok) {
   check('Quedan dos líneas en trip_stop_lines, una por residuo', JSON.stringify(linesOf(id)) === JSON.stringify([first, second].sort()), JSON.stringify(linesOf(id).map((w) => w.slice(-4))));
   check('La API devuelve los dos residuos del servicio', (created.data.wasteTypes ?? created.data.wasteTypeIds ?? []).length === 2, JSON.stringify(created.data.wasteTypes ?? created.data.wasteTypeIds)?.slice(0, 120));
 
-  const edited = await call(bioger, 'PATCH', `scheduled-services/${id}`, { wasteTypeIds: [second] });
+  const edited = await call(bioger, 'PATCH', `trip-stops/${id}`, { wasteTypeIds: [second] });
   check('Editar el servicio deja solo la línea del residuo que queda', edited.ok && JSON.stringify(linesOf(id)) === JSON.stringify([second]), `${edited.status} ${JSON.stringify(linesOf(id).map((w) => w.slice(-4)))}`);
 
-  const driverView = await call(bioger, 'GET', `route-schedule/services/${id}/detail`);
+  const driverView = await call(bioger, 'GET', `schedule/services/${id}/detail`);
   check('El detalle del servicio responde', driverView.ok, String(driverView.status));
 
-  const removed = await call(bioger, 'DELETE', `scheduled-services/${id}`);
+  const removed = await call(bioger, 'DELETE', `trip-stops/${id}`);
   check('Al cancelar el servicio sus líneas se van con él', removed.ok && linesOf(id).length === 0, `${removed.status} ${linesOf(id).length}`);
 }
 

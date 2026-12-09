@@ -33,8 +33,8 @@ const VEHICLE_TYPES = OLD
 const [[orderLineTariff]] = sql(`select column_name from information_schema.columns where table_name = 'order_lines' and column_name in ('tarifa_residuo_id', 'tariff_id')`);
 const [[orderTransportTariff]] = sql(`select column_name from information_schema.columns where table_name = 'order_transports' and column_name = 'transport_tariff_id'`);
 
-check('Lista de tarifas de residuo', record('tarifas-residuo', await call(bioger, 'GET', 'tarifas-residuo?limit=200')).ok);
-check('Lista de tarifas de vehículo', record('tarifas-vehiculo', await call(bioger, 'GET', 'tarifas-vehiculo?limit=200')).ok);
+check('Lista de tarifas de residuo', record('tariffs/items', await call(bioger, 'GET', 'tariffs/items?limit=200')).ok);
+check('Lista de tarifas de vehículo', record('tariffs/vehicles', await call(bioger, 'GET', 'tariffs/vehicles?limit=200')).ok);
 
 const wastePairs = sql(WASTE_PAIRS);
 const clients = sql(`select x.client_id from (select client_id from ${CLIENTE_TARIFA_RESIDUO} union select client_id from ${CLIENTE_TARIFA_VEHICULO}) x join clients c on c.id = x.client_id where c.organization_id = '${ORG}' and c.deleted_at is null order by 1`).map(([id]) => id);
@@ -42,7 +42,7 @@ let selectableOk = true;
 for (const [wasteTypeId, tratamientoId] of wastePairs) {
   for (const clientId of ['', ...clients]) {
     const r = record(`selectable-residuo:${wasteTypeId}:${tratamientoId}:${clientId}`,
-      await call(bioger, 'GET', `tarifas-residuo/selectable?wasteTypeId=${wasteTypeId}&tratamientoId=${tratamientoId}${clientId ? `&clientId=${clientId}` : ''}`));
+      await call(bioger, 'GET', `tariffs/items/selectable?wasteTypeId=${wasteTypeId}&tratamientoId=${tratamientoId}${clientId ? `&clientId=${clientId}` : ''}`));
     selectableOk &&= r.ok;
   }
 }
@@ -53,7 +53,7 @@ let vehicleOk = true;
 for (const vehicleTypeId of vehicleTypes) {
   for (const clientId of ['', ...clients]) {
     const r = record(`selectable-vehiculo:${vehicleTypeId}:${clientId}`,
-      await call(bioger, 'GET', `tarifas-vehiculo/selectable?vehicleTypeId=${vehicleTypeId}${clientId ? `&clientId=${clientId}` : ''}`));
+      await call(bioger, 'GET', `tariffs/vehicles/selectable?vehicleTypeId=${vehicleTypeId}${clientId ? `&clientId=${clientId}` : ''}`));
     vehicleOk &&= r.ok;
   }
 }
@@ -61,8 +61,8 @@ check('Tarifas de vehículo elegibles, con y sin cliente', vehicleOk, `${vehicle
 
 let clientOk = true;
 for (const clientId of clients) {
-  clientOk &&= record(`cliente-residuo:${clientId}`, await call(bioger, 'GET', `clients/${clientId}/tarifas-residuo`)).ok;
-  clientOk &&= record(`cliente-vehiculo:${clientId}`, await call(bioger, 'GET', `clients/${clientId}/tarifas-vehiculo`)).ok;
+  clientOk &&= record(`cliente-residuo:${clientId}`, await call(bioger, 'GET', `clients/${clientId}/tariffs/items`)).ok;
+  clientOk &&= record(`cliente-vehiculo:${clientId}`, await call(bioger, 'GET', `clients/${clientId}/tariffs/vehicles`)).ok;
 }
 check('Tarifas asignadas a cada cliente', clientOk, `${clients.length} clientes`);
 
@@ -72,7 +72,7 @@ const [[sourceId]] = sql(`
     and exists (select 1 from order_transports t where t.order_id = o.id and t.${orderTransportTariff} is not null)
     and exists (select 1 from order_lines l where l.order_id = o.id and l.${orderLineTariff} is not null)
   order by o.folio limit 1`);
-const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;
+const source = (await call(bioger, 'GET', `orders/${sourceId}`)).data;
 const body = {
   clientId: source.clientId,
   requesterDocumentTypeId: source.requesterDocumentTypeId,
@@ -107,7 +107,7 @@ const body = {
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
 };
-const created = await call(bioger, 'POST', 'waste-requests', body);
+const created = await call(bioger, 'POST', 'orders', body);
 check('BIOGER crea una solicitud con residuos y transporte', created.ok, created.ok ? created.data.status : JSON.stringify(created.body).slice(0, 300));
 if (created.ok) {
   const order = created.data;
@@ -120,11 +120,11 @@ if (created.ok) {
     items: order.items.map((i) => ({ wasteTypeId: i.wasteTypeId, tarifaResiduoId: i.tarifaResiduoId, tariffValue: i.tariffValue, lineValue: i.lineValue })),
   };
   check('La solicitud trae viajes y valor calculados', order.tripsCount !== undefined, `viajes ${order.tripsCount}, valor ${order.tariffValue}`);
-  await call(bioger, 'DELETE', `waste-requests/${order.id}`);
+  await call(bioger, 'DELETE', `orders/${order.id}`);
 }
 
 const [[pendingId]] = sql(`select id from orders where organization_id = '${ORG}' and status = 'PENDIENTE_COTIZACION' and deleted_at is null order by folio limit 1`);
-const preview = record('vista-previa', await call(bioger, 'POST', `waste-requests/${pendingId}/quote/preview`, {
+const preview = record('vista-previa', await call(bioger, 'POST', `orders/${pendingId}/quote/preview`, {
   value: 1000000,
   observations: 'Prueba D6: ajuste del total',
   contract: { legalRepresentative: 'Representante D6', legalRepresentativeDocument: '1000000', legalRepresentativeDocumentPlace: 'Cali', durationMonths: 12, startDate: day(1), endDate: day(366) },
@@ -133,7 +133,7 @@ check('La vista previa de cotización responde (con datos o con su error de vali
 
 let eligibilityOk = true;
 for (const clientId of clients) {
-  eligibilityOk &&= record(`residuos-cliente:${clientId}`, await call(bioger, 'GET', `waste-requests/catalogs?clientId=${clientId}`)).status !== 500;
+  eligibilityOk &&= record(`residuos-cliente:${clientId}`, await call(bioger, 'GET', `orders/catalogs?clientId=${clientId}`)).status !== 500;
 }
 check('Catálogos por cliente responden', eligibilityOk);
 

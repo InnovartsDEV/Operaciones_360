@@ -35,14 +35,14 @@ const [[sharedTrips]] = sql(`select count(distinct w.trip_id) from weighings w j
 check('Los pesajes comparten viaje con las paradas de ese día', sharedTrips !== '0', `${sharedTrips} viajes con paradas y pesajes`);
 
 const [[ticketTrip]] = sql(`select id from weighings where ticket_number is not null order by ticket_number limit 1`);
-const ticket = await call(bioger, 'GET', `weighing/trips/${ticketTrip}/detail`);
+const ticket = await call(bioger, 'GET', `weighings/trips/${ticketTrip}/detail`);
 check('Un tiquete viejo se sigue abriendo por su mismo id', ticket.ok && ticket.data?.trip?.id === ticketTrip, String(ticket.status));
 
 // --- Llegada de un cliente por la API ---------------------------------------------------
 const [[clientVehicle]] = sql(`select v.id from vehicles v where v.client_id is not null and v.deleted_at is null
   and not exists (select 1 from weighings w where w.vehicle_id = v.id and w.status in ('PENDIENTE_INGRESO', 'EN_PLANTA'))
   order by v.plate limit 1`);
-const arrival = await call(bioger, 'POST', 'weighing/client-arrivals', { vehicleId: clientVehicle, manifestNumber: 'MAN-D53' });
+const arrival = await call(bioger, 'POST', 'weighings/client-arrivals', { vehicleId: clientVehicle, manifestNumber: 'MAN-D53' });
 check('BIOGER registra la llegada de un vehículo de cliente', arrival.ok, arrival.ok ? '' : JSON.stringify(arrival.body).slice(0, 300));
 if (arrival.ok) {
   const [[source, sameVehicleDay]] = sql(`select t.source, (t.vehicle_id = w.vehicle_id and t.start_date = w.service_date)::text

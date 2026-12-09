@@ -43,7 +43,7 @@ const body = {
   crew: [{ name: 'Ayudante D5', documentNumber: '1055555555', role: 'Ayudante' }],
 };
 
-const created = await call(bioger, 'POST', 'fixed-routes', body);
+const created = await call(bioger, 'POST', 'route-templates', body);
 check('BIOGER crea una ruta fija', created.ok, created.ok ? created.data.id : JSON.stringify(created.body).slice(0, 300));
 if (created.ok) {
   const routeId = created.data.id;
@@ -56,27 +56,27 @@ if (created.ok) {
   const [[crew]] = sql(`select count(*) from route_template_crew_members where route_template_id = '${routeId}'`);
   check('La tripulación queda en route_template_crew_members', crew === '1', crew);
 
-  const read = await call(bioger, 'GET', `fixed-routes/${routeId}`);
+  const read = await call(bioger, 'GET', `route-templates/${routeId}`);
   check('La API devuelve la ruta con su parada y residuos', read.ok && read.data.stops?.length === 1 && read.data.stops[0].clientId === clientId, JSON.stringify(read.data?.stops?.map((s) => s.clientId?.slice(-4))));
 
-  const search = await call(bioger, 'GET', `fixed-routes?search=${encodeURIComponent('Ruta prueba D5')}`);
+  const search = await call(bioger, 'GET', `route-templates?search=${encodeURIComponent('Ruta prueba D5')}`);
   const found = (search.data?.items ?? search.data ?? []).some?.((r) => r.id === routeId);
   check('La búsqueda de rutas (SQL directo) la encuentra', search.ok && found, String(search.status));
-  const byClient = await call(bioger, 'GET', `fixed-routes?search=${clientId}`);
+  const byClient = await call(bioger, 'GET', `route-templates?search=${clientId}`);
   check('La búsqueda por cliente de la parada responde', byClient.ok, String(byClient.status));
 
-  const edited = await call(bioger, 'PATCH', `fixed-routes/${routeId}`, { ...body, name: 'Ruta prueba D5 editada' });
+  const edited = await call(bioger, 'PATCH', `route-templates/${routeId}`, { ...body, name: 'Ruta prueba D5 editada' });
   const [[name]] = sql(`select name from route_templates where id = '${routeId}'`);
   check('Editar la ruta actualiza route_templates', edited.ok && name === 'Ruta prueba D5 editada', `${edited.status} ${name} ${edited.ok ? '' : JSON.stringify(edited.body).slice(0, 200)}`);
 
   let saturday = 200;
   while (new Date(`${day(saturday)}T00:00:00Z`).getUTCDay() !== 6) saturday++;
   const [[stopNow]] = sql(`select id from route_template_stops where route_template_id = '${routeId}' limit 1`);
-  const excluded = await call(bioger, 'POST', 'route-schedule/exclude', { fixedRouteStopId: stopNow, date: day(saturday), reason: 'Prueba D5' });
+  const excluded = await call(bioger, 'POST', 'schedule/exclude', { fixedRouteStopId: stopNow, date: day(saturday), reason: 'Prueba D5' });
   const [[exceptions]] = sql(`select count(*) from route_exceptions where route_template_stop_id = '${stopNow}' and reason = 'Prueba D5'`);
   check('Excluir una fecha la deja en route_exceptions', excluded.ok && exceptions === '1', `${excluded.status} ${exceptions} ${excluded.ok ? '' : JSON.stringify(excluded.body).slice(0, 200)}`);
 
-  const removed = await call(bioger, 'DELETE', `fixed-routes/${routeId}`);
+  const removed = await call(bioger, 'DELETE', `route-templates/${routeId}`);
   const [[deleted]] = sql(`select (deleted_at is not null) from route_templates where id = '${routeId}'`);
   check('BIOGER borra la ruta de prueba', removed.ok && deleted === 't', `${removed.status} ${deleted}`);
 }

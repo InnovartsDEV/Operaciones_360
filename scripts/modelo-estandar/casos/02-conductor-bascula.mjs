@@ -38,9 +38,9 @@ const cardenasWastes = tariffs(cardenas.id);
 // Generador para GARCIA (no tiene); CARDENAS ya tiene.
 let garciaGen = sql(`select generador_id from cliente_generador where client_id = '${garcia.id}' limit 1`)[0]?.[0];
 if (!garciaGen) {
-  const types = await call(admin, 'GET', `weighing/clients/${garcia.id}/generators/document-types`);
+  const types = await call(admin, 'GET', `weighings/clients/${garcia.id}/generators/document-types`);
   const docType = (types.data.items ?? types.data)[0];
-  const g = await step('generador GARCIA', admin, 'POST', `weighing/clients/${garcia.id}/generators`, {
+  const g = await step('generador GARCIA', admin, 'POST', `weighings/clients/${garcia.id}/generators`, {
     name: 'Sede Principal GARCIA (prueba)', documentTypeId: docType.id, documentNumber: '73123456',
   });
   garciaGen = g.data.id;
@@ -49,7 +49,7 @@ const [[cardenasGen]] = sql(`select generador_id from cliente_generador where cl
 
 // --- Servicios del día (puntuales) ---
 async function service(name, vehicleId, driverId, clientId, wastes, time) {
-  const r = await step(name, admin, 'POST', 'scheduled-services', {
+  const r = await step(name, admin, 'POST', 'trip-stops', {
     vehicleId, driverId, clientId, serviceDate: today, pickupTime: time,
     label: `${name} (prueba estándar)`, estimatedLoad: 500, priority: 'MEDIA',
     crew: [{ name: 'Ayudante Servicio', documentNumber: '1077777777', role: 'Ayudante' }],
@@ -71,7 +71,7 @@ const S = state.services;
 // --- Ruta fija corre hoy: se agrega el día de hoy a la ruta ---
 const codes = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const todayCode = codes[new Date(`${today}T12:00:00Z`).getUTCDay()];
-await step('ruta fija también hoy', admin, 'PATCH', `fixed-routes/${state.fixedRouteId}`, {
+await step('ruta fija también hoy', admin, 'PATCH', `route-templates/${state.fixedRouteId}`, {
   weekdays: [...new Set(['Lun', 'Mié', 'Vie', todayCode])],
 });
 
@@ -121,7 +121,7 @@ const [[tripA, tripAStatus]] = sql(`select id, status from disposal_trips where 
 save('tripA', tripA);
 const [[scaleId]] = sql(`select id from scales where deleted_at is null and active order by code limit 1`);
 if (tripAStatus === 'PENDIENTE_INGRESO') {
-  await step('entrada báscula viaje A', admin, 'POST', `weighing/trips/${tripA}/entry`, {
+  await step('entrada báscula viaje A', admin, 'POST', `weighings/trips/${tripA}/entry`, {
     scaleId, weight: 12500, observations: 'Entrada de prueba estándar', confirmOverCapacity: true,
     entries: [
       ...garciaWastes.map((w) => ({ scheduledServiceId: S.a1, wasteTypeId: w.wasteTypeId, clientId: garcia.id, generatorId: garciaGen, treatmentId: w.treatmentId, manifestNumber: 'MAN-PRB-0001' })),

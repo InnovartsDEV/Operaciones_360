@@ -38,7 +38,7 @@ check('Las celdas de disposición no muestran sedes de clientes', cells.ok && li
 
 const [[orderId, clientId, address, city, dept]] = sql(`select o.id, o.client_id, s.address, coalesce(s.city, ''), coalesce(s.department, '') from orders o join order_stops s on s.order_id = o.id and s.kind = 'PICKUP' where s.location_id is not null and o.organization_id = '${ORG}' and o.deleted_at is null order by o.created_at limit 1`);
 const original = siteOf(orderId);
-const detail = await call(bioger, 'GET', `waste-requests/${orderId}`);
+const detail = await call(bioger, 'GET', `orders/${orderId}`);
 check('El pedido responde sin campos nuevos', detail.ok && !('pickupLocationId' in (detail.data ?? {})) && !('stops' in (detail.data ?? {})), String(detail.status));
 
 const before = sites();

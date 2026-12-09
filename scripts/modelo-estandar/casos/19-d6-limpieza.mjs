@@ -26,14 +26,14 @@ check('order_lines no conserva la tariff_id vieja', column === 'true', column);
 
 const [[waste, vehicle]] = sql(`select (select count(*) from ${TARIFA_RESIDUO} x where deleted_at is null and organization_id = '${ORG}'),
   (select count(*) from ${TARIFA_VEHICULO} x where deleted_at is null and organization_id = '${ORG}')`);
-const wasteApi = await call(bioger, 'GET', 'tarifas-residuo');
-const vehicleApi = await call(bioger, 'GET', 'tarifas-vehiculo');
+const wasteApi = await call(bioger, 'GET', 'tariffs/items');
+const vehicleApi = await call(bioger, 'GET', 'tariffs/vehicles');
 const size = (r) => (Array.isArray(r.data) ? r.data.length : (r.data?.items?.length ?? r.data?.total ?? -1));
 check('Las tarifas de residuo siguen respondiendo', wasteApi.ok && size(wasteApi) > 0, `${wasteApi.status} ${size(wasteApi)} en la API, ${waste} en la base`);
 check('Las tarifas de vehículo siguen respondiendo', vehicleApi.ok && size(vehicleApi) > 0, `${vehicleApi.status} ${size(vehicleApi)} en la API, ${vehicle} en la base`);
 
 const [[usedWaste]] = sql(`select t.waste_type_id from ${TARIFA_RESIDUO} t where t.deleted_at is null and t.organization_id = '${ORG}' limit 1`);
-const removal = await call(bioger, 'DELETE', `waste-types/${usedWaste}`);
+const removal = await call(bioger, 'DELETE', `items/${usedWaste}`);
 check('Un tipo de residuo con tarifa no se deja borrar (el conteo de referencias sigue)', !removal.ok, String(removal.status));
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);

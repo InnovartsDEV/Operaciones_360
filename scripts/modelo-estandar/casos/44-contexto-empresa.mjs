@@ -17,13 +17,13 @@ const other = await login('qa.otra@local.test', ADMIN.password, otherOrg);
 const dataOf = (body) => body?.data ?? body;
 
 const stops = sql(`select id from trip_stops where organization_id = '${ORG}' order by created_at desc limit 20`).map((r) => r[0]);
-const paths = ['waste-types', 'vehicles', 'clients', 'areas', 'zones', 'parameters', 'drivers'];
+const paths = ['items', 'vehicles', 'clients', 'areas', 'zones', 'parameters', 'drivers'];
 const jobs = [];
 for (let i = 0; i < 300; i++) {
   const isBioger = i % 2 === 1;
   const path =
     isBioger && i % 3 === 0 && stops.length > 0
-      ? `route-schedule/services/${stops[i % stops.length]}/detail`
+      ? `schedule/services/${stops[i % stops.length]}/detail`
       : paths[i % paths.length];
   jobs.push(
     call(isBioger ? bioger : other, 'GET', path).then((r) => ({ isBioger, path, status: r.status, body: r.body })),
@@ -38,7 +38,7 @@ check(
 );
 const leaked = responses.filter((r) => !r.isBioger && r.status === 200 && JSON.stringify(r.body).includes(ORG));
 check('La otra empresa no recibe datos de BIOGER', leaked.length === 0, leaked.slice(0, 3).map((r) => r.path).join(', '));
-const biogerTypes = responses.filter((r) => r.isBioger && r.path === 'waste-types');
+const biogerTypes = responses.filter((r) => r.isBioger && r.path === 'items');
 check(
   'BIOGER sigue viendo sus residuos en medio de la carga',
   biogerTypes.length > 0 && biogerTypes.every((r) => (dataOf(r.body)?.items?.length ?? 0) > 0),

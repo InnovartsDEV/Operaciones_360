@@ -36,7 +36,7 @@ const [[clientId, wasteTypeId]] = sql(`select c.id, min(tr.waste_type_id::text) 
   join ${CLIENTE_TARIFA_RESIDUO} ctr on ctr.client_id = c.id
   join ${TARIFA_RESIDUO} tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
   where c.deleted_at is null and c.is_active group by c.id order by count(*) desc limit 1`);
-const manual = await call(bioger, 'POST', 'scheduled-services', {
+const manual = await call(bioger, 'POST', 'trip-stops', {
   vehicleId,
   clientId,
   serviceDate: day(190),
@@ -46,18 +46,18 @@ const manual = await call(bioger, 'POST', 'scheduled-services', {
 });
 check('Un servicio puntual nuevo queda sin solicitud', manual.ok && manual.data.externalRequestId === null, `${manual.status} ${JSON.stringify(manual.data?.externalRequestId ?? manual.body?.message ?? null)}`);
 if (manual.ok) {
-  const edited = await call(bioger, 'PATCH', `scheduled-services/${manual.data.id}`, { label: 'Servicio editado' });
+  const edited = await call(bioger, 'PATCH', `trip-stops/${manual.data.id}`, { label: 'Servicio editado' });
   check('Se puede editar completo', edited.ok && edited.data.label === 'Servicio editado', String(edited.status));
-  const removed = await call(bioger, 'DELETE', `scheduled-services/${manual.data.id}`);
+  const removed = await call(bioger, 'DELETE', `trip-stops/${manual.data.id}`);
   const [[left]] = sql(`select count(*) from trip_stops where id = '${manual.data.id}'`);
   check('Al cancelarlo se borra', removed.ok && left === '0', `${removed.status} ${left}`);
 }
 
 sql(`update trip_stops set status = 'PROGRAMADO' where id = '${linkedId}'`);
-const locked = await call(bioger, 'PATCH', `scheduled-services/${linkedId}`, { label: 'No permitido' });
+const locked = await call(bioger, 'PATCH', `trip-stops/${linkedId}`, { label: 'No permitido' });
 sql(`update trip_stops set status = '${linkedStatus}' where id = '${linkedId}'`);
 check('Un servicio de una solicitud no deja cambiar sus datos', locked.status === 400, `${locked.status} ${locked.body?.message ?? ''}`);
-const request = await call(bioger, 'GET', `waste-requests/${orderId}`);
+const request = await call(bioger, 'GET', `orders/${orderId}`);
 check('La solicitud muestra su parada', request.ok && request.data.services?.some((s) => s.id === linkedId), String(request.status));
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);

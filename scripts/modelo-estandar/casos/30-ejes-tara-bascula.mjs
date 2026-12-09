@@ -41,7 +41,7 @@ check('Con báscula aparecen las configuraciones de ejes', shown.ok, String(show
 
 const [[requestId]] = sql(`select id from orders where organization_id = '${ORG}' and status = 'PENDIENTE_COTIZACION' and requires_transport and deleted_at is null limit 1`) ?? [[]];
 if (requestId) {
-  const trips = await call(bioger, 'PATCH', `waste-requests/${requestId}/trips`, { trips: 2 });
+  const trips = await call(bioger, 'PATCH', `orders/${requestId}/trips`, { trips: 2 });
   check('Con báscula los viajes no se escriben a mano en la cotización', trips.status === 400, String(trips.status));
 }
 

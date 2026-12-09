@@ -34,24 +34,24 @@ const body = (extra = {}) => ({
 });
 const message = (r) => `${r.status} ${r.body?.message ?? ''}`;
 
-const missing = await call(bioger, 'POST', 'tarifas-residuo', body({ tratamientoId: undefined }));
+const missing = await call(bioger, 'POST', 'tariffs/items', body({ tratamientoId: undefined }));
 check('1. Sin tratamiento se rechaza', missing.status === 400 && missing.body?.message === 'Seleccione un tratamiento.', message(missing));
 
-const unknown = await call(bioger, 'POST', 'tarifas-residuo', body({ tratamientoId: '01a00000-0000-7000-8000-000000000000' }));
+const unknown = await call(bioger, 'POST', 'tariffs/items', body({ tratamientoId: '01a00000-0000-7000-8000-000000000000' }));
 check('2. Con un tratamiento que no existe se rechaza', unknown.status === 400 && unknown.body?.message === 'Tratamiento no válido.', message(unknown));
 
-const unlinked = await call(bioger, 'POST', 'tarifas-residuo', body({ wasteTypeId: otherItemId }));
+const unlinked = await call(bioger, 'POST', 'tariffs/items', body({ wasteTypeId: otherItemId }));
 check('3. Con un tratamiento que no aplica al ítem se rechaza', unlinked.status === 400 && unlinked.body?.message === 'El tratamiento no está asociado al tipo de residuo seleccionado.', message(unlinked));
 
-const created = await call(bioger, 'POST', 'tarifas-residuo', body());
+const created = await call(bioger, 'POST', 'tariffs/items', body());
 check('4. Con tratamiento que aplica se crea', created.ok && created.data.tratamientoId === treatmentId, message(created));
 if (created.ok) {
   const id = created.data.id;
-  const moved = await call(bioger, 'PATCH', `tarifas-residuo/${id}`, { wasteTypeId: otherItemId });
+  const moved = await call(bioger, 'PATCH', `tariffs/items/${id}`, { wasteTypeId: otherItemId });
   check('5. Cambiar a un ítem al que el tratamiento no aplica se rechaza', moved.status === 400 && moved.body?.message === 'El tratamiento no está asociado al tipo de residuo seleccionado.', message(moved));
-  const renamed = await call(bioger, 'PATCH', `tarifas-residuo/${id}`, { name: `Tarifa F46 editada ${stamp}` });
+  const renamed = await call(bioger, 'PATCH', `tariffs/items/${id}`, { name: `Tarifa F46 editada ${stamp}` });
   check('6. Editar sin tratamiento conserva el que tenía', renamed.ok && renamed.data.tratamientoId === treatmentId, message(renamed));
-  await call(bioger, 'DELETE', `tarifas-residuo/${id}`);
+  await call(bioger, 'DELETE', `tariffs/items/${id}`);
 }
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);
