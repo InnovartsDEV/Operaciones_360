@@ -1,8 +1,4 @@
-import type {
-  CreateDisposalSite,
-  DisposalSiteTreatmentLink,
-  UpdateDisposalSite,
-} from '@repo/shared';
+import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
 import type { DisposalSite } from '../entities/disposal-site.entity';
 
 export const DISPOSAL_SITE_REPOSITORY = Symbol('DISPOSAL_SITE_REPOSITORY');
@@ -20,6 +16,4 @@ export interface DisposalSiteRepositoryPort {
   ): Promise<DisposalSite | null>;
   update(id: string, dto: UpdateDisposalSite): Promise<DisposalSite>;
   remove(id: string): Promise<DisposalSite>;
-  findTreatmentLinks(id: string): Promise<DisposalSiteTreatmentLink[]>;
-  countActiveTreatmentLinks(id: string): Promise<number>;
 }

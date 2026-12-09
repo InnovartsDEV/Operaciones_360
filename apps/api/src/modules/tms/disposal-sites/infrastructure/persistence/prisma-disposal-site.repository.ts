@@ -1,18 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  CreateDisposalSite,
-  DisposalSiteTreatmentLink,
-  UpdateDisposalSite,
-} from '@repo/shared';
+import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { DisposalSite } from '../../domain/entities/disposal-site.entity';
 import { DisposalSiteRepositoryPort } from '../../domain/ports/disposal-site.repository.port';
-
-const REF_SELECT = {
-  id: true,
-  code: true,
-  name: true,
-} as const;
 
 const FACILITY = 'FACILITY' as const;
 
@@ -104,35 +94,6 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
       where: { id },
       data: { deletedAt: new Date() },
       select: SITE_SELECT,
-    });
-  }
-
-  async findTreatmentLinks(id: string): Promise<DisposalSiteTreatmentLink[]> {
-    const links = await this.prisma.wasteTreatmentRule.findMany({
-      where: { disposalSiteId: id, tratamiento: { deletedAt: null } },
-      select: {
-        id: true,
-        wasteType: { select: REF_SELECT },
-        tratamiento: { select: REF_SELECT },
-      },
-      orderBy: [
-        { wasteType: { name: 'asc' } },
-        { tratamiento: { name: 'asc' } },
-      ],
-    });
-    return links.map((link) => ({
-      id: link.id,
-      wasteType: link.wasteType,
-      treatment: link.tratamiento,
-    }));
-  }
-
-  countActiveTreatmentLinks(id: string): Promise<number> {
-    return this.prisma.wasteTreatmentRule.count({
-      where: {
-        disposalSiteId: id,
-        tratamiento: { deletedAt: null, active: true },
-      },
     });
   }
 }

@@ -28,7 +28,7 @@ import { OrganizationBrandingModule } from './modules/core/organization-branding
 import { OrganizationModulesModule } from './modules/core/organization-modules/organization-modules.module';
 import { UsersModule } from './modules/core/users/users.module';
 import { ZonesModule } from './modules/core/zones/zones.module';
-import { DisposalSitesModule } from './modules/waste/disposal-sites/disposal-sites.module';
+import { DisposalSitesModule } from './modules/tms/disposal-sites/disposal-sites.module';
 import { WasteTypesModule } from './modules/tms/waste-types/waste-types.module';
 import { AxleConfigurationsModule } from './modules/tms/axle-configurations/axle-configurations.module';
 import { ScalesModule } from './modules/yms/scales/scales.module';
@@ -40,6 +40,7 @@ import { WasteOrderRulesModule } from './modules/waste/order-rules/waste-order-r
 import { WasteOrdersModule } from './modules/waste/orders/waste-orders.module';
 import { WasteProfilesModule } from './modules/waste/profiles/waste-profiles.module';
 import { WasteTariffRulesModule } from './modules/waste/tariff-rules/waste-tariff-rules.module';
+import { WasteDisposalSiteLinksModule } from './modules/waste/disposal-site-links/waste-disposal-site-links.module';
 import { WasteRequestsModule } from './modules/pom/waste-requests/waste-requests.module';
 import { ClientPortalModule } from './modules/pom/client-portal/client-portal.module';
 import { DeliveryProposalsModule } from './modules/yms/delivery-proposals/delivery-proposals.module';
@@ -100,6 +101,7 @@ import { OrganizationScopeInterceptor } from './common/organization-scope/organi
     WasteOrdersModule,
     WasteProfilesModule,
     WasteTariffRulesModule,
+    WasteDisposalSiteLinksModule,
     SchedulingIntegrationModule,
     RouteSchedulingModule,
     WasteRequestsModule,

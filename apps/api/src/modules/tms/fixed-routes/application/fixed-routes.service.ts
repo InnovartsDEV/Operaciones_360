@@ -61,7 +61,7 @@ import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
-} from '../../../waste/disposal-sites/domain/ports/disposal-site.repository.port';
+} from '../../disposal-sites/domain/ports/disposal-site.repository.port';
 import {
   ZONE_REPOSITORY,
   type ZoneRepositoryPort,

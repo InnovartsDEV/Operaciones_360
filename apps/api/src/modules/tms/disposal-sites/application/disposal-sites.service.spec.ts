@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { DisposalSiteRepositoryPort } from '../domain/ports/disposal-site.repository.port';
+import type { DisposalSiteTreatmentLinksPort } from '../domain/ports/disposal-site-treatment-links.port';
 import { DisposalSitesService } from './disposal-sites.service';
 
 const ORG = 'org-1';
@@ -35,6 +36,7 @@ function build(
   };
   const service = new DisposalSitesService(
     repository as unknown as DisposalSiteRepositoryPort,
+    repository as unknown as DisposalSiteTreatmentLinksPort,
   );
   return { service, repository };
 }

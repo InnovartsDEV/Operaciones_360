@@ -3,22 +3,36 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
 import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
 } from '../domain/ports/disposal-site.repository.port';
+import {
+  DISPOSAL_SITE_TREATMENT_LINKS,
+  type DisposalSiteTreatmentLinksPort,
+} from '../domain/ports/disposal-site-treatment-links.port';
+import { NEUTRAL_DISPOSAL_SITE_TREATMENT_LINKS } from '../domain/neutral-disposal-site-treatment-links';
 
 const TREATMENT_LINKS_CONFLICT_MESSAGE =
   'La celda está asignada a tratamientos activos. Reasígnalos antes de eliminarla o inactivarla.';
 
 @Injectable()
 export class DisposalSitesService {
+  private readonly treatmentLinks: DisposalSiteTreatmentLinksPort;
+
   constructor(
     @Inject(DISPOSAL_SITE_REPOSITORY)
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
-  ) {}
+    @Optional()
+    @Inject(DISPOSAL_SITE_TREATMENT_LINKS)
+    treatmentLinks?: DisposalSiteTreatmentLinksPort,
+  ) {
+    this.treatmentLinks =
+      treatmentLinks ?? NEUTRAL_DISPOSAL_SITE_TREATMENT_LINKS;
+  }
 
   async create(organizationId: string, dto: CreateDisposalSite) {
     await this.assertUniqueCode(organizationId, dto.code);
@@ -86,12 +100,11 @@ export class DisposalSitesService {
 
   async findTreatmentLinks(id: string, organizationId: string) {
     await this.findOwned(id, organizationId);
-    return this.disposalSiteRepository.findTreatmentLinks(id);
+    return this.treatmentLinks.findTreatmentLinks(id);
   }
 
   private async assertNoActiveTreatmentLinks(id: string) {
-    const count =
-      await this.disposalSiteRepository.countActiveTreatmentLinks(id);
+    const count = await this.treatmentLinks.countActiveTreatmentLinks(id);
     if (count > 0) {
       throw new ConflictException(TREATMENT_LINKS_CONFLICT_MESSAGE);
     }

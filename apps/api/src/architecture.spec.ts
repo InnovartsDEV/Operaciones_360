@@ -22,7 +22,7 @@ const EXCEPTIONS: readonly string[] = [
   'core/ai -> tms/tariffs',
   'core/ai -> tms/vehicles',
   'core/ai -> tms/waste-types',
-  'core/ai -> waste/disposal-sites',
+  'core/ai -> tms/disposal-sites',
   'core/ai -> waste/treatments',
   'core/ai -> yms/scales',
   'pom/client-portal -> integrations/siesa',
@@ -39,14 +39,13 @@ const EXCEPTIONS: readonly string[] = [
   'tms/clients -> pom/waste-requests',
   'tms/driver-portal -> yms/disposal-trips',
   'tms/driver-portal -> yms/weighing-settings',
-  'tms/fixed-routes -> waste/disposal-sites',
   'tms/route-scheduling.module -> yms/disposal-trips',
   'tms/route-scheduling.module -> yms/weighing-settings',
   'tms/scheduled-services -> yms/weighing-settings',
   'yms/delivery-proposals -> pom/waste-requests',
 ];
 
-const MAX_EXCEPTIONS = 30;
+const MAX_EXCEPTIONS = 29;
 
 const IMPORT = /(?:from|import\()\s*'(\.[^']+)'/g;
 
