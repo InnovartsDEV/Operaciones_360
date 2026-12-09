@@ -9,7 +9,7 @@ import { useParametersForType } from '../../../../lib/waste-request-catalogs';
 import { useTreatmentDisposalSiteResolver } from '../../../../lib/disposal-sites';
 import { tarifasResiduoQueryKey } from '../../../../lib/tariffs';
 import { Button } from '../../../../components/ui/button';
-import { WasteTypeSelect } from '../../../../components/WasteTypeSelect';
+import { WasteTypeSelect } from '../../items/components/WasteTypeSelect';
 import { Input } from '../../../../components/ui/input';
 import { CurrencyInput } from '../../../../components/CurrencyInput';
 import { DatePicker } from '../../../../components/ui/date-picker';
@@ -17,7 +17,7 @@ import { Label } from '../../../../components/ui/label';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
-import { treatmentsQueryKey } from '../../../../components/forms/TreatmentForm';
+import { treatmentsQueryKey } from '../../../../lib/treatment-query-keys';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 

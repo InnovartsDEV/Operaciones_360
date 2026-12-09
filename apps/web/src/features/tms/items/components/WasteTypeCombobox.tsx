@@ -1,11 +1,11 @@
 import { memo, useMemo, useState } from 'react';
 import type { DriverWasteType } from '@repo/shared';
 import { Check, ChevronsUpDown } from 'lucide-react';
-import { cn } from '../lib/utils';
-import { Button } from './ui/button';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { WasteClassificationBadges } from './waste-classification-badges';
+import { cn } from '../../../../lib/utils';
+import { Button } from '../../../../components/ui/button';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../../../../components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../../components/ui/popover';
+import { WasteClassificationBadges } from '../../../../components/waste/waste-classification-badges';
 
 const MAX_VISIBLE = 40;
 

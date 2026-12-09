@@ -20,8 +20,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { DataTable } from '../data-table';
-import { RowActions } from '../row-actions';
+import { DataTable } from '../../data-table';
+import { RowActions } from '../../row-actions';
 import { GeneratorForm } from './GeneratorForm';
 import { generatorDocumentLabel, generatorKeys, useGenerators } from './generators-api';
 

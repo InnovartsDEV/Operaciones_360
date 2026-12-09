@@ -1,6 +1,6 @@
 import { type Member, type TreatmentWithWasteTypes } from '@repo/shared';
 import { useBusinessTerms } from '../../../../lib/business-terms';
-import { WasteTypeSelect } from '../../../../components/WasteTypeSelect';
+import { WasteTypeSelect } from '../../../tms/items/components/WasteTypeSelect';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';

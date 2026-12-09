@@ -51,8 +51,8 @@ import {
 } from "../DeliveryVehiclesSection";
 import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
 import { RowActions, type RowAction } from "../../../../../../components/row-actions";
-import { WasteTypeSelect } from "../../../../../../components/WasteTypeSelect";
-import { useWasteTypesByIds } from "../../../../../../lib/waste-types";
+import { WasteTypeSelect } from "../../../../../tms/items/components/WasteTypeSelect";
+import { useWasteTypesByIds } from "../../../../../tms/items/lib/waste-types";
 import { useOrganizationName } from "../../../../../../lib/organization-name";
 
 const PickupLocationMap = lazy(() =>

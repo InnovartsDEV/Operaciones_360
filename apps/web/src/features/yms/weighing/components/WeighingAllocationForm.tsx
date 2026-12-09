@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { formatDateOnly } from '../../../../lib/date-only';
 import { formatWeightKg, weighingKeys } from '../../../../lib/weighing';
-import { useWasteTypesByIds } from '../../../../lib/waste-types';
+import { useWasteTypesByIds } from '../../../tms/items/lib/waste-types';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';

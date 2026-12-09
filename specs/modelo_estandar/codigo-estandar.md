@@ -329,7 +329,7 @@ Cada módulo usa las mismas carpetas que hoy `features/scheduling`: `api/` (llam
 | C6.4 | `tms` (clientes, ítems, tarifas, flota, rutas, programación, lugares, portal del conductor) | Medio |
 | C6.5 | `yms` (báscula, básculas, ajustes, propuestas de entrega) | Medio |
 | C6.6 | `pom`: solicitudes y portal del cliente. Primero el traslado; después, en otro commit, partir `orders.tsx` por secciones | Alto por tamaño |
-| C6.7 | `waste` e `integrations` | Bajo |
+| C6.7 | `waste` e `integrations` (diseño en §3.9: C6.7a, b, c) | Medio |
 | C6.8 | M5 de la revisión multiempresa: los textos de "residuo" que todavía ve una empresa sin Residuos (tarifas por cliente, selector del portal del conductor, detalle de servicio del portal del cliente, asistente IA) | Bajo |
 | C6.9 | Quitar las rutas viejas de la API (`legacy-routes.ts`, los alias de los controladores y el middleware), cuando el log `[LegacyRoute]` muestre cero usos | Bajo |
 
@@ -349,6 +349,77 @@ Cada módulo usa las mismas carpetas que hoy `features/scheduling`: `api/` (llam
 | K6-C | ¿Pruebas de humo con Playwright (abrir cada pantalla y revisar que no haya error ni mensaje de error en la consola) como control de cada fase? | **Sí.** Sin pruebas en la web, son la única forma de mover cientos de archivos sin revisar cada pantalla a mano. Corren contra la base de pruebas local |
 | K6-D | ¿M5 (textos de residuos) dentro de C6, en su propia fase? | **Sí**, C6.8, después de mover, para no mezclar traslado con cambios de texto |
 | K6-E | ¿Quitar los alias de la API al final de C6? | **Sí** (C6.9). Solo la web los usa; el portal del conductor instalado no los llama |
+
+### 3.9 Diseño de C6.7, residuos e integraciones en la web (2026-12-09, aprobado: K7-A a K7-D sí; C6.7a hecho, TRASPASO item 74: Lugares pasa a C6.7b y `TreatmentForm` se adelanta a C6.7a)
+
+**Qué hay hoy.** Después de C6.6, lo de residuos e integraciones sigue en `components/` y `lib/`. Varias pantallas de otras áreas lo importan:
+
+| Pieza | Qué es | Quién la usa hoy |
+|---|---|---|
+| `routes/treatments.tsx` (329 líneas) y `TreatmentForm` | Pantalla y formulario de tratamientos | La pantalla. `treatmentsQueryKey` lo leen también tarifas (tms), la entrada de báscula y la pestaña de báscula (yms) |
+| `DisposalSiteTreatmentsDialog` | Tratamientos de una celda | Lugares (tms), desde la fila |
+| `GeneratorsPanel`, `GeneratorForm` | Generadores de un cliente | Clientes (tms, acción de fila con `WASTE`) y `/portal/generadores` (pom) |
+| `GeneratorMultiSelect`, `GeneratorSelect`, `formatGeneratorList` | Campos y texto de generadores | Paso Solicitante del asistente y detalle de solicitud (pom), entrada de báscula (yms), detalle del portal (pom) |
+| `waste-classification-badges` | Clasificación de residuo | Ítems y programación (tms), selectores de ítem |
+| `/api/treatments` llamado directo | Lista de tratamientos | Tablero de solicitudes (pom), tarifa de ítem (tms), báscula (yms) |
+| Sincronizar con Siesa, Estado de cuenta, `ClientAccountStatement` | Siesa en clientes | Clientes (tms): botón del encabezado y acción de fila (`siesa:sync`, `siesa:read`) |
+| `OrganizationIntegrationsForm` | Siesa y motor de plantillas por empresa | Organizaciones (core), diálogo de superadmin |
+| `tms/scheduling/integration/client-cartera.ts` | Aviso de cartera vencida (HTTP a `/api/integrations/siesa/...`) | Rutas fijas y servicios (tms) |
+| `pom/orders/lib/plantillas-client.ts` | Vista previa de la cotización (HTTP al motor de plantillas) | Cotización (pom) |
+
+**Mal ubicadas** (no son de residuos ni de integraciones):
+- `routes/reports.tsx` es el resumen de solicitudes (`/api/orders/reports/summary`): va a `pom/orders`.
+- `WasteTypeSelect`, `WasteTypeCombobox` y `lib/waste-types` son los selectores de ítem: van a `tms/items`. Ya pueden ir, porque quienes los usan quedaron en tms, yms, pom o waste.
+- `lib/disposal-sites` y `DisposalSiteForm` son Lugares: van a `tms/disposal-sites`.
+- `lib/waste-request-catalogs` son los catálogos por código de parámetro. Lo usa `core/parameters`, así que se queda en lo común.
+
+**Mecanismo: puntos de enganche.** Es el equivalente web de los puertos de la API:
+- `lib/extensions.tsx` (común) declara los puntos con el tipo de sus props, `registerExtension(punto, aporte)`, `useExtensions(punto)` y `<ExtensionSlot>`.
+- Cada aporte trae un `id`, un `order` (para quedar en el mismo lugar que hoy), un `module` opcional (`WASTE`) y un `permission` opcional (`['siesa', 'read']`). El componente se carga con `lazy()` para no engordar el paquete inicial. `useExtensions` filtra con `hasModule` y `can`, igual que hoy lo hacen `wasteEnabled` y `can('siesa', …)` dentro de cada página.
+- `features/waste/register.ts` y `features/integrations/register.ts` registran sus aportes. `main.tsx` los importa una vez, como `app.module.ts` en la API. Si un punto no tiene aportes, no muestra nada: es el respaldo neutro, como `NEUTRAL_*` en la API.
+- Las rutas pueden importar cualquier área (son la raíz de composición; el control de arquitectura no las revisa), así que una página completa de residuos no necesita enganche: la ruta la importa directo.
+
+Puntos de C6.7 (solo nivel pantalla):
+
+| Punto | Dónde | Aporte |
+|---|---|---|
+| `clients.row-actions` | Menú de la fila de clientes | waste: Generadores (`WASTE`), abre `GeneratorsPanel`. integrations: Estado de cuenta (`siesa:read`), abre `ClientAccountStatement` |
+| `clients.toolbar` | Encabezado de clientes | integrations: Sincronizar con Siesa (`siesa:sync`) |
+| `disposal-sites.row-actions` | Fila de Lugares | waste: Tratamientos, abre `DisposalSiteTreatmentsDialog` |
+| `organizations.integrations` | Diálogo de integraciones de Organizaciones | integrations: el formulario de Siesa y plantillas |
+
+En las acciones de fila, el aporte da la etiqueta, el ícono, cuándo se muestra y el diálogo. La página guarda solo qué acción y qué fila están abiertas. El menú y los diálogos se ven igual que hoy.
+
+**Páginas que van directo a `features/waste`:** `/treatments` (`waste/treatments`) y `/portal/generadores` (`waste/generators`, página del portal).
+
+**Lo que espera a C7** (K7-B): los campos de residuos dentro de formularios. Son el tratamiento de la tarifa de ítem, el tratamiento y el generador de la entrada de báscula, los tratamientos del tablero de solicitudes, los generadores del paso Solicitante, `formatGeneratorList` y la clasificación en los selectores de ítem. Son parte del estado y del cuerpo que envía cada formulario, y C7 es donde el asistente de solicitudes y la báscula se vuelven genéricos; Q2 ya dejó los datos de residuos de la báscula para C7. Mientras tanto:
+- `GeneratorSelect`, `GeneratorMultiSelect`, `generators-api` y `waste-classification-badges` van juntos a `components/waste/` (común, con nombre claro). El control de arquitectura tiene la lista cerrada de esa carpeta, que solo puede bajar, como las excepciones.
+- `treatmentsQueryKey` sale de `TreatmentForm` a `lib/treatment-query-keys.ts` (mismo valor), como se hizo con `wasteRequestsQueryKey` en C6.6. Así `TreatmentForm` puede irse a `features/waste`.
+
+**Llamadas HTTP directas** (K7-C): `client-cartera.ts` (cartera de Siesa en programación) y `plantillas-client.ts` (vista previa de la cotización) se quedan donde están. Son la superficie de integración declarada de su módulo (la carpeta `integration/` y el `lib` de la cotización), como el puerto que en la API declara quien consume. No importan código de `integrations`. Si la empresa no tiene Siesa, la API ya responde sin cartera.
+
+**Fases** (commit y visto bueno en cada una):
+
+| Fase | Qué | Riesgo |
+|---|---|---|
+| C6.7a | Mover lo mal ubicado: `reports` a `pom/orders`, selectores de ítem a `tms/items`, Lugares a `tms/disposal-sites`. Crear `components/waste/` con su lista cerrada. Sacar `treatmentsQueryKey` a `lib/` | Bajo |
+| C6.7b | `lib/extensions.tsx` y `features/waste`: tratamientos (página y formulario), tratamientos de una celda, generadores (panel, formulario, página del portal). Puntos `clients.row-actions` y `disposal-sites.row-actions` | Medio |
+| C6.7c | `features/integrations/siesa` (estado de cuenta, sincronizar) y `features/integrations/organization` (formulario de integraciones por empresa). Puntos `clients.toolbar` y `organizations.integrations`, y el aporte de Siesa a `clients.row-actions` | Bajo |
+
+**Cómo se prueba:**
+- Lo de siempre: build, lint con control de arquitectura, `routeTree.gen.ts` idéntico y pruebas de humo.
+- Las pruebas de humo, además, abren el menú de una fila de clientes y de Lugares. Con BIOGER deben salir Generadores, Estado de cuenta y Tratamientos; con la empresa sin Residuos no deben salir ni Generadores ni Tratamientos. Así se prueba que los enganches filtran igual que hoy.
+- El paquete inicial no debe crecer (comparar el tamaño de `index-*.js` antes y después).
+
+**Decisiones del dueño:**
+
+| # | Pregunta | Recomendación |
+|---|---|---|
+| K7-A | ¿Puntos de enganche (registro común y aportes de `waste` e `integrations` desde `main.tsx`) para que tms, yms, pom y core no importen residuos ni integraciones? | **Sí.** Alternativa: dejar esas piezas en lo común. Es más simple, pero "lo común" sigue sabiendo de residuos y la regla de dependencias no protege nada |
+| K7-B | ¿Los campos de residuos dentro de formularios esperan a C7, en `components/waste/` con lista cerrada? | **Sí.** Engancharlos ahora obliga a un contrato de valor y cambio por campo, que toca validación y envío de cada formulario. Es justo lo que C7 rehace |
+| K7-C | ¿La cartera de Siesa en programación y la vista previa de plantillas en cotización se quedan como llamadas HTTP de su módulo? | **Sí.** No importan código de otra área, y en la API ya pasan por puerto |
+| K7-D | ¿`reports` a `pom/orders`, y selectores de ítem y Lugares a `tms` (C6.7a)? | **Sí.** No son de residuos; el nombre engaña |
+
 
 ## 4. Fases
 

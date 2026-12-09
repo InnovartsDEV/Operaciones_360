@@ -147,6 +147,27 @@ async function expectPageOpens(page: Page, path: string, signedIn = true) {
   expect(problems, `${path} abre sin errores`).toEqual([]);
 }
 
+async function ensureRow(request: APIRequestContext, path: string, body: object) {
+  if (rowsOf(await apiGet(request, path)).length > 0) return;
+  const response = await request.post(`${API_URL}${path}`, {
+    data: body,
+    headers: { origin: WEB_URL },
+  });
+  expect(response.ok(), `crear un registro de prueba en ${path}`).toBeTruthy();
+}
+
+async function expectRowMenu(page: Page, path: string, visible: string[], hidden: string[]) {
+  await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 });
+  await page.getByRole('button', { name: /^Acciones/ }).first().click({ timeout: 30_000 });
+  for (const name of visible) {
+    await expect(page.getByRole('menuitem', { name }), `${path}: ${name} en el menú`).toBeVisible();
+  }
+  for (const name of hidden) {
+    await expect(page.getByRole('menuitem', { name }), `${path}: ${name} fuera del menú`).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
+}
+
 async function adminDetailPages(request: APIRequestContext) {
   const pages: string[] = [];
   const order = rowsOf(await apiGet(request, '/orders?limit=1&offset=0'))[0];
@@ -177,6 +198,10 @@ test.describe('admin de la organización con todos los servicios', () => {
     for (const path of [...ADMIN_PAGES, ...(await adminDetailPages(page.request))]) {
       await test.step(path, () => expectPageOpens(page, path));
     }
+    await test.step('menús con Residuos y Siesa', async () => {
+      await expectRowMenu(page, '/clients', ['Generadores', 'Estado de cuenta'], []);
+      await expectRowMenu(page, '/disposal-sites', ['Residuos y tratamientos'], []);
+    });
   });
 });
 
@@ -190,6 +215,17 @@ test.describe('admin de una organización sin Residuos', () => {
     for (const path of [...ADMIN_PAGES, ...(await adminDetailPages(page.request))]) {
       await test.step(path, () => expectPageOpens(page, path));
     }
+    await test.step('menús sin Residuos', async () => {
+      await ensureRow(page.request, '/clients', {
+        code: 'HUMO-01',
+        name: 'Cliente de prueba de humo',
+        document: 'NIT',
+        documentNumber: '900000001',
+      });
+      await ensureRow(page.request, '/disposal-sites', { code: 'HUMO-01', name: 'Lugar de prueba de humo' });
+      await expectRowMenu(page, '/clients', ['Estado de cuenta'], ['Generadores']);
+      await expectRowMenu(page, '/disposal-sites', [], ['Residuos y tratamientos']);
+    });
   });
 });
 

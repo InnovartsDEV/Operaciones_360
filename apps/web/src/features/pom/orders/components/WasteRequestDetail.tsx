@@ -1,6 +1,6 @@
 import { formatDateTime } from '@/lib/date-time';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { formatGeneratorList } from '@/components/generators/generators-api';
+import { formatGeneratorList } from '@/components/waste/generators/generators-api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { NIT_DOCUMENT_TYPE_CODE, CLIENT_CREDIT_STUDY_STATUS_LABEL, type Client, canChangeWasteRequestStatus, isWasteRequestInProgress, type CarteraDecision, type Member, type WasteRequest, type WasteRequestStatus, type WasteRequestDocument, quoteTotalWithVat, formatVatRate } from '@repo/shared';

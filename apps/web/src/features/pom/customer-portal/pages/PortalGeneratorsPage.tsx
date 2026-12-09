@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle } from 'lucide-react';
 import { apiClient, type ApiError } from '../../../../lib/api-client';
 import type { ClientPortalOrganization } from '../../../../lib/portal';
-import { GeneratorsPanel } from '../../../../components/generators/GeneratorsPanel';
+import { GeneratorsPanel } from '../../../../components/waste/generators/GeneratorsPanel';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';

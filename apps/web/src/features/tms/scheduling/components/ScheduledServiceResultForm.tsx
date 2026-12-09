@@ -11,9 +11,9 @@ import {
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { WasteTypeSelect } from '@/components/WasteTypeSelect';
+import { WasteTypeSelect } from '@/features/tms/items/components/WasteTypeSelect';
 import { formatWeighingTime, formatWeightKg } from '@/lib/weighing';
-import { WasteTypeCombobox } from '@/components/WasteTypeCombobox';
+import { WasteTypeCombobox } from '@/features/tms/items/components/WasteTypeCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

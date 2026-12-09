@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { isHazardousWasteType, isOrdinaryWasteType, type WasteType } from '@repo/shared';
 import { Check, ChevronsUpDown } from 'lucide-react';
-import { cn } from '../lib/utils';
-import { useDebouncedValue } from '../hooks/use-debounced-value';
+import { cn } from '../../../../lib/utils';
+import { useDebouncedValue } from '../../../../hooks/use-debounced-value';
 import { useWasteTypeSearch, useWasteTypesByIds } from '../lib/waste-types';
-import { Button } from './ui/button';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
-import { WasteClassificationBadges } from './waste-classification-badges';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Button } from '../../../../components/ui/button';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../../../../components/ui/command';
+import { WasteClassificationBadges } from '../../../../components/waste/waste-classification-badges';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../../components/ui/popover';
 
 export function WasteTypeSelect({
     id,

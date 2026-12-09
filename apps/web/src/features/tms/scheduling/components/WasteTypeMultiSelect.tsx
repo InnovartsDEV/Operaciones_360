@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { WasteClassificationBadges } from '@/components/waste-classification-badges';
+import { WasteClassificationBadges } from '@/components/waste/waste-classification-badges';
 import { WasteTypeOverflowBadge } from './WasteTypeChips';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 

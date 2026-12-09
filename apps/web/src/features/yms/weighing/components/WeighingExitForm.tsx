@@ -19,7 +19,7 @@ import { apiClient, ApiError } from '../../../../lib/api-client';
 import { formatDateOnly } from '../../../../lib/date-only';
 import { formatWeighingTime, formatWeightKg, readScaleWeight, weighingKeys } from '../../../../lib/weighing';
 import { presentTicket } from '../lib/weighing-ticket';
-import { useWasteTypesByIds } from '../../../../lib/waste-types';
+import { useWasteTypesByIds } from '../../../tms/items/lib/waste-types';
 import { useDrivers } from '../../../tms/scheduling';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert';

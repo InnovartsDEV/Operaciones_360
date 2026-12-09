@@ -1,8 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { PARAMETER_LIST_MAX_LIMIT } from '@repo/shared';
 import type { WasteType, WasteTypePage } from '@repo/shared';
-import { apiClient } from './api-client';
-import { STALE } from './query-config';
+import { apiClient } from '../../../../lib/api-client';
+import { STALE } from '../../../../lib/query-config';
 
 export const wasteTypesQueryKey = ['waste-types'] as const;
 

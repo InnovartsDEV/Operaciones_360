@@ -5,7 +5,7 @@ import { es } from "date-fns/locale";
 import { AlertCircle, Factory, MapPin, WifiOff, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useParametersByIds } from "@/lib/parameters-search";
-import { useWasteTypesByIds } from "@/lib/waste-types";
+import { useWasteTypesByIds } from "@/features/tms/items/lib/waste-types";
 import { formatDateOnly } from "@/lib/date-only";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";

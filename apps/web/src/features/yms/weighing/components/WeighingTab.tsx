@@ -27,7 +27,7 @@ import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
 import { formatDateOnly } from '../../../../lib/date-only';
 import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../../../../lib/waste-request-catalogs';
-import { useWasteTypesByIds } from '../../../../lib/waste-types';
+import { useWasteTypesByIds } from '../../../tms/items/lib/waste-types';
 import { useDrivers, useVehicle } from '../../../tms/scheduling';
 import { STALE } from '../../../../lib/query-config';
 import {
@@ -55,7 +55,7 @@ import { WeighingAllocationForm } from './WeighingAllocationForm';
 import { WeighingExportDialog } from './WeighingExportDialog';
 import { WeighingUnloadConfirmDialog } from './WeighingUnloadConfirmDialog';
 import { scalesQueryKey } from '../../scales/components/ScaleForm';
-import { treatmentsQueryKey } from '../../../../components/forms/TreatmentForm';
+import { treatmentsQueryKey } from '../../../../lib/treatment-query-keys';
 import { MotionTableBody, MotionTableRow } from '../../../../components/motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../../../../components/record-card';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';

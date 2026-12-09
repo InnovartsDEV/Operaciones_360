@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from '../../../../../../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../../components/ui/select';
 import type { StepProps } from '../types';
 import { WizardSection } from '../WizardSection';
-import { GeneratorMultiSelect } from '../../../../../../components/generators/GeneratorMultiSelect';
+import { GeneratorMultiSelect } from '../../../../../../components/waste/generators/GeneratorMultiSelect';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-muted-foreground">{children}</p>;

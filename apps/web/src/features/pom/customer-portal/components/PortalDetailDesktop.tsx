@@ -1,4 +1,4 @@
-import { formatGeneratorList } from '@/components/generators/generators-api';
+import { formatGeneratorList } from '@/components/waste/generators/generators-api';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { quoteTotalWithVat } from '@repo/shared';

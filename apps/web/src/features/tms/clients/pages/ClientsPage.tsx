@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
 import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck, Factory, ShieldCheck } from 'lucide-react';
-import { GeneratorsPanel } from '../../../../components/generators/GeneratorsPanel';
+import { GeneratorsPanel } from '../../../../components/waste/generators/GeneratorsPanel';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';

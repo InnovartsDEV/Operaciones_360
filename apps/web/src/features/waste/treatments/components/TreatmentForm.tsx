@@ -10,21 +10,20 @@ import type {
 import { setTreatmentWasteTypesSchema } from '@repo/shared';
 import { AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { disposalSitesQueryKey } from '../../lib/disposal-sites';
-import { STALE } from '../../lib/query-config';
-import { WasteTypeSelect } from '../WasteTypeSelect';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Textarea } from '../ui/textarea';
-import { Checkbox } from '../ui/checkbox';
-import { Alert, AlertDescription } from '../ui/alert';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { useOnlineStatus } from '../../hooks/use-online-status';
-
-export const treatmentsQueryKey = ['treatments'] as const;
+import { apiClient, ApiError } from '../../../../lib/api-client';
+import { disposalSitesQueryKey } from '../../../../lib/disposal-sites';
+import { STALE } from '../../../../lib/query-config';
+import { WasteTypeSelect } from '../../../tms/items/components/WasteTypeSelect';
+import { Button } from '../../../../components/ui/button';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { Textarea } from '../../../../components/ui/textarea';
+import { Checkbox } from '../../../../components/ui/checkbox';
+import { Alert, AlertDescription } from '../../../../components/ui/alert';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
+import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { treatmentsQueryKey } from '../../../../lib/treatment-query-keys';
 
 const emptyForm: CreateTreatment = {
     code: '',

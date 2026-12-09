@@ -5,7 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { useBusinessTerms } from '../../../../lib/business-terms';
-import { wasteTypesQueryKey } from '../../../../lib/waste-types';
+import { wasteTypesQueryKey } from '../lib/waste-types';
 import {
     useParametersForType,
     WASTE_REQUEST_CATALOG_CODES,
