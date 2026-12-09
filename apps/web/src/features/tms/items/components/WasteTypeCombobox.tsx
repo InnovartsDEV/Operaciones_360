@@ -6,6 +6,7 @@ import { Button } from '../../../../components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../../../../components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../../components/ui/popover';
 import { WasteClassificationBadges } from '../../../../components/waste/waste-classification-badges';
+import { businessTerms } from '../../../../lib/business-terms';
 
 const MAX_VISIBLE = 40;
 
@@ -20,7 +21,8 @@ export const WasteTypeCombobox = memo(function WasteTypeCombobox({
     onChange,
     loading,
     invalid,
-    placeholder = 'Tipo de residuo',
+    wasteEnabled,
+    placeholder,
 }: {
     id?: string;
     options: DriverWasteType[];
@@ -28,8 +30,10 @@ export const WasteTypeCombobox = memo(function WasteTypeCombobox({
     onChange: (id: string) => void;
     loading?: boolean;
     invalid?: boolean;
+    wasteEnabled: boolean;
     placeholder?: string;
 }) {
+    const terms = businessTerms(wasteEnabled);
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
 
@@ -56,20 +60,20 @@ export const WasteTypeCombobox = memo(function WasteTypeCombobox({
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
-                    aria-label="Tipo de residuo"
+                    aria-label={terms.itemTypeTitle}
                     aria-invalid={invalid || undefined}
                     disabled={loading}
                     className="w-full min-w-0 justify-between font-normal"
                 >
                     <span className={cn('truncate', !selected && 'text-muted-foreground')}>
-                        {loading ? 'Cargando tipos de residuo…' : (selected?.name ?? placeholder)}
+                        {loading ? `Cargando ${terms.itemTypes}…` : (selected?.name ?? placeholder ?? terms.itemTypeTitle)}
                     </span>
                     <ChevronsUpDown className="opacity-50" />
                 </Button>
             </PopoverTrigger>
             <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
                 <Command shouldFilter={false}>
-                    <CommandInput placeholder="Buscar tipo de residuo…" value={search} onValueChange={setSearch} />
+                    <CommandInput placeholder={`Buscar ${terms.itemType}…`} value={search} onValueChange={setSearch} />
                     <CommandList>
                         <CommandEmpty>Sin resultados.</CommandEmpty>
                         <CommandGroup>

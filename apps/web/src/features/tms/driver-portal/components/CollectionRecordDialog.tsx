@@ -5,6 +5,7 @@ import type { DriverMeasurementUnit, DriverServiceItem, DriverWasteType } from '
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import {
     driverMeasurementUnitsQueryOptions,
+    driverProfileQueryOptions,
     driverWasteTypesQueryOptions,
     useRecordCollection,
 } from '../lib/driver-portal';
@@ -52,9 +53,11 @@ const DischargeRowFields = memo(function DischargeRowFields({
     unitsUnavailable,
     hasNoUnits,
     canRemove,
+    wasteEnabled,
     onChange,
     onRemove,
 }: {
+    wasteEnabled: boolean;
     index: number;
     row: DischargeRow;
     defaultUnitId: string;
@@ -82,6 +85,7 @@ const DischargeRowFields = memo(function DischargeRowFields({
                         value={row.wasteTypeId}
                         onChange={handleWasteType}
                         loading={wasteTypesLoading}
+                        wasteEnabled={wasteEnabled}
                     />
                 </div>
                 {canRemove && (
@@ -141,6 +145,7 @@ const DischargeRowFields = memo(function DischargeRowFields({
 });
 
 function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem; onDone: () => void }) {
+    const wasteEnabled = useQuery(driverProfileQueryOptions()).data?.organization.wasteEnabled ?? true;
     const [manifestNumber, setManifestNumber] = useState('');
     const [photos, setPhotos] = useState<File[]>([]);
     const [discharges, setDischarges] = useState<DischargeRow[]>(() =>
@@ -245,6 +250,7 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                             index={index}
                             row={row}
                             defaultUnitId={defaultUnitId}
+                            wasteEnabled={wasteEnabled}
                             wasteTypes={wasteTypes.data ?? NO_WASTE_TYPES}
                             wasteTypesLoading={wasteTypes.isPending}
                             units={units}

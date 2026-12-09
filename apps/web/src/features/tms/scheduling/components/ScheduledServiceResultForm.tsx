@@ -281,6 +281,7 @@ function ResultFormBody({
                                                 value={row.wasteTypeId}
                                                 onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
                                                 loading={clientWasteTypes.isPending}
+                                                wasteEnabled={terms.wasteEnabled}
                                             />
                                         </div>
                                     ) : (

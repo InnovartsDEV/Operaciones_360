@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { formatDateOnly } from '../../../../lib/date-only';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 import {
     TARIFF_STATUS_LABEL,
     TARIFF_STATUS_VARIANT,
@@ -76,10 +77,11 @@ function residuoDetail(tarifa: TarifaResiduo) {
 }
 
 function useResiduoConfig(clientId: string): SectionConfig {
+    const terms = useBusinessTerms();
     return useMemo(
         () => ({
-            title: 'Tarifas de residuo',
-            description: 'Valor por unidad según residuo, tratamiento y unidad de medida.',
+            title: terms.itemTariffsTitle,
+            description: terms.itemTariffsDescription,
             valueLabel: 'Valor por unidad',
             basePath: `/api/clients/${clientId}/tariffs/items`,
             idField: 'tarifaResiduoId',
@@ -113,7 +115,7 @@ function useResiduoConfig(clientId: string): SectionConfig {
                     }));
             },
         }),
-        [clientId],
+        [clientId, terms.itemTariffsTitle, terms.itemTariffsDescription],
     );
 }
 

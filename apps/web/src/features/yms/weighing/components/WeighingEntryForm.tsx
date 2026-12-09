@@ -36,6 +36,7 @@ import { AlertTriangle, CircleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { formatDateOnly } from '../../../../lib/date-only';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 import { formatWeightKg, readScaleWeight, weighingKeys } from '../../../../lib/weighing';
 import { presentTicket } from '../lib/weighing-ticket';
 import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../../../../lib/waste-request-catalogs';
@@ -836,6 +837,7 @@ function FreeWasteTypeFields({
     submitted: boolean;
     onChange: (patch: Partial<WeighingEntryDraft>) => void;
 }) {
+    const { wasteEnabled } = useBusinessTerms();
     const allowedTreatments = useMemo<TreatmentChoice[]>(
         () =>
             allowedWasteTypes
@@ -858,6 +860,7 @@ function FreeWasteTypeFields({
                 {allowedWasteTypes ? (
                     <WasteTypeCombobox
                         options={allowedWasteTypes}
+                        wasteEnabled={wasteEnabled}
                         value={draft.wasteTypeId}
                         onChange={(wasteTypeId) =>
                             onChange({
