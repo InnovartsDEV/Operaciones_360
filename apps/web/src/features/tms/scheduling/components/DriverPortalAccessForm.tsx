@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { setDriverPasswordSchema, type Driver } from '@repo/shared';
+import { isPasswordValid, setDriverPasswordSchema, type Driver } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -11,6 +11,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { schedulingKeys } from '../api/query-keys';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { PasswordRequirements } from '@/components/PasswordRequirements';
+import { usePasswordPolicy } from '@/hooks/use-password-policy';
 
 export function DriverPortalAccessForm({ driver, onDone }: { driver: Driver; onDone: () => void }) {
     const isOnline = useOnlineStatus();
@@ -19,8 +21,15 @@ export function DriverPortalAccessForm({ driver, onDone }: { driver: Driver; onD
     const [confirmPassword, setConfirmPassword] = useState('');
     const [submitted, setSubmitted] = useState(false);
 
+    const passwordMinLength = usePasswordPolicy();
     const parseResult = setDriverPasswordSchema.safeParse({ password });
-    const passwordError = submitted && !parseResult.success ? parseResult.error.issues[0]?.message : null;
+    const policyOk = isPasswordValid(password, passwordMinLength);
+    const passwordError =
+        submitted && !parseResult.success
+            ? parseResult.error.issues[0]?.message
+            : submitted && !policyOk
+              ? 'La contraseña no cumple los requisitos.'
+              : null;
     const confirmError = submitted && password !== confirmPassword ? 'Las contraseñas no coinciden.' : null;
 
     const save = useMutation({
@@ -38,7 +47,7 @@ export function DriverPortalAccessForm({ driver, onDone }: { driver: Driver; onD
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setSubmitted(true);
-        if (!parseResult.success || password !== confirmPassword) {
+        if (!parseResult.success || !policyOk || password !== confirmPassword) {
             toast.error('Revisa la contraseña ingresada.');
             return;
         }
@@ -78,8 +87,10 @@ export function DriverPortalAccessForm({ driver, onDone }: { driver: Driver; onD
                             aria-invalid={!!passwordError}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
+                            aria-describedby="driver-access-password-rules"
                         />
                         {passwordError && <p className="text-xs text-destructive">{passwordError}</p>}
+                        <PasswordRequirements id="driver-access-password-rules" password={password} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="driver-access-confirm-password">Confirmar contraseña</Label>

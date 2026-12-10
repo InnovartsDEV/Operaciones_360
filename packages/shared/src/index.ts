@@ -60,6 +60,7 @@ export * from './lib/scheduled-service-overdue';
 export * from './lib/waste-request-overdue';
 export * from './lib/scheduled-service-messages';
 export * from './lib/waste-eligibility-messages';
+export * from './lib/password-policy';
 export * from './schemas/common';
 export * from './schemas/calendar-date';
 export * from './schemas/crew-member';

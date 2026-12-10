@@ -12,6 +12,7 @@ import { AppLayout } from '../../../../components/AppLayout';
 import { DataTable } from '../../../../components/data-table';
 import { TruncatedText } from '../../../../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/ClientForm';
+import { PasswordRequirements } from '../../../../components/PasswordRequirements';
 import { ClientTariffsForm } from '../components/ClientTariffsForm';
 import { ClientOverdueCarteraActionsForm } from '../components/ClientOverdueCarteraActionsForm';
 import { ClientFleetDialogContent } from '../../../../components/client-fleet/ClientFleetDialogContent';
@@ -575,6 +576,7 @@ export function ClientsPage() {
                             contraseña y entrar al portal de clientes.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    <PasswordRequirements />
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
                         <AlertDialogAction

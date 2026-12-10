@@ -15,6 +15,7 @@ import type {
   UpdateMemberUser,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { passwordPolicyError } from '@repo/shared';
 import { AREA_REPOSITORY } from '../../areas/domain/ports/area.repository.port';
 import {
   MEMBER_REPOSITORY,
@@ -158,10 +159,9 @@ export class MembersService {
     }
 
     const { passwordMinLength } = await getSystemSettings(this.prisma);
-    if (dto.newPassword.length < passwordMinLength) {
-      throw new BadRequestException(
-        `La contraseña debe tener al menos ${passwordMinLength} caracteres.`,
-      );
+    const policyError = passwordPolicyError(dto.newPassword, passwordMinLength);
+    if (policyError) {
+      throw new BadRequestException(policyError);
     }
 
     const ctx = await this.authService.instance.$context;

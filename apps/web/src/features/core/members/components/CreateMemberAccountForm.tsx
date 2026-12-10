@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
+import { PasswordRequirements } from '../../../../components/PasswordRequirements';
 
 export function CreateMemberAccountForm({
     roles,
@@ -115,6 +116,8 @@ export function CreateMemberAccountForm({
                         </SelectContent>
                     </Select>
                 </div>
+
+                <PasswordRequirements />
 
                 <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={onDone}>

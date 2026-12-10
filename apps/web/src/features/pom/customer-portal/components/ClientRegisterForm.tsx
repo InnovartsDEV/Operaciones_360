@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
-import { clientPortalRegisterSchema, type ClientPortalRegister } from '@repo/shared';
+import { clientPortalRegisterSchema, isPasswordValid, type ClientPortalRegister } from '@repo/shared';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
@@ -11,6 +11,8 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { OnlineButton } from '@/components/OnlineButton';
+import { PasswordRequirements } from '../../../../components/PasswordRequirements';
+import { usePasswordPolicy } from '../../../../hooks/use-password-policy';
 
 type FieldName = keyof ClientPortalRegister;
 
@@ -37,6 +39,7 @@ export function ClientRegisterForm({ slug, organizationName }: { slug?: string; 
     const [form, setForm] = useState<ClientPortalRegister>(EMPTY_FORM);
     const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({});
     const [showPassword, setShowPassword] = useState(false);
+    const passwordMinLength = usePasswordPolicy();
 
     const register = useMutation({
         mutationFn: (dto: ClientPortalRegister) =>
@@ -64,12 +67,14 @@ export function ClientRegisterForm({ slug, organizationName }: { slug?: string; 
         e.preventDefault();
         register.reset();
         const parsed = clientPortalRegisterSchema.safeParse(form);
-        if (!parsed.success) {
+        const passwordOk = isPasswordValid(form.password, passwordMinLength);
+        if (!parsed.success || !passwordOk) {
             const next: Partial<Record<FieldName, string>> = {};
-            for (const issue of parsed.error.issues) {
+            for (const issue of parsed.success ? [] : parsed.error.issues) {
                 const field = issue.path[0] as FieldName | undefined;
                 if (field && !next[field]) next[field] = issue.message;
             }
+            if (!passwordOk && !next.password) next.password = 'La contraseña no cumple los requisitos.';
             setFieldErrors(next);
             return;
         }
@@ -154,6 +159,7 @@ export function ClientRegisterForm({ slug, organizationName }: { slug?: string; 
                         required: true,
                     })}
                 </div>
+                <PasswordRequirements password={form.password} />
                 <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}

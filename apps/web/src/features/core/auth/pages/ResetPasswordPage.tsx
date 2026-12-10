@@ -5,6 +5,8 @@ import { AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../../../../lib/auth-client';
 import { useAuthBranding } from '../../../../lib/auth-branding';
+import { isPasswordValid } from '@repo/shared';
+import { PasswordRequirements } from '../../../../components/PasswordRequirements';
 import { fadeUp } from '../../../../lib/motion';
 import { AuthLayout } from '../../../../components/AuthLayout';
 import { Input } from '../../../../components/ui/input';
@@ -32,6 +34,7 @@ export function ResetPasswordPage() {
     const reset = useMutation({
         mutationFn: async () => {
             if (!token) throw new Error('El enlace no es válido o ya expiró.');
+            if (!isPasswordValid(password, passwordMinLength)) throw new Error('La contraseña no cumple los requisitos.');
             if (password !== confirm) throw new Error('Las contraseñas no coinciden.');
             const { error } = await authClient.resetPassword({ newPassword: password, token });
             if (error) throw error;
@@ -115,7 +118,7 @@ export function ResetPasswordPage() {
                             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">Mínimo {passwordMinLength} caracteres.</p>
+                    <PasswordRequirements password={password} />
                 </div>
 
                 <div className="grid gap-2">

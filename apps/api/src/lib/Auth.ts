@@ -28,6 +28,7 @@ import {
   NIT_INVALID_MESSAGE,
   isValidNit,
   normalizeDocumentNumber,
+  passwordPolicyError,
 } from '@repo/shared';
 import {
   getEffectiveRoles,
@@ -302,10 +303,9 @@ export function createAuth(
         const password = passwordByPath[ctx.path];
         if (!password) return;
         const { passwordMinLength } = await getSystemSettings(prisma);
-        if (password.length < passwordMinLength) {
-          throw new APIError('BAD_REQUEST', {
-            message: `La contraseña debe tener al menos ${passwordMinLength} caracteres.`,
-          });
+        const policyError = passwordPolicyError(password, passwordMinLength);
+        if (policyError) {
+          throw new APIError('BAD_REQUEST', { message: policyError });
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
