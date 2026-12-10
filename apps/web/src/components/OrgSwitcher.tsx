@@ -56,7 +56,7 @@ export function OrgSwitcher() {
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <SidebarMenuButton size="lg">
-                                <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg">
+                                <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
                                     {activeOrganization?.logo ? (
                                         <img
                                             src={activeOrganization.logo}
@@ -74,13 +74,13 @@ export function OrgSwitcher() {
                                         />
                                     )}
                                 </div>
-                                <div className="flex min-w-0 flex-col">
+                                <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
                                     <span className="truncate text-sm font-semibold text-foreground">
                                         {activeOrganization?.name ?? 'Elegir organización'}
                                     </span>
                                     <span className="truncate text-xs text-muted-foreground">Panel operativo</span>
                                 </div>
-                                <ChevronsUpDown className="ml-auto" />
+                                <ChevronsUpDown className="ml-auto group-data-[collapsible=icon]:hidden" />
                             </SidebarMenuButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent

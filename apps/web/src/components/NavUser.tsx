@@ -45,7 +45,7 @@ export function NavUser({ menuItems = DEFAULT_MENU_ITEMS }: NavUserProps) {
                                 label={displayName}
                                 className="group-data-[collapsible=icon]:size-8!"
                             />
-                            <div className="flex min-w-0 flex-col">
+                            <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
                                 <span className="truncate text-sm font-medium text-foreground">
                                     {displayName}
                                 </span>
@@ -55,7 +55,7 @@ export function NavUser({ menuItems = DEFAULT_MENU_ITEMS }: NavUserProps) {
                                     </span>
                                 )}
                             </div>
-                            <ChevronsUpDown className="ml-auto" />
+                            <ChevronsUpDown className="ml-auto group-data-[collapsible=icon]:hidden" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
