@@ -1,6 +1,6 @@
 # Flujos de solicitudes por empresa · diseño
 
-Primera propuesta: 2026-12-03 (W1 a W4, sin aprobar). Rehecha el 2026-12-09 y 2026-12-10, en la rama `feat/flujos-por-empresa`. W0 (inventario) hecho el 2026-12-10. **E1 a E22 aprobadas por el dueño el 2026-12-10** tal como se recomiendan. W1 hecho el 2026-12-10 (§10).
+Primera propuesta: 2026-12-03 (W1 a W4, sin aprobar). Rehecha el 2026-12-09 y 2026-12-10, en la rama `feat/flujos-por-empresa`. W0 (inventario) hecho el 2026-12-10. **E1 a E22 aprobadas por el dueño el 2026-12-10** tal como se recomiendan. W1 hecho el 2026-12-10 (§10). W2 hecho el 2026-12-10 (§11).
 
 Diagrama del flujo de BIOGER, con requisitos, salidas y filas por etapa: https://claude.ai/artifact/QQSHVo57KpA3fjwJTauaKw
 
@@ -289,7 +289,7 @@ Se disparan por acción o por categoría de destino, no por código de etapa:
 |---|---|---|---|
 | **W0** ✅ | Inventario (§5), flujo v1 en filas (§6), preguntas a Gan Dynamic (§9) | Todo cambio del historial explicado (§5.4) | Bajo |
 | **W1** ✅ | Tablas, enums, triggers, validador del grafo y motor puro en `@repo/shared`, catálogo de acciones y comprobaciones, plantillas. Cada empresa con Solicitudes recibe su v1; se llena `orders.workflow_version_id`. `status` sigue siendo enum y manda | Foto de la API idéntica, casos, pruebas unitarias del motor con el flujo v1 y la tabla de §5.2 | Bajo |
-| **W2** | Motor en sombra: cada cambio de estado del servicio pregunta también al motor y anota `[Workflow]` si no coincide | Casos 05 a 46 y humo con cero diferencias | Medio |
+| **W2** ✅ | Motor en sombra: cada cambio de estado del servicio pregunta también al motor y anota `[Workflow]` si no coincide | Casos 05 a 46 y humo con cero diferencias | Medio |
 | **W3** | El motor manda: acciones, `status` a texto con llave, historial escrito por el motor (sin trigger), idempotencia, `POST /orders/:id/transitions`, marcar requisitos manuales. `PATCH status` se traduce a una acción. E20 y E21 entran aquí | Foto de la API de BIOGER idéntica salvo E20/E21; historial con las mismas filas | Alto |
 | **W4** | El código pregunta por categoría o por acción disponible (§7). La web muestra requisitos, botones y nombres desde los datos | Foto del texto visible de BIOGER igual salvo la lista de requisitos. Caso nuevo: flujo propio en terew con un requisito manual | Medio |
 | **W5** | Pantalla de flujos (superadmin), versiones y migración, efectos configurables con su cola | Humo y caso de migración | Medio |
@@ -333,3 +333,25 @@ Lo de Gan Dynamic entra como datos después de W4, o como motor de procesos si r
 - Casos 05 a 46 contra la API nueva: fallan los mismos que ya fallaban por datos gastados (12, 17, 18, 20, 21, 23, 28, 30, 39 y 43). El 29 encontró una llave sin índice (`workflow_transition_requirements.version_id`); se agregó y pasa 10/10.
 - Caso nuevo `casos/47`: cada empresa con flujo por defecto publicado, ninguna solicitud sin versión ni ligada a otra empresa, la forma del flujo de BIOGER, una empresa nueva creada por la API recibe su flujo, y los triggers (no se cambia una versión publicada, no vuelve a borrador, una salida no exige requisitos de otra etapa): 13/13.
 - Web: build y lint en verde, `routeTree.gen.ts` igual (la web no cambia). Humo con la API en 3000: 6/6.
+
+## 11. W2 hecho (2026-12-10)
+
+Decisiones S1 a S8 aprobadas por el dueño el 2026-12-10 tal como se recomendaron.
+
+**Qué se hizo:**
+- `pom/order-workflow/infrastructure/workflow-definition.reader.ts`: lee el flujo publicado de la solicitud desde la base y lo convierte a `WorkflowDefinition`. Las versiones publicadas se guardan en memoria por id.
+- `pom/order-workflow/domain/order-check-evaluator.ts` (`orderChecks`): deriva de la solicitud `cliente-verificado`, `cartera-al-dia`, `cartera-consultable`, `mora-confirmada`, `ejes-definidos`, `con-pendiente-programacion`, `sin-servicios-activos` y `sin-servicios-en-curso`. Los datos que el servicio acaba de calcular mandan (S3): la cartera recién consultada, el viaje finalizado y, porque el código los acaba de exigir, tarifas completas y correo del portal al cotizar y contrato firmado al aceptar. Sus evaluadores propios llegan en W3.
+- `pom/order-workflow/domain/workflow-shadow.ts` (`judgeShadow`) y `application/order-workflow-shadow.service.ts` (`OrderWorkflowShadow.observe`): comparan y anotan `[Workflow] ok`, `[Workflow] diferencia`, `[Workflow] diferencia esperada (E20)` o `[Workflow] error`. Ignora los cambios que no mueven el estado (S8) y nunca lanza (S4). Compara también el permiso que pide la salida contra el del endpoint (S7).
+- Enganches (S1): 10 en `waste-requests.service.ts` (registrar, revalidar ×2, cerrar, cambio manual, cotizar, decidir cartera, aceptar ×2, rechazo del cliente) y 1 en `waste-request-progress.service.ts` (iniciar ejecución). La sombra entra como último parámetro `@Optional()` de los dos servicios.
+- `waste-requests/domain/order-services.ts`: `findBusyService` y `hasActiveServices`, la regla de "servicio que impide cerrar" que antes vivía dentro del servicio; ahora la usan el servicio y el evaluador.
+
+**Corrección encontrada por las pruebas:** un cambio manual desde `PENDIENTE_COTIZACION` evaluaba también "Enviar cotización" (acción dedicada) y fallaba por una comprobación que el cambio manual no tiene. El cambio manual ahora solo evalúa acciones no dedicadas.
+
+**Pruebas:**
+- `workflow-shadow.spec.ts` (15 pruebas: evaluador, comparación y servicio de sombra con dobles) y 2 nuevas en `waste-request-progress.service.spec.ts` (avisa "iniciar ejecución" y no avisa si ya estaba en ejecución). API: 105 suites y 1288 pruebas en verde.
+- Foto de la API, W1 (3012) contra W2 (3002) sobre los mismos datos: 825 respuestas idénticas; dos corridas de W1 iguales entre sí.
+- Casos 05 a 47 contra W2: fallan los mismos de siempre (12, 17, 18, 20, 21, 23, 28, 30, 39 y 43) más el 14, que choca con un servicio que dejó una corrida anterior a la misma hora (ya pasó en C6.9). **La sombra no anotó ninguna diferencia ni ningún error.**
+- Caso nuevo `casos/48`: provoca la revalidación con el ERP (apaga Cartera en BIOGER para no depender de Siesa) y el rechazo del cliente desde el portal, y después lee el log (`API_LOG`): 16/16, 21 observaciones `ok`, 0 esperadas (E20), 0 diferencias, 0 errores. La sombra pasó por 8 de los 10 tipos de cambio. Sin recorrer en local, y así lo dice el caso: **enviar cotización** (el motor de plantillas no responde; los casos 23 y 40 ponen `COTIZADA` por SQL) e **iniciar ejecución** (ningún caso que pase termina un pesaje sobre una solicitud programada). Los cubren la prueba de la plantilla y la del servicio de avance, no un recorrido real.
+- Humo de la web contra W2: 6/6. **Ojo de entorno:** el humo reutiliza cualquier Vite en el puerto 5173, y había uno del repo `operations360/AuthModule` que pide rutas viejas de la API (404). Con un Vite de esta rama en 5174 (`E2E_WEB_URL=http://localhost:5174`) pasa.
+
+**Para W3:** E20 no apareció en los casos porque el usuario de prueba es admin (tiene `decideCartera`). Antes de W3 conviene probar a mano un cambio manual de `BLOQUEADA` con mora hecho por un comercial sin `decideCartera`, o por un rol propio con solo `update`.

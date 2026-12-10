@@ -147,6 +147,11 @@ import {
 import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import { DeliveryProposalStore } from '../../../yms/delivery-proposals/application/delivery-proposal-store.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
+import { findBusyService } from '../domain/order-services';
+import {
+  OrderWorkflowShadow,
+  type OrderStatusObservation,
+} from '../../order-workflow/application/order-workflow-shadow.service';
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
@@ -194,12 +199,6 @@ function contractRangeLabel(
   if (start) return `desde ${format(start)}`;
   return `hasta ${format(end ?? '')}`;
 }
-
-const CLOSE_BLOCKING_SERVICE_STATUSES = new Set<string>([
-  'EN_RUTA',
-  'RECOLECTANDO',
-  'PENDIENTE_INGRESO',
-]);
 
 type KeptPrice = { value: number; listValue: number };
 
@@ -275,7 +274,25 @@ export class WasteRequestsService {
     @Optional()
     @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
     private readonly clientPortalProvisioning?: ClientPortalProvisioningPort,
+    @Optional()
+    private readonly workflowShadow?: OrderWorkflowShadow,
   ) {}
+
+  private async observeWorkflow(
+    order: Pick<WasteRequest, 'id' | 'organizationId' | 'folio' | 'status'>,
+    observation: Omit<
+      OrderStatusObservation,
+      'organizationId' | 'orderId' | 'folio' | 'to'
+    >,
+  ): Promise<void> {
+    await this.workflowShadow?.observe({
+      ...observation,
+      organizationId: order.organizationId,
+      orderId: order.id,
+      folio: order.folio,
+      to: order.status,
+    });
+  }
 
   private get lineRules(): OrderLineRulesPort {
     return this.orderLineRules ?? NEUTRAL_ORDER_LINE_RULES;
@@ -1352,6 +1369,17 @@ export class WasteRequestsService {
       assignedMemberId,
     });
     await this.saveLegalRepresentative(client, dto);
+    await this.observeWorkflow(created, {
+      from: null,
+      action: 'SUBMIT',
+      actorUserId: null,
+      endpointPermission: null,
+      snapshot: null,
+      facts: {
+        'cliente-verificado': client.siesaVerified,
+        'cartera-al-dia': !cartera.checkFailed && !cartera.hasOverdue,
+      },
+    });
 
     if (entry.status === 'BLOQUEADA') {
       let notification: Promise<void> | null = null;
@@ -2040,6 +2068,19 @@ export class WasteRequestsService {
       source === 'siesa-sync'
         ? 'sincronización automática'
         : 'revalidación manual';
+    const revalidation = {
+      from: wasteRequest.status,
+      action: 'ERP_CLIENT_CREATED' as const,
+      actorUserId,
+      endpointPermission:
+        source === 'manual' ? 'wasteRequest:validateClient' : null,
+      snapshot: wasteRequest,
+      facts: {
+        'cliente-verificado': client.siesaVerified,
+        'cartera-consultable': !cartera.checkFailed,
+        'cartera-al-dia': !cartera.hasOverdue,
+      },
+    };
 
     if (cartera.hasOverdue) {
       const blocked = await this.wasteRequestRepository.updateStatus(id, {
@@ -2052,6 +2093,7 @@ export class WasteRequestsService {
         statusChangedAt: new Date(),
         statusChangedBy: actorUserId,
       });
+      await this.observeWorkflow(blocked, revalidation);
       try {
         await this.notificationsService.notifyCarteraRetained(
           organizationId,
@@ -2065,7 +2107,7 @@ export class WasteRequestsService {
       return blocked;
     }
 
-    return this.wasteRequestRepository.updateStatus(id, {
+    const validated = await this.wasteRequestRepository.updateStatus(id, {
       status: 'PROGRAMADA',
       pendienteDeProgramacion: true,
       carteraHasOverdue: cartera.found ? false : null,
@@ -2075,6 +2117,8 @@ export class WasteRequestsService {
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
+    await this.observeWorkflow(validated, revalidation);
+    return validated;
   }
 
   private async resolveEstimatedLoad(
@@ -2805,12 +2849,7 @@ export class WasteRequestsService {
         'Solo se pueden cerrar solicitudes programadas o en ejecución.',
       );
     }
-    const busy = wasteRequest.services.find(
-      (service) =>
-        CLOSE_BLOCKING_SERVICE_STATUSES.has(service.status) ||
-        (service.disposalTripId !== null &&
-          service.disposalTripStatus !== 'FINALIZADO'),
-    );
+    const busy = findBusyService(wasteRequest.services);
     if (busy) {
       throw new ConflictException(
         `No se puede cerrar la solicitud: el vehículo ${
@@ -2825,6 +2864,13 @@ export class WasteRequestsService {
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
       pendienteDeProgramacion: false,
+    });
+    await this.observeWorkflow(updated, {
+      from: wasteRequest.status,
+      action: 'CLOSE',
+      actorUserId,
+      endpointPermission: 'wasteRequest:update',
+      snapshot: wasteRequest,
     });
 
     const cancellable = wasteRequest.services.filter(
@@ -2923,6 +2969,12 @@ export class WasteRequestsService {
       ...(toScheduling ? { pendienteDeProgramacion: true } : {}),
       ...(backToQuote ? { pendienteDeProgramacion: false } : {}),
     });
+    await this.observeWorkflow(updated, {
+      from: wasteRequest.status,
+      actorUserId,
+      endpointPermission: 'wasteRequest:update',
+      snapshot: wasteRequest,
+    });
 
     return updated;
   }
@@ -2959,6 +3011,7 @@ export class WasteRequestsService {
       contract,
       input,
       needsPortalInvite,
+      wasteRequest,
     } = await this.prepareQuote(id, organizationId, dto, actorUserId);
     const generatedDocuments =
       await this.quoteDocumentGeneration.generate(input);
@@ -3009,6 +3062,14 @@ export class WasteRequestsService {
       id,
       generatedDocuments.map((document) => document.id),
     );
+    await this.observeWorkflow(updated, {
+      from: wasteRequest.status,
+      action: 'QUOTE_SEND',
+      actorUserId,
+      endpointPermission: 'wasteRequest:update',
+      snapshot: wasteRequest,
+      facts: { 'tarifas-completas': true, 'correo-portal': true },
+    });
     await this.saveLegalRepresentative(client, dto.contract);
 
     try {
@@ -3122,6 +3183,7 @@ export class WasteRequestsService {
       contract,
       input,
       needsPortalInvite,
+      wasteRequest,
     };
   }
 
@@ -3531,7 +3593,7 @@ export class WasteRequestsService {
           ),
         })
       : 'RECHAZADA';
-    return this.wasteRequestRepository.updateStatus(id, {
+    const decided = await this.wasteRequestRepository.updateStatus(id, {
       status: nextStatus,
       statusReason: dto.reason.trim(),
       statusChangedAt: new Date(),
@@ -3539,6 +3601,14 @@ export class WasteRequestsService {
       ...(approved ? { carteraOverdueApproved: true } : {}),
       ...(nextStatus === 'PROGRAMADA' ? { pendienteDeProgramacion: true } : {}),
     });
+    await this.observeWorkflow(decided, {
+      from: wasteRequest.status,
+      action: approved ? 'CREDIT_APPROVE' : 'REJECT',
+      actorUserId,
+      endpointPermission: 'wasteRequest:decideCartera',
+      snapshot: wasteRequest,
+    });
+    return decided;
   }
 
   async assignMember(
@@ -3682,6 +3752,14 @@ export class WasteRequestsService {
           },
           negotiated,
         );
+        await this.observeWorkflow(blocked, {
+          from: wasteRequest.status,
+          action: 'CLIENT_ACCEPT',
+          actorUserId,
+          endpointPermission: null,
+          snapshot: wasteRequest,
+          facts: { 'contrato-firmado': true },
+        });
         await this.recordNegotiatedTariffs(blocked, negotiated, actorUserId);
         await this.registerClientTariffGeneration(blocked, actorUserId);
         if (!wasteRequest.requiresTransport && delivery) {
@@ -3723,6 +3801,14 @@ export class WasteRequestsService {
         },
         negotiated,
       );
+      await this.observeWorkflow(accepted, {
+        from: wasteRequest.status,
+        action: 'CLIENT_ACCEPT',
+        actorUserId,
+        endpointPermission: null,
+        snapshot: wasteRequest,
+        facts: { 'contrato-firmado': true },
+      });
       await this.recordNegotiatedTariffs(accepted, negotiated, actorUserId);
       await this.registerClientTariffGeneration(accepted, actorUserId);
       if (!wasteRequest.requiresTransport && delivery) {
@@ -3754,6 +3840,13 @@ export class WasteRequestsService {
         quoteRespondedAt: new Date(),
       },
     );
+    await this.observeWorkflow(rejected, {
+      from: wasteRequest.status,
+      action: 'CLIENT_REJECT',
+      actorUserId,
+      endpointPermission: null,
+      snapshot: wasteRequest,
+    });
 
     try {
       await this.notificationsService.notifyClientRejection(

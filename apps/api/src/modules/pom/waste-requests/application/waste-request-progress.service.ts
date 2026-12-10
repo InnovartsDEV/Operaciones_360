@@ -43,6 +43,8 @@ export type ProgressRecomputeContext = {
   tripId?: string | null;
 };
 
+import { OrderWorkflowShadow } from '../../order-workflow/application/order-workflow-shadow.service';
+
 @Injectable()
 export class WasteRequestProgressService {
   private readonly logger = new Logger('App - WasteRequestProgress');
@@ -53,6 +55,8 @@ export class WasteRequestProgressService {
     private readonly notifications: WasteRequestNotificationsService,
     @Optional()
     private readonly deliveryWindows?: DeliveryWindowsService,
+    @Optional()
+    private readonly workflowShadow?: OrderWorkflowShadow,
   ) {}
 
   async recomputeForServices(input: {
@@ -194,6 +198,18 @@ export class WasteRequestProgressService {
             deliveredKg: progress.deliveredKg,
           },
         },
+      });
+      await this.workflowShadow?.observe({
+        organizationId,
+        orderId: wasteRequestId,
+        folio: request.folio,
+        from: request.status,
+        to: 'EN_EJECUCION',
+        action: 'START_EXECUTION',
+        actorUserId: null,
+        endpointPermission: null,
+        snapshot: null,
+        facts: { 'viaje-finalizado': true },
       });
     }
 

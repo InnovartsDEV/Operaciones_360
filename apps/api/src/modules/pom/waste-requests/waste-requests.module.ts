@@ -46,8 +46,11 @@ import { PrismaClientTariffGenerationRepository } from './infrastructure/persist
 
 import { DeliveryWindowExpiryScheduler } from './application/delivery-window-expiry.scheduler';
 
+import { OrderWorkflowModule } from '../order-workflow/order-workflow.module';
+
 @Module({
   imports: [
+    OrderWorkflowModule,
     ClientsModule,
     forwardRef(() => SiesaModule),
     TariffsModule,

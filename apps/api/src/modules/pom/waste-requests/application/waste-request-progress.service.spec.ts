@@ -1,5 +1,9 @@
 import { WasteRequestProgressService } from './waste-request-progress.service';
 
+jest.mock('../../../../lib/role-permissions', () => ({
+  getEffectiveRoles: jest.fn(),
+}));
+
 const ORG = 'org-1';
 const REQUEST_ID = '0195f3c2-0000-7000-8000-0000000000a1';
 const RESPEL = 'wt-respel';
@@ -108,12 +112,22 @@ function makeService(options: {
   const notifications = {
     notifyProgress: jest.fn().mockResolvedValue(undefined),
   };
+  const workflowShadow = { observe: jest.fn().mockResolvedValue(undefined) };
   const service = new WasteRequestProgressService(
     prisma as never,
     auditLogService as never,
     notifications as never,
+    undefined,
+    workflowShadow as never,
   );
-  return { service, prisma, tx, auditLogService, notifications };
+  return {
+    service,
+    prisma,
+    tx,
+    auditLogService,
+    notifications,
+    workflowShadow,
+  };
 }
 
 function updateData(tx: { order: { updateMany: jest.Mock } }) {
@@ -124,11 +138,12 @@ function updateData(tx: { order: { updateMany: jest.Mock } }) {
 
 describe('WasteRequestProgressService', () => {
   it('moves the request to EN_EJECUCION after the first weighed vehicle and stores the kg', async () => {
-    const { service, tx, auditLogService, notifications } = makeService({
-      entries: [{ allocatedNetWeight: 6800, ticketNumber: 41 }],
-      active: 2,
-      pending: 1,
-    });
+    const { service, tx, auditLogService, notifications, workflowShadow } =
+      makeService({
+        entries: [{ allocatedNetWeight: 6800, ticketNumber: 41 }],
+        active: 2,
+        pending: 1,
+      });
 
     await service.recompute(ORG, REQUEST_ID, {
       ticketNumber: 41,
@@ -149,6 +164,29 @@ describe('WasteRequestProgressService', () => {
       expect.objectContaining({ action: 'wasteRequest.executionStarted' }),
     );
     expect(notifications.notifyProgress).not.toHaveBeenCalled();
+    expect(workflowShadow.observe).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: ORG,
+        orderId: REQUEST_ID,
+        from: 'PROGRAMADA',
+        to: 'EN_EJECUCION',
+        action: 'START_EXECUTION',
+        facts: { 'viaje-finalizado': true },
+      }),
+    );
+  });
+
+  it('does not tell the workflow shadow when the request was already running', async () => {
+    const { service, workflowShadow } = makeService({
+      request: { status: 'EN_EJECUCION' },
+      entries: [{ allocatedNetWeight: 6800, ticketNumber: 41 }],
+      active: 2,
+      pending: 1,
+    });
+
+    await service.recompute(ORG, REQUEST_ID);
+
+    expect(workflowShadow.observe).not.toHaveBeenCalled();
   });
 
   it('suggests closing within the tolerance but never closes the request', async () => {
