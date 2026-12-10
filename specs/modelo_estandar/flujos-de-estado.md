@@ -1,123 +1,314 @@
-# Flujos de estado por empresa · diseño
+# Flujos de solicitudes por empresa · diseño
 
-Propuesta del 2026-12-03. Sin construir: falta la aprobación del dueño (§9).
+Primera propuesta: 2026-12-03 (W1 a W4, sin aprobar). Rehecha el 2026-12-09 y 2026-12-10, en la rama `feat/flujos-por-empresa`. W0 (inventario) hecho el 2026-12-10. Decisiones E1 a E17 pendientes del dueño (§3).
+
+Diagrama del flujo de BIOGER, con requisitos, salidas y filas por etapa: https://claude.ai/artifact/QQSHVo57KpA3fjwJTauaKw
 
 ## 1. Qué resuelve
 
-Hoy los estados de las solicitudes son un enum (`WasteRequestStatus`) y las transiciones están en código. Toda empresa usaría los de Bioger.
-Con este diseño cada empresa define sus estados y transiciones, sin programar, y Bioger sigue igual.
+Hoy el flujo de una solicitud está en el código: `WASTE_REQUEST_STATUS_TRANSITIONS` en `@repo/shared` (solo los cambios manuales) y unos 15 métodos de `waste-requests.service.ts` que ponen el estado de destino a mano. Toda empresa usa el de BIOGER, y los servicios (Cotización, Cartera) lo cambian con `if` en el código.
 
-**Decisión del dueño (2026-12-03):** los estados actuales no se renombran. `orders.status` y la API se conservan.
+Con este diseño cada empresa tiene su flujo guardado en la base: sus etapas con su nombre, lo que cada etapa pide para salir y a dónde puede ir. BIOGER sigue igual.
 
-## 2. Idea central: código propio, categoría fija
+**Decisión del dueño (2026-12-09): máquina de estados con requisitos, no motor de procesos.** Una solicitud está en una sola etapa. Cada etapa tiene una lista de requisitos que se cumplen en cualquier orden. Si Gan Dynamic responde "sí" a dos o más de las preguntas de §9, se evalúa un motor de procesos existente (Operaton o bpmn-engine si cada empresa configura su flujo; DBOS si el flujo vive en código). No se construye uno propio.
 
-El código toma decisiones con el estado (cotizar, programar, cerrar). Si cada empresa inventa los nombres, el código no puede compararlos.
-Por eso cada estado tiene dos datos:
+**Decisión del dueño (2026-12-03), sigue vigente:** los estados actuales no se renombran; `orders.status` y la API se conservan.
 
-| Dato | Quién lo define | Para qué |
+**Qué no es:** no reemplaza la lógica de cotización, cartera o programación, que sigue en el código. El flujo solo decide a qué etapa se pasa y qué falta para pasar.
+
+## 2. Cuatro conceptos
+
+| Concepto | Qué es | Ejemplo de BIOGER |
 |---|---|---|
-| `code` y `name` | La empresa | Lo que ve el usuario |
-| `category` | El sistema (enum fijo) | Lo que usa el código |
+| Flujo | El camino de una solicitud en una empresa | "Solicitudes BIOGER" |
+| Etapa | Dónde está la solicitud ahora (una sola) | `BLOQUEADA` |
+| Requisito | Lo que falta para salir de la etapa | "Cartera al día" (lo calcula el sistema), "Aprobar mora" (lo marca una persona) |
+| Salida | A qué etapa se puede pasar, con qué botón o evento, y qué requisitos exige | "Aprobar mora" → `PENDIENTE_COTIZACION`, exige `MORA_APROBADA` |
 
-| Categoría | Estados de Bioger |
-|---|---|
-| `OPEN` | `PENDIENTE` |
-| `BLOCKED` | `BLOQUEADA`, `PENDIENTE_CREACION_SIESA` |
-| `QUOTING` | `PENDIENTE_COTIZACION`, `RECHAZADA_CLIENTE` |
-| `QUOTED` | `COTIZADA` |
-| `SCHEDULED` | `PROGRAMADA` |
-| `IN_PROGRESS` | `EN_EJECUCION` |
-| `COMPLETED` | `CERRADA` |
-| `CANCELLED` | `RECHAZADA` |
+El código dispara **acciones** de un catálogo fijo (`QUOTE_SEND`, `CLIENT_ACCEPT`…) y el flujo de la empresa da el destino. Cuando el código necesita algo general ("¿está en curso?", "¿es final?") pregunta por la **categoría** de la etapa, nunca por su código.
 
-## 3. Tablas
-
-| Tabla | Columnas principales | Reglas de la base |
-|---|---|---|
-| `workflows` | `organization_id`, `entity_type` (`ORDER`), `code`, `name`, `is_default`, `is_active` | Único `(organization_id, entity_type, code)`; un solo `is_default` por empresa y entidad |
-| `workflow_versions` | `workflow_id`, `version`, `status` (`DRAFT`, `PUBLISHED`, `ARCHIVED`), `published_at` | Único `(workflow_id, version)`; una sola `PUBLISHED` por flujo |
-| `workflow_states` | `version_id`, `code`, `name`, `category`, `is_initial`, `is_final`, `position` | Único `(version_id, code)`; un solo `is_initial` por versión |
-| `workflow_transitions` | `version_id`, `from_state_id`, `action`, `to_state_id`, `trigger` (`MANUAL`, `CLIENT`, `SYSTEM`), `permission`, `allows_loop` | Único `(from_state_id, action)`; origen y destino de la misma versión |
-| `workflow_transition_rules` | `transition_id`, `kind` (`GUARD`, `HOOK`), `key`, `params` (JSON), `position` | Único `(transition_id, kind, position)` |
-
-Cambios en tablas actuales:
-
-- `orders`: `workflow_version_id` y `workflow_state_id`, con una llave compuesta a `workflow_states (version_id, id)`. La base impide que un pedido tenga un estado de otra versión.
-- `order_status_changes`: `action`, `from_state_id`, `to_state_id` e `idempotency_key`, con único `(order_id, idempotency_key)`. Hoy un trigger llena esta tabla. Pasa a escribirla el motor, y el trigger se retira en el mismo paso para no duplicar filas.
-
-## 4. Versionado
-
-- Una versión publicada no se edita: un trigger rechaza cambios en sus estados, transiciones y reglas.
-- Editar crea un `DRAFT` copiado de la publicada. Al publicar, la anterior pasa a `ARCHIVED`.
-- Cada pedido queda ligado a la versión con la que nació y termina con ella, aunque esté archivada.
-- **Migrar es explícito:** el administrador entrega un mapa estado viejo → estado nuevo. El sistema muestra cuántos pedidos mueve, rechaza el mapa si falta un estado con pedidos, y migra por lotes. Cada pedido deja una fila `MIGRATE` en el historial y no ejecuta hooks.
-- No se borra un estado ni una versión que tenga pedidos o historial (`RESTRICT`).
-
-## 5. Validación del grafo
-
-Corre al guardar (muestra avisos) y al publicar (bloquea). Es una función pura en `@repo/shared`, para que la pantalla y la API usen la misma.
-
-| Regla | Detalle |
-|---|---|
-| Un estado inicial | Exactamente uno |
-| Estado final | Al menos uno; de un final no salen transiciones |
-| Sin ambigüedad | `from_state + action` único (también en la base) |
-| Alcanzables | Todo estado se alcanza desde el inicial |
-| Con salida | Desde todo estado se llega a un final |
-| Ciclos automáticos | Prohibidos: un ciclo solo de transiciones `SYSTEM` nunca se detiene |
-| Ciclos manuales | Permitidos solo si una transición del ciclo tiene `allows_loop`. Bioger los necesita: `PROGRAMADA` vuelve a `PENDIENTE_COTIZACION` |
-| Reglas válidas | Cada `key` existe en el catálogo y sus `params` cumplen el esquema |
-
-Además, el motor limita a 10 las transiciones automáticas encadenadas.
-
-## 6. Ejecutar una transición
-
-`POST /orders/:id/transitions` con `{ action, expectedStateId, reason? }` y el encabezado `Idempotency-Key`.
-
-Todo en una transacción:
-
-1. Bloquea el pedido (`SELECT … FOR UPDATE`).
-2. Busca la llave. Misma llave y misma acción: responde el resultado guardado y no repite nada. Misma llave con otra acción: 409.
-3. Compara `expectedStateId` con el estado real. Si otro usuario ya lo movió: 409.
-4. Busca la transición por estado y acción. Si no existe: 409.
-5. Revisa el permiso y los guards. Si uno falla: 422 con su mensaje.
-6. Actualiza el pedido y escribe el historial con la llave.
-
-Los hooks (correos, Siesa) corren **después** de confirmar, por BullMQ, con el id del cambio como `jobId`. Para no perderlos si el proceso cae entre la confirmación y la cola, se guardan como pendientes en la misma transacción y un proceso los reenvía.
-Los procesos internos arman la llave con el evento que los origina, por ejemplo `siesa-sync:<id>`.
-
-## 7. Reglas dinámicas sin `eval`
-
-La empresa elige de un catálogo registrado en NestJS; nunca escribe código ni expresiones.
-
-```ts
-@WorkflowGuard({ key: 'cartera-al-dia', label: 'Cartera al día', params: z.object({}), modules: ['TMS_CORE'] })
-export class CarteraGuard implements WorkflowGuardHandler {}
-```
-
-| Guards iniciales | Hooks iniciales |
-|---|---|
-| Cartera al día, cliente verificado, tiene valor cotizado, documentos completos, tiene programación, motivo obligatorio | Correo al cliente, correo al comercial, notificación del portal |
-
-Un guard de un módulo apagado no se ofrece. Si se elimina uno del código y una versión publicada lo usa, la API no arranca: así no se salta una regla en silencio.
-
-## 8. Fases
-
-| Fase | Qué | Riesgo |
-|---|---|---|
-| W1 | Tablas, validador del grafo y catálogo de reglas. Sin uso | Bajo |
-| W2 | Flujo de Bioger versión 1 y pedidos ligados a él. `orders.status` sigue mandando; una comprobación compara los dos | Medio |
-| W3 | El motor ejecuta las transiciones, con idempotencia. `orders.status` queda como copia para la API | Alto |
-| W4 | Pantalla de administración y migración entre versiones | Medio |
-
-Orden: la fase de solicitudes para cualquier ítem va entre W2 y W3.
-
-**Cuidado en W2:** el flujo de Bioger no se puede copiar de `WASTE_REQUEST_STATUS_TRANSITIONS`. Esa constante solo tiene los cambios manuales; aceptar una cotización o revalidar la cartera mueven el estado desde `waste-requests.service.ts`. Hay que levantar las transiciones del código y compararlas con `order_status_changes`.
-
-## 9. Decisiones del dueño
+## 3. Decisiones del dueño
 
 | # | Pregunta | Recomendación |
 |---|---|---|
-| W-A | ¿Se aprueban las 8 categorías fijas? | Sí. Agregar una después exige programar |
-| W-B | ¿Quién edita los flujos? | El superadmin al principio; el administrador de la empresa cuando W4 esté probada |
-| W-C | ¿Un flujo por empresa o varios (por ejemplo, transporte y alquiler)? | Varios. Las tablas ya lo permiten; el pedido elige al crearse |
+| E1 | ¿Para qué entidades? | Solo solicitudes. `entity_type` queda listo para paradas o alquiler cuando Gan Dynamic lo pida |
+| E2 | ¿Alcance? | Estados más requisitos, sin motor de procesos. Acciones del sistema fijas en código y acciones manuales propias de la empresa |
+| E3 | ¿8 categorías fijas? | Sí: `OPEN`, `BLOCKED`, `QUOTING`, `QUOTED`, `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED` |
+| E4 | ¿Quién decide el destino? | El flujo. El código dispara la acción |
+| E5 | ¿Varios destinos para una acción? | Condiciones con prioridad: gana la primera que se cumple, la última va sin condición. Tener prendido un servicio de la empresa es una condición más (`modulo-activo`) |
+| E6 | ¿De dónde salen los requisitos? | Del catálogo de comprobaciones del código (el mismo de las condiciones). `AUTO`: lo calcula el sistema. `MANUAL`: lo marca alguien con permiso |
+| E7 | ¿Dónde se declaran? | En la etapa (su lista), y cada salida dice cuáles exige. Rechazar nunca debe exigir cartera al día |
+| E8 | ¿Lo marcado a mano sobrevive si la solicitud vuelve a la etapa? | No: cada marca queda ligada a la entrada en la etapa |
+| E9 | ¿Se guardan los `AUTO`? | No. Se calculan en el detalle y al hacer la transición; el historial guarda una foto |
+| E10 | ¿`orders.status`? | Pasa de enum a texto, con llave compuesta a la etapa de su versión. Los códigos de BIOGER no cambian |
+| E11 | ¿Plantillas de flujo? | En el código (datos versionados). Se copian a la empresa al prender Solicitudes |
+| E12 | ¿Qué motor ejecuta el flujo? | Una función pura propia en `@repo/shared`. El grafo es plano y el validador y los requisitos son nuestros igual; XState solo aportaría estados en paralelo, y eso ya es el caso del motor de procesos |
+| E13 | ¿Versiones y migración? | Sí, en W5. Hasta entonces cada empresa tiene solo la v1 |
+| E14 | ¿Correos configurables en el flujo? | Solo para acciones manuales propias, en W5. Los correos de hoy siguen en el código con su acción |
+| E15 | ¿Quién edita los flujos? | El superadmin; el administrador de la empresa más adelante |
+| E16 | ¿Varios flujos por empresa? | Sí en las tablas. Al crear se usa el de por defecto; elegir otro espera a Gan Dynamic |
+| E17 | ¿Nombre distinto para el cliente en el portal? | Sí, `client_name` opcional (hoy lo hace `statusPresentation` en la web) |
+
+Decisiones nuevas que salen del inventario (§5.4): E18 a E22.
+
+## 4. Modelo de la base
+
+Todas las tablas llevan `organization_id`: el filtro por empresa de C3 las cubre sin excepciones. Ids `uuidv7()`, fechas `timestamptz`.
+
+```
+workflows ─< workflow_versions ─< workflow_states ─< workflow_state_requirements
+                     │                 ▲   ▲                    ▲
+                     └──< workflow_transitions ─< workflow_transition_requirements
+                               └─< workflow_transition_conditions
+
+orders (workflow_version_id, status) ──► workflow_states (version_id, code)
+orders ─< order_requirement_checks ──► workflow_state_requirements
+orders ─< order_status_changes
+```
+
+Enums nuevos: `workflow_entity_type` (`ORDER`), `workflow_version_status` (`DRAFT`, `PUBLISHED`, `ARCHIVED`), `workflow_state_category` (E3), `workflow_trigger` (`MANUAL`, `CLIENT`, `SYSTEM`), `workflow_requirement_kind` (`AUTO`, `MANUAL`).
+
+### 4.1 Tablas nuevas (W1)
+
+| Tabla | Columnas | Reglas de la base |
+|---|---|---|
+| `workflows` | `entity_type`, `code`, `name`, `description`, `is_default`, `is_active`, `template_code`, `template_version` | Único `(organization_id, entity_type, code)`; único parcial: un `is_default` por empresa y entidad |
+| `workflow_versions` | `workflow_id`, `version`, `status`, `published_at`, `published_by_user_id`, `notes` | Único `(workflow_id, version)`; único parcial: una `PUBLISHED` por flujo. Un trigger impide tocar etapas, requisitos, salidas y condiciones de una versión que no esté en `DRAFT` |
+| `workflow_states` | `version_id`, `code`, `name`, `client_name`, `category`, `color`, `position`, `is_initial`, `is_final` | `code` con formato `^[A-Z][A-Z0-9_]{1,49}$`; único `(version_id, code)`, que es la llave de las demás tablas |
+| `workflow_state_requirements` | `version_id`, `state_code`, `code`, `kind`, `check_key`, `params` (jsonb), `label`, `permission`, `position` | FK compuesta a la etapa; único `(version_id, state_code, code)`; `CHECK`: `AUTO` exige `check_key`, `MANUAL` exige `permission` y no lleva `check_key` |
+| `workflow_transitions` | `version_id`, `from_code` (nulo = regla de entrada), `action`, `to_code`, `label`, `trigger`, `permission`, `priority`, `requires_reason`, `allows_loop` | FK compuestas `(version_id, from_code)` y `(version_id, to_code)` a la etapa; único `(version_id, from_code, action, priority)` (con `NULLS NOT DISTINCT` para las de entrada) |
+| `workflow_transition_requirements` | `transition_id`, `requirement_id`, `version_id` | FK compuestas por `version_id`; un trigger revisa que el requisito sea de la etapa de origen |
+| `workflow_transition_conditions` | `transition_id`, `check_key`, `params`, `negate`, `position` | Mismo catálogo que los `AUTO`, más `modulo-activo` |
+| `order_requirement_checks` | `order_id`, `workflow_version_id`, `requirement_id`, `stage_entry_change_id`, `checked_by_user_id`, `checked_at`, `note`, `revoked_at`, `revoked_by_user_id` | FK `(order_id, workflow_version_id)` → `orders(id, workflow_version_id)`; `stage_entry_change_id` → `order_status_changes` (E8); único parcial `(order_id, requirement_id, stage_entry_change_id)` sin revocar |
+
+Requisito y condición usan el mismo catálogo, pero **un requisito bloquea** (422 y la pantalla dice qué falta) y **una condición elige** el destino sin avisar.
+
+### 4.2 Cambios en tablas que existen (W3)
+
+- `orders`: `workflow_version_id` (no nulo desde W1), `status` de enum a `text`, FK `(workflow_version_id, status)` → `workflow_states(version_id, code)` con `RESTRICT`, único `(id, workflow_version_id)`.
+- `order_status_changes`: `from_status` y `to_status` a texto; `workflow_version_id`, `action`, `trigger`, `idempotency_key`, `requirements_snapshot` (jsonb); único `(order_id, idempotency_key)`. El trigger `order_status_changes_record` se quita en el mismo paso en que el motor escribe la tabla.
+- El enum `WasteRequestStatus` se borra en W3.
+
+### 4.3 Para W5
+
+`workflow_transition_effects` (`transition_id`, `effect_key`, `params`, `position`) y `workflow_effect_outbox` (`status_change_id`, `effect_key`, `params`, `status`, `attempts`, `next_attempt_at`), escrita en la misma transacción que el cambio y enviada por BullMQ.
+
+## 5. Inventario (W0, 2026-12-10)
+
+### 5.1 Quién cambia el estado hoy
+
+Todos los cambios pasan por `PrismaWasteRequestRepository` (`create`, `writeStatus` vía `updateStatus`, `applyQuote` y `acceptQuote`), salvo el avance a ejecución, que usa `order.updateMany` directo. La sincronización con Siesa no escribe estados: llama a `revalidateClient`.
+
+| Acción | Método (archivo) | Endpoint y permiso | Desde → hacia | Quién | Qué revisa antes |
+|---|---|---|---|---|---|
+| `SUBMIT` | `persist` → `resolveEntry` (`waste-requests.service.ts`) | `POST /orders`, `POST /orders/drafts/:id/submit` (`wasteRequest:create`); portal `POST .../requests` (`client`) | (nueva) → `BLOQUEADA` si cliente no verificado; → `BLOQUEADA` si cartera vencida o Siesa sin respuesta; si no → `PROGRAMADA` (+`pendienteDeProgramacion`) | Sistema, al guardar | `client.siesaVerified`, `CarteraCheckPort` |
+| `CREDIT_APPROVE` / `CREDIT_REJECT` | `decideCartera` | `PATCH /orders/:id/cartera-decision` (`wasteRequest:decideCartera`) | `BLOQUEADA` → `PENDIENTE_COTIZACION` (con Cotización) o `PROGRAMADA` (sin ella), + `carteraOverdueApproved`; rechazo → `RECHAZADA` | Persona | Estado `BLOQUEADA` y `carteraHasOverdue === true`; motivo obligatorio |
+| `ERP_CLIENT_CREATED` | `revalidateClient` | `PATCH /orders/:id/revalidate-client` (`wasteRequest:validateClient`); sincronización con Siesa (`source: 'siesa-sync'`) | `PENDIENTE_CREACION_SIESA` → `BLOQUEADA` si hay mora; si no → `PROGRAMADA` (+`pendienteDeProgramacion`) | Sistema o persona | Cliente ya verificado (si no, 400); cartera consultada en vivo (si falla, 400 y no cambia) |
+| `QUOTE_SEND` | `generateQuote` → `prepareQuote` → `applyQuote` | `PATCH /orders/:id/quote` (`wasteRequest:update`) | `PENDIENTE_COTIZACION` → `COTIZADA` | Persona | Configuración de ejes si hay transporte (422); tarifas completas y vigentes (422); motivo si el total difiere del calculado; correo del cliente si no tiene cuenta del portal (422); datos que pide el motor de plantillas (422) y motor disponible (503) |
+| `CLIENT_ACCEPT` | `applyClientDecision` → `acceptQuote` | portal `POST .../respond` (`client`) | `COTIZADA` → `PENDIENTE_CREACION_SIESA` si el cliente no está verificado; si no → `PROGRAMADA` | Cliente | Contrato firmado subido (`QuoteAuthorizationDocumentsService.missingRequired…`); sin transporte, plan de entrega en planta válido |
+| `CLIENT_REJECT` | `applyClientDecision` | portal `POST .../respond` (`client`) | `COTIZADA` → `RECHAZADA_CLIENTE` | Cliente | Motivo obligatorio |
+| `START_EXECUTION` | `WasteRequestProgressService.recompute` + `decideProgressActions` (`waste-request-progress.ts`) | Al finalizar un pesaje o cambiar servicios | `PROGRAMADA` → `EN_EJECUCION` | Sistema | Al menos un viaje finalizado (`hasFinalizedTrip`) |
+| `CLOSE` | `closeManually` | `POST /orders/:id/close` y `PATCH /orders/:id/status` a `CERRADA` (`wasteRequest:update`) | `PROGRAMADA` o `EN_EJECUCION` → `CERRADA` | Persona | Motivo de 5 caracteres o más; ningún servicio en ruta o recolectando |
+| Cambio manual | `changeStatus` | `PATCH /orders/:id/status` (`wasteRequest:update`); herramienta del asistente | Lo que permita `isManualWasteRequestStatusTarget` (§5.2) | Persona | Motivo (salvo `PENDIENTE` → revisión); a `PROGRAMADA` exige cliente verificado; `PROGRAMADA` → `PENDIENTE_COTIZACION` exige `pendienteDeProgramacion` y ningún servicio sin cancelar |
+
+**Lo que hace el código además del cambio** (sigue en el código, pegado a su acción):
+
+- Correos: cliente nuevo por verificar, validación de Siesa pendiente o cartera retenida (`SUBMIT`, `ERP_CLIENT_CREATED`); cotización lista (`QUOTE_SEND`); avisos de aceptación y rechazo (`CLIENT_*`).
+- `QUOTE_SEND`: genera la cotización y el contrato en el motor de plantillas y guarda el estudio de crédito.
+- `CLIENT_ACCEPT`: guarda las tarifas negociadas, registra `ClienteTarifaGeneracion` y crea la propuesta de entrega en planta.
+- Al entrar a `RECHAZADA`, `CERRADA` o `PENDIENTE_COTIZACION`, `writeStatus` cancela las propuestas de entrega pendientes; al entrar a `RECHAZADA` o `CERRADA`, cancela también las ventanas de recibo activas (H-W4).
+- Marcas: `pendienteDeProgramacion`, `carteraOverdueApproved` y los datos de cartera se escriben junto con el estado.
+
+### 5.2 Cambios manuales permitidos hoy
+
+De `WASTE_REQUEST_STATUS_TRANSITIONS` quitando los destinos solo del sistema (`COTIZADA`, `PENDIENTE_CREACION_SIESA`, `EN_EJECUCION`). Sin Cotización (`quotesEnabled === false`) desaparece `PENDIENTE_COTIZACION` como destino y `PENDIENTE` gana `PROGRAMADA`.
+
+| Desde | Con Cotización | Sin Cotización |
+|---|---|---|
+| `PENDIENTE` | `BLOQUEADA`, `PENDIENTE_COTIZACION`, `CERRADA`, `RECHAZADA` | `PROGRAMADA`, `BLOQUEADA`, `CERRADA`, `RECHAZADA` |
+| `BLOQUEADA` | `PENDIENTE_COTIZACION`, `PROGRAMADA`, `CERRADA`, `RECHAZADA` | `PROGRAMADA`, `CERRADA`, `RECHAZADA` |
+| `PENDIENTE_COTIZACION` | `CERRADA`, `RECHAZADA` | igual |
+| `COTIZADA` | `CERRADA`, `RECHAZADA` | igual |
+| `PROGRAMADA` | `PENDIENTE_COTIZACION`, `CERRADA`, `RECHAZADA` | `CERRADA`, `RECHAZADA` |
+| `EN_EJECUCION` | `CERRADA` | igual |
+| `PENDIENTE_CREACION_SIESA` | `CERRADA`, `RECHAZADA` | igual |
+| `RECHAZADA_CLIENTE` | `PENDIENTE_COTIZACION`, `RECHAZADA` | `RECHAZADA` |
+| `CERRADA`, `RECHAZADA` | finales | finales |
+
+### 5.3 Catálogo de comprobaciones
+
+| Clave | Qué lee hoy | Uso en el flujo v1 |
+|---|---|---|
+| `cliente-verificado` | `clients.siesa_verified` (sin Siesa, el cliente nace verificado: `initialSiesaVerified`) | Condición de entrada y de `CLIENT_ACCEPT`; requisito de "Pasar a programación" y de `ERP_CLIENT_CREATED` |
+| `cartera-al-dia` | `CarteraCheckPort`; snapshot en `order_credit_checks` (`carteraHasOverdue`) | Condición de entrada y de `ERP_CLIENT_CREATED` |
+| `cartera-consultable` | `carteraCheckFailed` / respuesta del puerto | Condición de entrada; requisito de `ERP_CLIENT_CREATED` |
+| `mora-confirmada` | `carteraHasOverdue === true` | Requisito para que aparezca "Aprobar mora" |
+| `ya-cotizada` | `order_quotes` con valor | No hace falta en v1 (ver H-W6) |
+| `tarifas-completas` | `validateTariffGeneration` (modo `quote`) | Requisito de `QUOTE_SEND` |
+| `ejes-definidos` | `tripsCount !== null` con transporte | Requisito de `QUOTE_SEND` |
+| `correo-portal` | cuenta del portal o `client.email` | Requisito de `QUOTE_SEND` |
+| `contrato-firmado` | `QuoteAuthorizationDocumentsService` | Requisito de `CLIENT_ACCEPT` |
+| `con-pendiente-programacion` | `orders.pendiente_de_programacion` | Requisito de "Devolver a cotización" |
+| `sin-servicios-activos` | servicios de la solicitud distintos de `CANCELADO` | Requisito de "Devolver a cotización" |
+| `sin-servicios-en-curso` | ningún servicio en `EN_RUTA`/`RECOLECTANDO` (`CLOSE_BLOCKING_SERVICE_STATUSES`) | Requisito de `CLOSE` desde `PROGRAMADA` y `EN_EJECUCION` |
+| `viaje-finalizado` | `hasFinalizedTrip` | Condición de `START_EXECUTION` |
+| `modulo-activo` | `organization_modules` (`QUOTES`, `CREDIT_CHECK`…) | Condición: reemplaza `quotesEnabled` |
+
+Lo que no es requisito sino dato de la acción: el motivo (`requires_reason`), el valor y las observaciones de la cotización, el plan de entrega en planta del cliente.
+
+### 5.4 Comparación con el historial
+
+`order_status_changes` de BIOGER en la base de pruebas: 29 pares distintos. Todos tienen explicación.
+
+| Desde → hacia | Veces | Explicación |
+|---|---|---|
+| (nueva) → `BLOQUEADA` / `PROGRAMADA` | 221 / 121 | `SUBMIT` |
+| (nueva) → otros estados | 37 | Carga inicial de D4 (la migración copió el estado de las solicitudes que ya existían) |
+| `BLOQUEADA` → `PENDIENTE_COTIZACION` / `PROGRAMADA` / `RECHAZADA` | 60 / 27 / 25 | `CREDIT_*` y cambio manual |
+| `PENDIENTE_COTIZACION` → `COTIZADA` | 42 | `QUOTE_SEND` (2 sin usuario: caso 23 por SQL) |
+| `COTIZADA` → `PROGRAMADA` | 35 | `CLIENT_ACCEPT` |
+| `PROGRAMADA` → `CERRADA` / `EN_EJECUCION` | 23 / 1 | `CLOSE` / `START_EXECUTION` |
+| `PROGRAMADA` → `PENDIENTE_COTIZACION` | 1 | Cambio manual "devolver a cotización" |
+| `RECHAZADA_CLIENTE` → `PENDIENTE_COTIZACION` | 1 | Cambio manual |
+| `COTIZADA` / `PENDIENTE_COTIZACION` → `CERRADA` | 1 / 3 | Cambio manual |
+| `BLOQUEADA` → `PENDIENTE` y `PROGRAMADA` → `PENDIENTE` | 24 / 25 | **Caso 42 por SQL** (`update orders set status = 'PENDIENTE'`), sin usuario |
+| `PENDIENTE` → `PROGRAMADA` / `BLOQUEADA` / `PENDIENTE_COTIZACION` | 25 / 17 / 1 | Cambio manual que hace el caso 42 después |
+| `PENDIENTE_COTIZACION` → `PENDIENTE` | 17 | Caso 42 por SQL |
+| `BLOQUEADA` → `COTIZADA` | 2 | Casos 23 y 40 por SQL |
+| `PENDIENTE_COTIZACION` → `BLOQUEADA` | 2 | Caso 36 por SQL (y su vuelta) |
+
+Conclusión: el código no hace ningún cambio que el inventario no tenga. Los que no son del código vienen de casos que preparan datos por SQL (23, 36, 40 y 42) o de la carga inicial.
+
+### 5.5 Hallazgos para que el dueño confirme
+
+| # | Hallazgo | Propuesta |
+|---|---|---|
+| H-W1 | **Un cliente verificado y al día nace en `PROGRAMADA`, sin cotizar.** Solo se cotiza cuando se aprueba una mora o desde un cambio manual. Empresas sin Siesa (como terew) tienen todos sus clientes verificados, así que con Cotización prendida nunca cotizan solas | E18: el flujo v1 de BIOGER lo reproduce igual. La plantilla "Con cotización" para empresas nuevas manda la solicitud a cotizar al entrar, con la condición `modulo-activo{QUOTES}` antes de la regla de "verificado y al día". ¿Así quiere BIOGER? |
+| H-W2 | **`PENDIENTE` ya no la crea el código.** Solo la usan el caso 42 (por SQL) y las solicitudes viejas | E19: se queda en el flujo v1 como etapa de legado, con sus salidas manuales de hoy. Se quita cuando no queden solicitudes en ella |
+| H-W3 | **Dos puertas para aprobar mora con permisos distintos.** `decideCartera` pide `wasteRequest:decideCartera`; el cambio manual `BLOQUEADA` → `PENDIENTE_COTIZACION`/`PROGRAMADA` pide solo `wasteRequest:update` y deja `carteraOverdueApproved` igual | E20: en el flujo, todas las salidas de `BLOQUEADA` con mora confirmada exigen `MORA_APROBADA` (que pide `decideCartera`). Es un cambio para quien hoy tiene `update` sin `decideCartera` |
+| H-W4 | **Efectos ligados al estado de destino, no a la acción.** `writeStatus` cancela propuestas y ventanas de recibo según a qué estado se entra | En el motor se vuelven efectos del código por **categoría** (`CANCELLED`, `COMPLETED`) y por la acción "devolver a cotización". Así funcionan igual con estados propios de otra empresa |
+| H-W5 | **`updateStatus` se usa sin cambiar el estado** (asignar responsable, confirmar programación, agregar vehículo, reprogramar entrega): reescribe `statusChangedAt`/`statusChangedBy`, así que esa fecha no dice cuándo cambió el estado | E21: en W3 esas operaciones dejan de tocar `statusChangedAt`. Cambia lo que muestra la API en ese campo; el historial ya es correcto porque el trigger solo registra cambios reales |
+| H-W6 | `CLAUDE.md` dice que la revalidación sale de `BLOQUEADA` y salta a `PROGRAMADA` si ya estaba cotizada. El código solo revalida desde `PENDIENTE_CREACION_SIESA` | Se corrige `CLAUDE.md`. La condición `ya-cotizada` no hace falta en v1 |
+| H-W7 | **Una solicitud bloqueada porque Siesa no respondió no sale sola** cuando Siesa vuelve: solo con un cambio manual | E22: v1 lo deja igual. Agregar la salida automática (`CREDIT_CLEAR` al sincronizar) sería una mejora aparte |
+| H-W8 | `CLAUDE.md` dice que cotizar exige cuenta del portal (409). Hoy, si no la tiene, se invita al cliente y solo falla (422) si no tiene correo | Se corrige `CLAUDE.md` |
+
+## 6. Flujo v1 de BIOGER
+
+Plantilla `CON_COTIZACION_Y_CARTERA`, versión 1. Las etapas guardan los códigos de hoy. Las condiciones `modulo-activo{QUOTES}` reproducen `quotesEnabled`, así que la misma plantilla sirve a terew (sin Cotización en la práctica, por H-W1).
+
+### 6.1 Etapas
+
+| Código | Nombre | Categoría | Inicial / final |
+|---|---|---|---|
+| `PENDIENTE` | Pendiente | `OPEN` | legado (H-W2) |
+| `BLOQUEADA` | Bloqueada | `BLOCKED` | |
+| `PENDIENTE_COTIZACION` | Pendiente de cotizar | `QUOTING` | |
+| `COTIZADA` | Cotizada | `QUOTED` | |
+| `RECHAZADA_CLIENTE` | Rechazada por el cliente | `QUOTING` | |
+| `PENDIENTE_CREACION_SIESA` | Pendiente de creación en Siesa | `BLOCKED` | |
+| `PROGRAMADA` | Programada | `SCHEDULED` | |
+| `EN_EJECUCION` | En ejecución | `IN_PROGRESS` | |
+| `CERRADA` | Cerrada | `COMPLETED` | final |
+| `RECHAZADA` | Rechazada | `CANCELLED` | final |
+
+No hay etapa inicial: la solicitud nace por las reglas de entrada (salidas con `from_code` nulo). `is_initial` queda para flujos que sí la tengan.
+
+### 6.2 Requisitos por etapa
+
+| Etapa | Código | Tipo | Comprobación o permiso |
+|---|---|---|---|
+| `BLOQUEADA` | `CLIENTE_VERIFICADO` | AUTO | `cliente-verificado` |
+| `BLOQUEADA` | `MORA_APROBADA` | MANUAL | `wasteRequest:decideCartera` (solo aplica con `mora-confirmada`) |
+| `PENDIENTE_COTIZACION` | `TARIFAS` | AUTO | `tarifas-completas` |
+| `PENDIENTE_COTIZACION` | `EJES` | AUTO | `ejes-definidos` |
+| `PENDIENTE_COTIZACION` | `CORREO_PORTAL` | AUTO | `correo-portal` |
+| `COTIZADA` | `CONTRATO_FIRMADO` | AUTO | `contrato-firmado` |
+| `PENDIENTE_CREACION_SIESA` | `CLIENTE_EN_SIESA` | AUTO | `cliente-verificado` |
+| `PENDIENTE_CREACION_SIESA` | `CARTERA_CONSULTADA` | AUTO | `cartera-consultable` |
+| `PROGRAMADA` | `SIN_SERVICIOS` | AUTO | `con-pendiente-programacion` y `sin-servicios-activos` |
+| `PROGRAMADA` | `SERVICIOS_QUIETOS` | AUTO | `sin-servicios-en-curso` |
+| `EN_EJECUCION` | `SERVICIOS_QUIETOS` | AUTO | `sin-servicios-en-curso` |
+
+### 6.3 Salidas
+
+`P` = prioridad. "Exige" = requisitos que bloquean. "Si" = condición que elige destino. Todas las manuales piden `wasteRequest:update` salvo que se diga otro permiso.
+
+| Desde | Acción | Quién | P | Hacia | Exige | Si | Motivo |
+|---|---|---|---|---|---|---|---|
+| (entrada) | `SUBMIT` | Sistema | 1 | `BLOQUEADA` | | no `cliente-verificado` | |
+| (entrada) | `SUBMIT` | Sistema | 2 | `BLOQUEADA` | | no `cartera-al-dia` o no `cartera-consultable` | |
+| (entrada) | `SUBMIT` | Sistema | 3 | `PROGRAMADA` | | | |
+| `PENDIENTE` | `REVIEW` | Persona | 1 | `PENDIENTE_COTIZACION` | | `modulo-activo{QUOTES}` | no |
+| `PENDIENTE` | `REVIEW` | Persona | 2 | `PROGRAMADA` | | | no |
+| `PENDIENTE` | `BLOCK` | Persona | 1 | `BLOQUEADA` | | | sí |
+| `BLOQUEADA` | `CREDIT_APPROVE` (`decideCartera`) | Persona | 1 | `PENDIENTE_COTIZACION` | `MORA_APROBADA` | `modulo-activo{QUOTES}` | sí |
+| `BLOQUEADA` | `CREDIT_APPROVE` (`decideCartera`) | Persona | 2 | `PROGRAMADA` | `MORA_APROBADA` | | sí |
+| `BLOQUEADA` | `TO_QUOTE` | Persona | 1 | `PENDIENTE_COTIZACION` | `MORA_APROBADA` si hay mora (E20) | `modulo-activo{QUOTES}` | sí |
+| `BLOQUEADA` | `TO_SCHEDULING` | Persona | 1 | `PROGRAMADA` | `CLIENTE_VERIFICADO`; `MORA_APROBADA` si hay mora (E20) | | sí |
+| `PENDIENTE_COTIZACION` | `QUOTE_SEND` | Persona | 1 | `COTIZADA` | `TARIFAS`, `EJES`, `CORREO_PORTAL` | | no |
+| `COTIZADA` | `CLIENT_ACCEPT` | Cliente | 1 | `PENDIENTE_CREACION_SIESA` | `CONTRATO_FIRMADO` | no `cliente-verificado` | no |
+| `COTIZADA` | `CLIENT_ACCEPT` | Cliente | 2 | `PROGRAMADA` | `CONTRATO_FIRMADO` | | no |
+| `COTIZADA` | `CLIENT_REJECT` | Cliente | 1 | `RECHAZADA_CLIENTE` | | | sí |
+| `RECHAZADA_CLIENTE` | `REQUOTE` | Persona | 1 | `PENDIENTE_COTIZACION` | | `modulo-activo{QUOTES}` | sí |
+| `PENDIENTE_CREACION_SIESA` | `ERP_CLIENT_CREATED` (`validateClient` o sincronización) | Sistema | 1 | `BLOQUEADA` | `CLIENTE_EN_SIESA`, `CARTERA_CONSULTADA` | no `cartera-al-dia` | no |
+| `PENDIENTE_CREACION_SIESA` | `ERP_CLIENT_CREATED` | Sistema | 2 | `PROGRAMADA` | `CLIENTE_EN_SIESA`, `CARTERA_CONSULTADA` | | no |
+| `PROGRAMADA` | `START_EXECUTION` | Sistema | 1 | `EN_EJECUCION` | | `viaje-finalizado` | no |
+| `PROGRAMADA` | `BACK_TO_QUOTE` | Persona | 1 | `PENDIENTE_COTIZACION` | `SIN_SERVICIOS` | `modulo-activo{QUOTES}` | sí |
+| `PROGRAMADA`, `EN_EJECUCION` | `CLOSE` | Persona | 1 | `CERRADA` | `SERVICIOS_QUIETOS` | | sí (5+ caracteres) |
+| `PENDIENTE`, `BLOQUEADA`, `PENDIENTE_COTIZACION`, `COTIZADA`, `PENDIENTE_CREACION_SIESA` | `CLOSE` | Persona | 1 | `CERRADA` | | | sí |
+| Todas las no finales salvo `EN_EJECUCION` | `REJECT` (`decideCartera` en `BLOQUEADA` con mora; `update` en el resto) | Persona | 1 | `RECHAZADA` | | | sí |
+
+Una salida cuya única opción tiene una condición que no se cumple (por ejemplo `REQUOTE` sin Cotización) no se ofrece: es lo mismo que hoy hace `wasteRequestStatusTransitions` al quitar `PENDIENTE_COTIZACION`.
+
+### 6.4 Efectos del código
+
+Se disparan por acción o por categoría de destino, no por código de etapa:
+
+| Cuándo | Efecto |
+|---|---|
+| Entrar a una etapa `CANCELLED` o `COMPLETED` | Cancelar propuestas de entrega pendientes y ventanas de recibo activas |
+| `BACK_TO_QUOTE`, `TO_QUOTE`, `CREDIT_APPROVE` a `QUOTING`, `REQUOTE` | Cancelar propuestas de entrega `ENTREGA_SOLICITUD` pendientes |
+| `SUBMIT` a `BLOQUEADA` | Correo según el motivo (cliente nuevo, Siesa sin respuesta, cartera retenida) |
+| `ERP_CLIENT_CREATED` a `BLOQUEADA` | Correo de cartera retenida |
+| `QUOTE_SEND` | Generar documentos, guardar estudio de crédito, correo de cotización |
+| `CLIENT_ACCEPT` | Tarifas negociadas, `ClienteTarifaGeneracion`, propuesta de entrega en planta, avisos |
+| Llegar a `SCHEDULED` (salvo `START_EXECUTION`) | `pendienteDeProgramacion = true` |
+| `BACK_TO_QUOTE` | `pendienteDeProgramacion = false` |
+| `CREDIT_APPROVE`, o `TO_QUOTE`/`TO_SCHEDULING` con mora | `carteraOverdueApproved = true` |
+
+## 7. Lo que hay que cambiar en el código (para dimensionar)
+
+- Escrituras de estado: 9 lugares (§5.1), todos en `pom/waste-requests` más el avance de ejecución.
+- Lecturas por código de estado: unas 40 en la API (17 archivos), la web (21 archivos) y `@repo/shared` (4). Algunas coincidencias son de otras entidades con estados del mismo nombre (propuestas de entrega). Pasan a categoría o a "¿está disponible la acción?" en W4.
+- Web: `WasteRequestStatusForm.tsx`, `WasteRequestDetail.tsx` y `WasteRequestsTable.tsx` usan `wasteRequestStatusTransitions`, `canChangeWasteRequestStatus` y `statusAfterReview`; pasan a leer las salidas disponibles de la API.
+
+## 8. Fases
+
+| Fase | Qué | Cómo se prueba | Riesgo |
+|---|---|---|---|
+| **W0** ✅ | Inventario (§5), flujo v1 en filas (§6), preguntas a Gan Dynamic (§9) | Todo cambio del historial explicado (§5.4) | Bajo |
+| **W1** | Tablas, enums, triggers, validador del grafo y motor puro en `@repo/shared`, catálogo de acciones y comprobaciones, plantillas. Cada empresa con Solicitudes recibe su v1; se llena `orders.workflow_version_id`. `status` sigue siendo enum y manda | Foto de la API idéntica, casos, pruebas unitarias del motor con el flujo v1 y la tabla de §5.2 | Bajo |
+| **W2** | Motor en sombra: cada cambio de estado del servicio pregunta también al motor y anota `[Workflow]` si no coincide | Casos 05 a 46 y humo con cero diferencias | Medio |
+| **W3** | El motor manda: acciones, `status` a texto con llave, historial escrito por el motor (sin trigger), idempotencia, `POST /orders/:id/transitions`, marcar requisitos manuales. `PATCH status` se traduce a una acción. E20 y E21 entran aquí | Foto de la API de BIOGER idéntica salvo E20/E21; historial con las mismas filas | Alto |
+| **W4** | El código pregunta por categoría o por acción disponible (§7). La web muestra requisitos, botones y nombres desde los datos | Foto del texto visible de BIOGER igual salvo la lista de requisitos. Caso nuevo: flujo propio en terew con un requisito manual | Medio |
+| **W5** | Pantalla de flujos (superadmin), versiones y migración, efectos configurables con su cola | Humo y caso de migración | Medio |
+
+Lo de Gan Dynamic entra como datos después de W4, o como motor de procesos si responde "sí" a dos o más preguntas de §9.1.
+
+## 9. Preguntas para Gan Dynamic
+
+### 9.1 ¿Hace falta un motor de procesos?
+
+1. ¿Hay pasos que van por caminos distintos y luego se juntan? Por ejemplo, alistar la máquina y tramitar la póliza por separado, y despachar cuando las dos estén listas.
+2. ¿Hay tareas asignadas a personas o áreas, que necesitan una bandeja de pendientes con plazo?
+3. ¿Hay plazos que disparan algo solos? Por ejemplo, "si el cliente no confirma en 48 horas, se escala al jefe".
+4. ¿Quieren ver como un solo proceso todo, desde la solicitud hasta la factura, pasando por viajes y entregas?
+
+### 9.2 Su flujo
+
+5. Para transporte de carga: ¿por qué pasos pasa un pedido desde que llega hasta que se cierra? ¿Cómo llaman a cada paso?
+6. Para alquiler de maquinaria y vehículos: lo mismo. ¿Hay entrega, uso en obra y devolución? ¿Se inspecciona el equipo al devolverlo?
+7. ¿Qué revisan antes de avanzar? Cartera, documentos del cliente, póliza, anticipo, aprobación de alguien.
+8. ¿Cotizan siempre, o a clientes con tarifa acordada los programan directo?
+9. ¿Un mismo cliente puede pedir transporte y alquiler? ¿Son pedidos distintos?
+10. ¿Qué ve el cliente de cada paso, si tiene portal?

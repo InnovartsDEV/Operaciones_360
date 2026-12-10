@@ -469,7 +469,7 @@ Cada fase con commit propio y revisión del dueño, como en D0 a D6. Controles e
 | **C6** | Mover la web a `features/` con la misma estructura y pasarla a las rutas nuevas de la API | Medio | No |
 | **C7** | Lo que falta de POM y YMS como producto general (citas de muelle, registro de portería, pedidos sin cotización) — se define con los flujos de Gan Dynamic | Por definir | Sí |
 
-La máquina de estados por empresa (W1 a W4) encaja en `pom/` después de C5.
+La máquina de estados por empresa va después de C6, en la rama `feat/flujos-por-empresa`: máquina de estados con requisitos por etapa (decisión del dueño, 2026-12-09), diseño y fases W0 a W5 en `flujos-de-estado.md`. W0 (inventario) hecho el 2026-12-10, TRASPASO item 79; W1 espera el visto bueno de E1 a E22.
 
 ## 5. Garantías
 
