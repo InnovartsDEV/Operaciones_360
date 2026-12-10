@@ -1,3 +1,4 @@
+import { sanitizeNit } from '@/lib/input-masks';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -175,7 +176,8 @@ export function ClientForm({
                                 placeholder="900.123.456-8 o 1001015098"
                                 maxLength={13}
                                 value={form.document}
-                                onChange={(e) => setForm({ ...form, document: e.target.value })}
+                                inputMode="numeric"
+                                onChange={(e) => setForm({ ...form, document: sanitizeNit(e.target.value, 13) })}
                             />
                             {documentInvalid && (
                                 <p className="text-xs text-destructive">

@@ -1,3 +1,4 @@
+import { documentNumberInputMode, sanitizeDocumentNumber } from '@/lib/input-masks';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createGeneratorSchema, type Generator } from '@repo/shared';
@@ -30,6 +31,7 @@ export function GeneratorForm({
     const [documentNumber, setDocumentNumber] = useState(generator?.documentNumber ?? '');
     const [submitted, setSubmitted] = useState(false);
 
+    const documentTypeCode = documentTypes.data?.find((type) => type.id === documentTypeId)?.code ?? null;
     const payload = useMemo(() => ({ name, documentTypeId, documentNumber }), [name, documentTypeId, documentNumber]);
     const parsed = useMemo(() => createGeneratorSchema.safeParse(payload), [payload]);
     const fieldErrors = useMemo(() => {
@@ -136,7 +138,8 @@ export function GeneratorForm({
                             value={documentNumber}
                             maxLength={50}
                             aria-invalid={!!errorOf('documentNumber')}
-                            onChange={(event) => setDocumentNumber(event.target.value)}
+                            inputMode={documentNumberInputMode(documentTypeCode)}
+                            onChange={(event) => setDocumentNumber(sanitizeDocumentNumber(documentTypeCode, event.target.value))}
                         />
                         {errorOf('documentNumber') && (
                             <p className="text-xs text-destructive">{errorOf('documentNumber')}</p>

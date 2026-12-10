@@ -1,3 +1,4 @@
+import { documentNumberInputMode, sanitizeDocumentNumber } from '@/lib/input-masks';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -269,7 +270,13 @@ export function TransportationCompanyForm({
                                 aria-invalid={!!showError('numberDocument')}
                                 maxLength={form.typeDocument ? documentNumberMaxLength[form.typeDocument] : undefined}
                                 value={form.numberDocument}
-                                onChange={(e) => setForm({ ...form, numberDocument: e.target.value })}
+                                inputMode={documentNumberInputMode(form.typeDocument)}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        numberDocument: sanitizeDocumentNumber(form.typeDocument, e.target.value).replace(/\./g, ''),
+                                    })
+                                }
                             />
                             {showError('numberDocument') && (
                                 <p className="text-xs text-destructive">{fieldErrors.numberDocument}</p>

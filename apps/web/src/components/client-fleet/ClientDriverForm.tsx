@@ -1,3 +1,4 @@
+import { documentNumberInputMode, sanitizeDocumentNumber } from '@/lib/input-masks';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -152,7 +153,8 @@ export function ClientDriverForm({
                             value={numberDocument}
                             aria-invalid={!!showError('numberDocument')}
                             maxLength={typeDocument ? documentNumberMaxLength[typeDocument] : undefined}
-                            onChange={(event) => setNumberDocument(event.target.value)}
+                            inputMode={documentNumberInputMode(typeDocument)}
+                            onChange={(event) => setNumberDocument(sanitizeDocumentNumber(typeDocument, event.target.value))}
                         />
                         {showError('numberDocument') && (
                             <p className="text-xs text-destructive">{fieldErrors.numberDocument}</p>

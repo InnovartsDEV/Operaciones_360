@@ -11,6 +11,7 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { OnlineButton } from '@/components/OnlineButton';
+import { sanitizeNit } from '@/lib/input-masks';
 import { PasswordRequirements } from '../../../../components/PasswordRequirements';
 import { usePasswordPolicy } from '../../../../hooks/use-password-policy';
 
@@ -98,7 +99,7 @@ export function ClientRegisterForm({ slug, organizationName }: { slug?: string; 
                 value={form[name] ?? ''}
                 aria-invalid={!!fieldErrors[name]}
                 aria-describedby={fieldErrors[name] ? `reg-${name}-error` : undefined}
-                onChange={(e) => update(name, e.target.value)}
+                onChange={(e) => update(name, name === 'documentNumber' ? sanitizeNit(e.target.value) : e.target.value)}
                 {...props}
             />
             {fieldErrors[name] && (
@@ -134,7 +135,7 @@ export function ClientRegisterForm({ slug, organizationName }: { slug?: string; 
                 {field('name', 'Razón social o nombre', { autoComplete: 'organization', required: true })}
                 {field('documentNumber', 'NIT o número de identificación', {
                     autoComplete: 'off',
-                    inputMode: 'text',
+                    inputMode: 'numeric',
                     required: true,
                 })}
                 {field('contact', 'Persona de contacto (opcional)', { autoComplete: 'name' })}

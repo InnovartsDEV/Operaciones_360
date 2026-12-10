@@ -1,3 +1,4 @@
+import { sanitizeDigits } from '@/lib/input-masks';
 import { memo, useState } from 'react';
 import { isRutRequired } from '@repo/shared';
 import type { WasteRequestPrecheckResult } from '@repo/shared';
@@ -203,10 +204,10 @@ export const RequesterStep = memo(function RequesterStep({
                         <Input
                             id="wrw-legal-rep-doc"
                             required
-                            maxLength={30}
+                            maxLength={10}
                             inputMode="numeric"
                             value={form.legalRepresentativeDocument}
-                            onChange={(e) => setForm({ ...form, legalRepresentativeDocument: e.target.value })}
+                            onChange={(e) => setForm({ ...form, legalRepresentativeDocument: sanitizeDigits(e.target.value, 10) })}
                         />
                     </div>
                     <div className="grid gap-2">

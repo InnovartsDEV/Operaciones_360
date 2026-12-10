@@ -1,3 +1,4 @@
+import { sanitizeDigits } from '@/lib/input-masks';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateDriverCrewMember, Driver, DriverCrewMember } from '@repo/shared';
@@ -103,7 +104,9 @@ export function DriverCrewMemberForm({
                                 id="crew-member-document"
                                 required
                                 value={form.documentNumber}
-                                onChange={(e) => setForm({ ...form, documentNumber: e.target.value })}
+                                inputMode="numeric"
+                                maxLength={11}
+                                onChange={(e) => setForm({ ...form, documentNumber: sanitizeDigits(e.target.value, 11) })}
                             />
                         </div>
                         <div className="grid gap-2">
