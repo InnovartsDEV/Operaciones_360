@@ -69,6 +69,7 @@ const body = {
   observations: 'Solicitud de prueba D1 contracción',
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
+  creditStudyAuthorized: true,
 };
 const [[before]] = sql(`select last_value from sequence_counters where organization_id = '${ORG}' and scope = 'ORDER_FOLIO' and scope_key = ''`);
 const created = await call(bioger, 'POST', 'orders', body);

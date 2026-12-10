@@ -494,11 +494,11 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 message: 'Selecciona los vehículos de tu flota que llevarán los residuos a planta.',
             });
         }
-        if (data.paymentTerms !== 'CONTADO' && !data.creditStudyAuthorized) {
+        if (!data.creditStudyAuthorized) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['creditStudyAuthorized'],
-                message: 'Debe autorizar el estudio de crédito cuando la condición de pago no es de contado.',
+                message: 'Debe autorizar el estudio de crédito.',
             });
         }
     });

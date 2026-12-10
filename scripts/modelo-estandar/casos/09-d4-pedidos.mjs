@@ -60,6 +60,7 @@ const body = {
   observations: 'Solicitud de prueba D4',
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
+  creditStudyAuthorized: true,
 };
 
 const created = await call(bioger, 'POST', 'orders', body);

@@ -45,6 +45,7 @@ const body = (extra = {}) => ({
   observations: 'Solicitud de prueba S6',
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
+  creditStudyAuthorized: true,
   ...extra,
 });
 

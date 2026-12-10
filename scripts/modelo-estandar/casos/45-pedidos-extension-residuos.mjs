@@ -51,6 +51,7 @@ const body = (extra = {}) => ({
   observations: `Extensión de residuos F45 ${stamp}`,
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
+  creditStudyAuthorized: true,
   generatorIds,
   items: [{
     wasteTypeId: line.wasteTypeId,

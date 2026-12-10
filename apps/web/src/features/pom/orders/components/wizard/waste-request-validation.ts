@@ -135,7 +135,7 @@ export function getWasteRequestStepErrors(
             if (!form.dataProcessingAccepted) {
                 errors.push('Acepta la Política de Tratamiento de Datos Personales.');
             }
-            if (form.paymentTerms !== 'CONTADO' && !form.creditStudyAuthorized) {
+            if (!form.creditStudyAuthorized) {
                 errors.push('Autoriza el estudio de crédito para continuar.');
             }
             return errors;
