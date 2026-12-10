@@ -1,6 +1,6 @@
 # Flujos de solicitudes por empresa · diseño
 
-Primera propuesta: 2026-12-03 (W1 a W4, sin aprobar). Rehecha el 2026-12-09 y 2026-12-10, en la rama `feat/flujos-por-empresa`. W0 (inventario) hecho el 2026-12-10. Decisiones E1 a E17 pendientes del dueño (§3).
+Primera propuesta: 2026-12-03 (W1 a W4, sin aprobar). Rehecha el 2026-12-09 y 2026-12-10, en la rama `feat/flujos-por-empresa`. W0 (inventario) hecho el 2026-12-10. **E1 a E22 aprobadas por el dueño el 2026-12-10** tal como se recomiendan. W1 hecho el 2026-12-10 (§10).
 
 Diagrama del flujo de BIOGER, con requisitos, salidas y filas por etapa: https://claude.ai/artifact/QQSHVo57KpA3fjwJTauaKw
 
@@ -218,14 +218,15 @@ No hay etapa inicial: la solicitud nace por las reglas de entrada (salidas con `
 | Etapa | Código | Tipo | Comprobación o permiso |
 |---|---|---|---|
 | `BLOQUEADA` | `CLIENTE_VERIFICADO` | AUTO | `cliente-verificado` |
-| `BLOQUEADA` | `MORA_APROBADA` | MANUAL | `wasteRequest:decideCartera` (solo aplica con `mora-confirmada`) |
 | `PENDIENTE_COTIZACION` | `TARIFAS` | AUTO | `tarifas-completas` |
 | `PENDIENTE_COTIZACION` | `EJES` | AUTO | `ejes-definidos` |
 | `PENDIENTE_COTIZACION` | `CORREO_PORTAL` | AUTO | `correo-portal` |
 | `COTIZADA` | `CONTRATO_FIRMADO` | AUTO | `contrato-firmado` |
 | `PENDIENTE_CREACION_SIESA` | `CLIENTE_EN_SIESA` | AUTO | `cliente-verificado` |
 | `PENDIENTE_CREACION_SIESA` | `CARTERA_CONSULTADA` | AUTO | `cartera-consultable` |
-| `PROGRAMADA` | `SIN_SERVICIOS` | AUTO | `con-pendiente-programacion` y `sin-servicios-activos` |
+| `PENDIENTE` | `CLIENTE_VERIFICADO` | AUTO | `cliente-verificado` |
+| `PROGRAMADA` | `PENDIENTE_PROGRAMACION` | AUTO | `con-pendiente-programacion` |
+| `PROGRAMADA` | `SIN_SERVICIOS` | AUTO | `sin-servicios-activos` |
 | `PROGRAMADA` | `SERVICIOS_QUIETOS` | AUTO | `sin-servicios-en-curso` |
 | `EN_EJECUCION` | `SERVICIOS_QUIETOS` | AUTO | `sin-servicios-en-curso` |
 
@@ -239,12 +240,12 @@ No hay etapa inicial: la solicitud nace por las reglas de entrada (salidas con `
 | (entrada) | `SUBMIT` | Sistema | 2 | `BLOQUEADA` | | no `cartera-al-dia` o no `cartera-consultable` | |
 | (entrada) | `SUBMIT` | Sistema | 3 | `PROGRAMADA` | | | |
 | `PENDIENTE` | `REVIEW` | Persona | 1 | `PENDIENTE_COTIZACION` | | `modulo-activo{QUOTES}` | no |
-| `PENDIENTE` | `REVIEW` | Persona | 2 | `PROGRAMADA` | | | no |
+| `PENDIENTE` | `REVIEW` | Persona | 2 | `PROGRAMADA` | `CLIENTE_VERIFICADO` | | no |
 | `PENDIENTE` | `BLOCK` | Persona | 1 | `BLOQUEADA` | | | sí |
-| `BLOQUEADA` | `CREDIT_APPROVE` (`decideCartera`) | Persona | 1 | `PENDIENTE_COTIZACION` | `MORA_APROBADA` | `modulo-activo{QUOTES}` | sí |
-| `BLOQUEADA` | `CREDIT_APPROVE` (`decideCartera`) | Persona | 2 | `PROGRAMADA` | `MORA_APROBADA` | | sí |
-| `BLOQUEADA` | `TO_QUOTE` | Persona | 1 | `PENDIENTE_COTIZACION` | `MORA_APROBADA` si hay mora (E20) | `modulo-activo{QUOTES}` | sí |
-| `BLOQUEADA` | `TO_SCHEDULING` | Persona | 1 | `PROGRAMADA` | `CLIENTE_VERIFICADO`; `MORA_APROBADA` si hay mora (E20) | | sí |
+| `BLOQUEADA` | `CREDIT_APPROVE` (`decideCartera`) | Persona | 1 | `PENDIENTE_COTIZACION` | | `modulo-activo{QUOTES}`, `mora-confirmada` | sí |
+| `BLOQUEADA` | `CREDIT_APPROVE` (`decideCartera`) | Persona | 2 | `PROGRAMADA` | | `mora-confirmada` | sí |
+| `BLOQUEADA` | `TO_QUOTE` (`decideCartera` con mora, E20) | Persona | 1–2 | `PENDIENTE_COTIZACION` | | `modulo-activo{QUOTES}` | sí |
+| `BLOQUEADA` | `TO_SCHEDULING` (`decideCartera` con mora, E20) | Persona | 1–2 | `PROGRAMADA` | `CLIENTE_VERIFICADO` | | sí |
 | `PENDIENTE_COTIZACION` | `QUOTE_SEND` | Persona | 1 | `COTIZADA` | `TARIFAS`, `EJES`, `CORREO_PORTAL` | | no |
 | `COTIZADA` | `CLIENT_ACCEPT` | Cliente | 1 | `PENDIENTE_CREACION_SIESA` | `CONTRATO_FIRMADO` | no `cliente-verificado` | no |
 | `COTIZADA` | `CLIENT_ACCEPT` | Cliente | 2 | `PROGRAMADA` | `CONTRATO_FIRMADO` | | no |
@@ -253,7 +254,7 @@ No hay etapa inicial: la solicitud nace por las reglas de entrada (salidas con `
 | `PENDIENTE_CREACION_SIESA` | `ERP_CLIENT_CREATED` (`validateClient` o sincronización) | Sistema | 1 | `BLOQUEADA` | `CLIENTE_EN_SIESA`, `CARTERA_CONSULTADA` | no `cartera-al-dia` | no |
 | `PENDIENTE_CREACION_SIESA` | `ERP_CLIENT_CREATED` | Sistema | 2 | `PROGRAMADA` | `CLIENTE_EN_SIESA`, `CARTERA_CONSULTADA` | | no |
 | `PROGRAMADA` | `START_EXECUTION` | Sistema | 1 | `EN_EJECUCION` | | `viaje-finalizado` | no |
-| `PROGRAMADA` | `BACK_TO_QUOTE` | Persona | 1 | `PENDIENTE_COTIZACION` | `SIN_SERVICIOS` | `modulo-activo{QUOTES}` | sí |
+| `PROGRAMADA` | `BACK_TO_QUOTE` | Persona | 1 | `PENDIENTE_COTIZACION` | `PENDIENTE_PROGRAMACION`, `SIN_SERVICIOS` | `modulo-activo{QUOTES}` | sí |
 | `PROGRAMADA`, `EN_EJECUCION` | `CLOSE` | Persona | 1 | `CERRADA` | `SERVICIOS_QUIETOS` | | sí (5+ caracteres) |
 | `PENDIENTE`, `BLOQUEADA`, `PENDIENTE_COTIZACION`, `COTIZADA`, `PENDIENTE_CREACION_SIESA` | `CLOSE` | Persona | 1 | `CERRADA` | | | sí |
 | Todas las no finales salvo `EN_EJECUCION` | `REJECT` (`decideCartera` en `BLOQUEADA` con mora; `update` en el resto) | Persona | 1 | `RECHAZADA` | | | sí |
@@ -287,7 +288,7 @@ Se disparan por acción o por categoría de destino, no por código de etapa:
 | Fase | Qué | Cómo se prueba | Riesgo |
 |---|---|---|---|
 | **W0** ✅ | Inventario (§5), flujo v1 en filas (§6), preguntas a Gan Dynamic (§9) | Todo cambio del historial explicado (§5.4) | Bajo |
-| **W1** | Tablas, enums, triggers, validador del grafo y motor puro en `@repo/shared`, catálogo de acciones y comprobaciones, plantillas. Cada empresa con Solicitudes recibe su v1; se llena `orders.workflow_version_id`. `status` sigue siendo enum y manda | Foto de la API idéntica, casos, pruebas unitarias del motor con el flujo v1 y la tabla de §5.2 | Bajo |
+| **W1** ✅ | Tablas, enums, triggers, validador del grafo y motor puro en `@repo/shared`, catálogo de acciones y comprobaciones, plantillas. Cada empresa con Solicitudes recibe su v1; se llena `orders.workflow_version_id`. `status` sigue siendo enum y manda | Foto de la API idéntica, casos, pruebas unitarias del motor con el flujo v1 y la tabla de §5.2 | Bajo |
 | **W2** | Motor en sombra: cada cambio de estado del servicio pregunta también al motor y anota `[Workflow]` si no coincide | Casos 05 a 46 y humo con cero diferencias | Medio |
 | **W3** | El motor manda: acciones, `status` a texto con llave, historial escrito por el motor (sin trigger), idempotencia, `POST /orders/:id/transitions`, marcar requisitos manuales. `PATCH status` se traduce a una acción. E20 y E21 entran aquí | Foto de la API de BIOGER idéntica salvo E20/E21; historial con las mismas filas | Alto |
 | **W4** | El código pregunta por categoría o por acción disponible (§7). La web muestra requisitos, botones y nombres desde los datos | Foto del texto visible de BIOGER igual salvo la lista de requisitos. Caso nuevo: flujo propio en terew con un requisito manual | Medio |
@@ -312,3 +313,23 @@ Lo de Gan Dynamic entra como datos después de W4, o como motor de procesos si r
 8. ¿Cotizan siempre, o a clientes con tarifa acordada los programan directo?
 9. ¿Un mismo cliente puede pedir transporte y alquiler? ¿Son pedidos distintos?
 10. ¿Qué ve el cliente de cada paso, si tiene portal?
+
+## 10. W1 hecho (2026-12-10)
+
+**Qué se hizo:**
+- `packages/shared/src/workflow/`: tipos (`definition.ts`), motor puro (`engine.ts`: `resolveTransition`, `availableActions`, `evaluateCondition`), validador del grafo (`validate.ts`), catálogo de 15 acciones y 12 comprobaciones de solicitudes (`order-catalog.ts`) y la plantilla v1 (`order-templates.ts`, `ORDER_WORKFLOW_CURRENT_TEMPLATE`: 10 etapas, 12 requisitos, 38 salidas, 17 exigencias, 19 condiciones).
+- Migración `20261210120000_w1_flujos_por_empresa`: los 5 enums, las 8 tablas de §4.1 y `orders.workflow_version_id` (nulo hasta W3). `CHECK` de formato y de forma de requisitos; triggers de versión inmutable, de estado de versión, de requisito de la etapa de origen y de versión por defecto al insertar una solicitud. El único `NULLS NOT DISTINCT` de las salidas va en SQL a mano: es la única diferencia que reporta `prisma migrate diff`.
+- `pom/order-workflow/`: `ensureOrderWorkflow` copia la plantilla, publica la v1 y liga las solicitudes de la empresa (SQL directo, sin tocar `updated_at`). Corre al crear una empresa (`afterCreateOrganization`) y, al arrancar la API, para las que no tengan flujo (`OrderWorkflowBootstrap`, que además no deja arrancar si la plantilla no es válida).
+
+**Ajustes frente a §6, que el dueño debe conocer:**
+- Aprobar mora no es un requisito manual: las salidas de `BLOQUEADA` con `mora-confirmada` piden el permiso `wasteRequest:decideCartera` (E20). El flujo v1 de BIOGER no tiene requisitos `MANUAL`; la tabla `order_requirement_checks` queda para otras empresas.
+- `PENDIENTE` → `PROGRAMADA` exige `CLIENTE_VERIFICADO`, como hoy `changeStatus`; "devolver a cotización" exige `PENDIENTE_PROGRAMACION` y `SIN_SERVICIOS`, dos requisitos separados.
+- Todas las empresas reciben la misma plantilla, que reproduce el comportamiento de hoy. La plantilla para empresas nuevas de E18 (cotizar al entrar) espera a W3, cuando el flujo mande: antes, el código y el flujo no coincidirían.
+
+**Pruebas:**
+- `order-workflow-template.spec.ts`, 62 pruebas: plantilla válida; mismos códigos de etapa; desde cada uno de los 10 estados, con y sin Cotización, los mismos destinos manuales que `isManualWasteRequestStatusTarget` y la misma regla de motivo; entrada igual a `resolveEntry` en sus 5 combinaciones; aceptación, revalidación con el ERP, decisión de cartera, inicio de ejecución, cotizar, devolver a cotización y cerrar; E20; error si falta una comprobación; y 6 casos del validador.
+- API: 104 suites, 1272 pruebas en verde (antes 103 y 1210).
+- Foto de la API, vieja (dist de C6.9) en 3012 y nueva en 3002 sobre la misma base ya migrada: 810 respuestas idénticas; dos corridas de la vieja también idénticas entre sí.
+- Casos 05 a 46 contra la API nueva: fallan los mismos que ya fallaban por datos gastados (12, 17, 18, 20, 21, 23, 28, 30, 39 y 43). El 29 encontró una llave sin índice (`workflow_transition_requirements.version_id`); se agregó y pasa 10/10.
+- Caso nuevo `casos/47`: cada empresa con flujo por defecto publicado, ninguna solicitud sin versión ni ligada a otra empresa, la forma del flujo de BIOGER, una empresa nueva creada por la API recibe su flujo, y los triggers (no se cambia una versión publicada, no vuelve a borrador, una salida no exige requisitos de otra etapa): 13/13.
+- Web: build y lint en verde, `routeTree.gen.ts` igual (la web no cambia). Humo con la API en 3000: 6/6.

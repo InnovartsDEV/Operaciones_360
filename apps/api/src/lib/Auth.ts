@@ -18,6 +18,7 @@ import {
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
 import { ensureStandardMeasurementUnits } from './measurement-units';
+import { ensureOrderWorkflow } from '../modules/pom/order-workflow/infrastructure/order-workflow-provisioning';
 import {
   ensureDefaultModules,
   getEnabledModules,
@@ -349,6 +350,7 @@ export function createAuth(
           afterCreateOrganization: async ({ organization: org }) => {
             await ensureStandardMeasurementUnits(prisma, org.id);
             await ensureDefaultModules(prisma, org.id);
+            await ensureOrderWorkflow(prisma, org.id);
           },
           beforeUpdateOrganization: async ({ organization: org, member }) => {
             if (org.nit === undefined) return;

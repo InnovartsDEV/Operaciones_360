@@ -203,6 +203,14 @@ model Organization {
   driverCrewMembers                CrewMember[]
   resourceDocuments                ResourceDocument[]
   orderStatusChanges               OrderStatusChange[]
+  workflows                        Workflow[]
+  workflowVersions                 WorkflowVersion[]
+  workflowStates                   WorkflowState[]
+  workflowStateRequirements        WorkflowStateRequirement[]
+  workflowTransitions              WorkflowTransition[]
+  workflowTransitionRequirements   WorkflowTransitionRequirement[]
+  workflowTransitionConditions     WorkflowTransitionCondition[]
+  orderRequirementChecks           OrderRequirementCheck[]
   transportationCompanies          Carrier[]
   vehicleAssigneds                 VehicleAssignment[]
   forms                            Form[]
@@ -961,12 +969,18 @@ model Order {
   tariffGeneration  ClientTariffGeneration?
   statusChanges     OrderStatusChange[]
 
+  workflowVersionId String?          @map("workflow_version_id") @db.Uuid
+  workflowVersion   WorkflowVersion? @relation(fields: [workflowVersionId], references: [id], onDelete: Restrict)
+  requirementChecks OrderRequirementCheck[]
+
   organization              Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   referencingRouteTemplates RouteTemplate[]   @relation("RouteTemplateReferenceOrder")
   receivingWindows          ReceivingWindow[] @relation("ReceivingWindowOrder")
   referencingTripStops      TripStop[]        @relation("TripStopReferenceOrder")
   tripStops                 TripStop[]        @relation("TripStopOrder")
 
+  @@unique([id, workflowVersionId])
+  @@index([workflowVersionId])
   @@unique([organizationId, folio])
   @@index([organizationId])
   @@index([status])
@@ -2568,6 +2582,8 @@ model OrderStatusChange {
   changedAt       DateTime            @map("changed_at") @db.Timestamptz(3)
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  requirementChecks OrderRequirementCheck[]
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
@@ -2750,4 +2766,228 @@ model TariffWasteDimension {
 
   @@index([treatmentId])
   @@map("tariff_waste_dimensions")
+}
+
+enum WorkflowEntityType {
+  ORDER
+}
+
+enum WorkflowVersionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum WorkflowStateCategory {
+  OPEN
+  BLOCKED
+  QUOTING
+  QUOTED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkflowTrigger {
+  MANUAL
+  CLIENT
+  SYSTEM
+}
+
+enum WorkflowRequirementKind {
+  AUTO
+  MANUAL
+}
+
+model Workflow {
+  id              String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId  String             @map("organization_id") @db.Uuid
+  entityType      WorkflowEntityType @map("entity_type")
+  code            String
+  name            String
+  description     String?
+  isDefault       Boolean            @default(false) @map("is_default")
+  isActive        Boolean            @default(true) @map("is_active")
+  templateCode    String?            @map("template_code")
+  templateVersion Int?               @map("template_version")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  versions     WorkflowVersion[]
+
+  @@unique([organizationId, entityType, code])
+  @@unique([organizationId, entityType], where: raw("is_default"), map: "workflows_default_key")
+  @@map("workflows")
+}
+
+model WorkflowVersion {
+  id                String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String                @map("organization_id") @db.Uuid
+  workflowId        String                @map("workflow_id") @db.Uuid
+  version           Int
+  status            WorkflowVersionStatus @default(DRAFT)
+  publishedAt       DateTime?             @map("published_at") @db.Timestamptz(3)
+  publishedByUserId String?               @map("published_by_user_id") @db.Uuid
+  notes             String?
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization           Organization                    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  workflow               Workflow                        @relation(fields: [workflowId], references: [id], onDelete: Restrict)
+  states                 WorkflowState[]
+  requirements           WorkflowStateRequirement[]
+  transitions            WorkflowTransition[]
+  transitionRequirements WorkflowTransitionRequirement[]
+  orders                 Order[]
+
+  @@unique([workflowId, version])
+  @@unique([workflowId], where: raw("(status = 'PUBLISHED'::\"WorkflowVersionStatus\")"), map: "workflow_versions_published_key")
+  @@index([organizationId])
+  @@map("workflow_versions")
+}
+
+model WorkflowState {
+  id             String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String                @map("organization_id") @db.Uuid
+  versionId      String                @map("version_id") @db.Uuid
+  code           String
+  name           String
+  clientName     String?               @map("client_name")
+  category       WorkflowStateCategory
+  color          String?
+  position       Int                   @db.SmallInt
+  isInitial      Boolean               @default(false) @map("is_initial")
+  isFinal        Boolean               @default(false) @map("is_final")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  version      WorkflowVersion            @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  requirements WorkflowStateRequirement[]
+  outgoing     WorkflowTransition[]       @relation("WorkflowTransitionFrom")
+  incoming     WorkflowTransition[]       @relation("WorkflowTransitionTo")
+
+  @@unique([versionId, code])
+  @@unique([versionId], where: raw("is_initial"), map: "workflow_states_initial_key")
+  @@index([organizationId])
+  @@map("workflow_states")
+}
+
+model WorkflowStateRequirement {
+  id             String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String                  @map("organization_id") @db.Uuid
+  versionId      String                  @map("version_id") @db.Uuid
+  stateCode      String                  @map("state_code")
+  code           String
+  kind           WorkflowRequirementKind
+  checkKey       String?                 @map("check_key")
+  params         Json                    @default("{}")
+  label          String
+  permission     String?
+  position       Int                     @db.SmallInt
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization                    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  version      WorkflowVersion                 @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  state        WorkflowState                   @relation(fields: [versionId, stateCode], references: [versionId, code], onDelete: Cascade)
+  transitions  WorkflowTransitionRequirement[]
+  orderChecks  OrderRequirementCheck[]
+
+  @@unique([versionId, stateCode, code])
+  @@unique([id, versionId])
+  @@index([organizationId])
+  @@map("workflow_state_requirements")
+}
+
+model WorkflowTransition {
+  id             String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  versionId      String          @map("version_id") @db.Uuid
+  fromCode       String?         @map("from_code")
+  action         String
+  toCode         String          @map("to_code")
+  label          String
+  trigger        WorkflowTrigger
+  permission     String?
+  priority       Int             @db.SmallInt
+  requiresReason Boolean         @default(false) @map("requires_reason")
+  allowsLoop     Boolean         @default(false) @map("allows_loop")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization                    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  version      WorkflowVersion                 @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  from         WorkflowState?                  @relation("WorkflowTransitionFrom", fields: [versionId, fromCode], references: [versionId, code], onDelete: Cascade)
+  to           WorkflowState                   @relation("WorkflowTransitionTo", fields: [versionId, toCode], references: [versionId, code], onDelete: Cascade)
+  requirements WorkflowTransitionRequirement[]
+  conditions   WorkflowTransitionCondition[]
+
+  @@unique([id, versionId])
+  @@index([organizationId])
+  @@index([versionId, fromCode, action])
+  @@map("workflow_transitions")
+}
+
+model WorkflowTransitionRequirement {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  versionId      String   @map("version_id") @db.Uuid
+  transitionId   String   @map("transition_id") @db.Uuid
+  requirementId  String   @map("requirement_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  version      WorkflowVersion          @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  transition   WorkflowTransition       @relation(fields: [transitionId, versionId], references: [id, versionId], onDelete: Cascade)
+  requirement  WorkflowStateRequirement @relation(fields: [requirementId, versionId], references: [id, versionId], onDelete: Cascade)
+
+  @@unique([transitionId, requirementId])
+  @@index([organizationId])
+  @@index([versionId])
+  @@index([requirementId, versionId])
+  @@map("workflow_transition_requirements")
+}
+
+model WorkflowTransitionCondition {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  transitionId   String   @map("transition_id") @db.Uuid
+  checkKey       String   @map("check_key")
+  params         Json     @default("{}")
+  negate         Boolean  @default(false)
+  position       Int      @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  transition   WorkflowTransition @relation(fields: [transitionId], references: [id], onDelete: Cascade)
+
+  @@unique([transitionId, position])
+  @@index([organizationId])
+  @@map("workflow_transition_conditions")
+}
+
+model OrderRequirementCheck {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  orderId            String    @map("order_id") @db.Uuid
+  workflowVersionId  String    @map("workflow_version_id") @db.Uuid
+  requirementId      String    @map("requirement_id") @db.Uuid
+  stageEntryChangeId String    @map("stage_entry_change_id") @db.Uuid
+  checkedByUserId    String    @map("checked_by_user_id") @db.Uuid
+  checkedAt          DateTime  @default(now()) @map("checked_at") @db.Timestamptz(3)
+  note               String?
+  revokedAt          DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedByUserId    String?   @map("revoked_by_user_id") @db.Uuid
+
+  organization     Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  order            Order                    @relation(fields: [orderId, workflowVersionId], references: [id, workflowVersionId], onDelete: Cascade)
+  requirement      WorkflowStateRequirement @relation(fields: [requirementId, workflowVersionId], references: [id, versionId], onDelete: Restrict)
+  stageEntryChange OrderStatusChange        @relation(fields: [stageEntryChangeId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, requirementId, stageEntryChangeId], where: raw("(revoked_at IS NULL)"), map: "order_requirement_checks_active_key")
+  @@index([organizationId])
+  @@index([orderId, workflowVersionId])
+  @@index([requirementId, workflowVersionId])
+  @@index([stageEntryChangeId])
+  @@map("order_requirement_checks")
 }

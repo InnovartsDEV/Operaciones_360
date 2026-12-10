@@ -1,0 +1,94 @@
+export const WORKFLOW_ENTITY_TYPES = ['ORDER'] as const;
+export type WorkflowEntityType = (typeof WORKFLOW_ENTITY_TYPES)[number];
+
+export const WORKFLOW_VERSION_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
+export type WorkflowVersionStatus = (typeof WORKFLOW_VERSION_STATUSES)[number];
+
+export const WORKFLOW_STATE_CATEGORIES = [
+    'OPEN',
+    'BLOCKED',
+    'QUOTING',
+    'QUOTED',
+    'SCHEDULED',
+    'IN_PROGRESS',
+    'COMPLETED',
+    'CANCELLED',
+] as const;
+export type WorkflowStateCategory = (typeof WORKFLOW_STATE_CATEGORIES)[number];
+
+export const WORKFLOW_TRIGGERS = ['MANUAL', 'CLIENT', 'SYSTEM'] as const;
+export type WorkflowTrigger = (typeof WORKFLOW_TRIGGERS)[number];
+
+export const WORKFLOW_REQUIREMENT_KINDS = ['AUTO', 'MANUAL'] as const;
+export type WorkflowRequirementKind = (typeof WORKFLOW_REQUIREMENT_KINDS)[number];
+
+export const WORKFLOW_CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,49}$/;
+
+export const MODULE_ENABLED_CHECK = 'modulo-activo';
+
+export type WorkflowParams = Readonly<Record<string, string | number | boolean>>;
+
+export type WorkflowCondition = {
+    readonly check: string;
+    readonly params?: WorkflowParams;
+    readonly negate?: boolean;
+};
+
+export type WorkflowRequirement = {
+    readonly code: string;
+    readonly kind: WorkflowRequirementKind;
+    readonly label: string;
+    readonly check?: string;
+    readonly params?: WorkflowParams;
+    readonly permission?: string;
+};
+
+export type WorkflowState = {
+    readonly code: string;
+    readonly name: string;
+    readonly category: WorkflowStateCategory;
+    readonly clientName?: string | null;
+    readonly color?: string | null;
+    readonly isInitial?: boolean;
+    readonly isFinal?: boolean;
+    readonly requirements?: readonly WorkflowRequirement[];
+};
+
+export type WorkflowTransition = {
+    readonly from: string | null;
+    readonly action: string;
+    readonly to: string;
+    readonly label: string;
+    readonly trigger: WorkflowTrigger;
+    readonly priority: number;
+    readonly permission?: string | null;
+    readonly requires?: readonly string[];
+    readonly when?: readonly WorkflowCondition[];
+    readonly requiresReason?: boolean;
+    readonly allowsLoop?: boolean;
+};
+
+export type WorkflowDefinition = {
+    readonly entityType: WorkflowEntityType;
+    readonly code: string;
+    readonly name: string;
+    readonly states: readonly WorkflowState[];
+    readonly transitions: readonly WorkflowTransition[];
+};
+
+export type WorkflowActionSpec = {
+    readonly label: string;
+    readonly triggers: readonly WorkflowTrigger[];
+    readonly dedicated: boolean;
+};
+
+export type WorkflowCheckSpec = {
+    readonly label: string;
+    readonly params?: readonly string[];
+};
+
+export type WorkflowCatalog = {
+    readonly actions: Readonly<Record<string, WorkflowActionSpec>>;
+    readonly checks: Readonly<Record<string, WorkflowCheckSpec>>;
+    readonly modules: readonly string[];
+};

@@ -44,6 +44,7 @@ import { WasteDisposalSiteLinksModule } from './modules/waste/disposal-site-link
 import { WasteSchedulingModule } from './modules/waste/scheduling-adapters/waste-scheduling.module';
 import { WasteGeneratorsModule } from './modules/waste/generators/waste-generators.module';
 import { WasteRequestsModule } from './modules/pom/waste-requests/waste-requests.module';
+import { OrderWorkflowModule } from './modules/pom/order-workflow/order-workflow.module';
 import { ClientPortalModule } from './modules/pom/client-portal/client-portal.module';
 import { DeliveryProposalsModule } from './modules/yms/delivery-proposals/delivery-proposals.module';
 import { SystemSettingsModule } from './modules/core/system-settings/system-settings.module';
@@ -111,6 +112,7 @@ import { OrganizationScopeInterceptor } from './common/organization-scope/organi
     SchedulingIntegrationModule,
     RouteSchedulingModule,
     WasteRequestsModule,
+    OrderWorkflowModule,
     ClientPortalModule,
     DeliveryProposalsModule,
     SystemSettingsModule,
