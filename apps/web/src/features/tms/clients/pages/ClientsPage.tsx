@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { Client, Member } from '@repo/shared';
+import type { Client } from '@repo/shared';
 import { Plus, Pencil, AlertCircle, Tag, Send, Mail, Truck, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
@@ -170,16 +170,6 @@ export function ClientsPage() {
         [facets],
     );
 
-    const { data: members } = useQuery({
-        queryKey: ['members'],
-        queryFn: () => apiClient.get<Member[]>('/api/members'),
-    });
-
-    const memberNameById = useMemo(
-        () => new Map((members ?? []).map((member) => [member.id, member.user.name])),
-        [members],
-    );
-
     const [editingClient, setEditingClient] = useState<Client | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
@@ -262,22 +252,6 @@ export function ClientsPage() {
                 cell: ({ row }) => (
                     <TruncatedText value={row.original.name} width="max-w-55" />
                 ),
-            },
-            {
-                accessorKey: 'idAssignedMember',
-                header: 'Miembro asignado',
-                cell: ({ row }) => {
-                    const name = row.original.idAssignedMember
-                        ? (memberNameById.get(row.original.idAssignedMember) ?? '—')
-                        : '—';
-                    return (
-                        <TruncatedText
-                            value={name}
-                            width="max-w-45"
-                            className="text-muted-foreground"
-                        />
-                    );
-                },
             },
             {
                 id: 'siesaVerified',
@@ -441,7 +415,7 @@ export function ClientsPage() {
                 ),
             },
         ];
-    }, [can, clientExtensions, memberNameById, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
+    }, [can, clientExtensions, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
@@ -498,7 +472,6 @@ export function ClientsPage() {
                 <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
                     <ClientForm
                         client={editingClient ?? undefined}
-                        members={members}
                         onDone={() => setShowForm(false)}
                     />
                 </ResponsiveDialogContent>

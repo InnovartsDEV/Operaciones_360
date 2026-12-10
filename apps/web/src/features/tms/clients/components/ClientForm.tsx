@@ -6,7 +6,6 @@ import {
     isValidClientDocument,
     type Client,
     type CreateClient,
-    type Member,
 } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,7 +16,6 @@ import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { useHasModule } from '../../../../lib/permissions';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { OnlineButton } from '@/components/OnlineButton';
@@ -96,11 +94,9 @@ function toForm(client: Client): CreateClient {
 
 export function ClientForm({
     client,
-    members,
     onDone,
 }: {
     client?: Client;
-    members?: Member[];
     onDone: () => void;
 }) {
     const weighingEnabled = useHasModule('WEIGHING');
@@ -339,27 +335,6 @@ export function ClientForm({
                                 value={form.validationType}
                                 onChange={(e) => setForm({ ...form, validationType: Number(e.target.value) })}
                             />
-                        </div>
-                        <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="client-assigned-member">Miembro asignado</Label>
-                            <Select
-                                value={form.idAssignedMember ?? '__none__'}
-                                onValueChange={(value) =>
-                                    setForm({ ...form, idAssignedMember: value === '__none__' ? null : value })
-                                }
-                            >
-                                <SelectTrigger id="client-assigned-member" className="w-full">
-                                    <SelectValue placeholder="Selecciona un miembro" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="__none__">Sin asignar</SelectItem>
-                                    {members?.map((member) => (
-                                        <SelectItem key={member.id} value={member.id}>
-                                            {member.user.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
                         </div>
                     </div>
                 </section>
