@@ -40,7 +40,7 @@ export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
     EN_EJECUCION: ['CERRADA'],
     PENDIENTE_CREACION_SIESA: ['CERRADA', 'RECHAZADA'],
     RECHAZADA_CLIENTE: ['PENDIENTE_COTIZACION', 'RECHAZADA'],
-    CERRADA: [],
+    CERRADA: ['PENDIENTE_COTIZACION'],
     RECHAZADA: [],
 };
 
@@ -72,6 +72,10 @@ export function isManualWasteRequestStatusTarget(
     options: WasteRequestStatusOptions = {},
 ): boolean {
     return wasteRequestStatusTransitions(from, options).includes(to) && !WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to);
+}
+
+export function canReopenWasteRequest(services: { status: string }[]): boolean {
+    return services.every((service) => service.status === 'CANCELADO');
 }
 
 export function canChangeWasteRequestStatus(

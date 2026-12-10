@@ -2,7 +2,7 @@ import { formatDate } from '@/lib/date-time';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ColumnDef, RowSelectionState, VisibilityState } from '@tanstack/react-table';
-import { scheduledVehicleCount, canChangeWasteRequestStatus, isWasteRequestInProgress, type WasteRequest } from '@repo/shared';
+import { scheduledVehicleCount, canChangeWasteRequestStatus, canReopenWasteRequest, isWasteRequestInProgress, type WasteRequest } from '@repo/shared';
 import { CheckCircle2, Columns3, CalendarCheck, Eye, Pencil, UserRound, ListChecks } from 'lucide-react';
 import { useHasModule, usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
@@ -71,7 +71,9 @@ export function WasteRequestsTable({
         ((role?.split(',').includes('admin') ?? false) || wr.assignedMember?.id === memberId);
 
     const canChangeStatus = (wr: WasteRequest) =>
-        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wr.status, { quotesEnabled });
+        can('wasteRequest', 'update') &&
+        canChangeWasteRequestStatus(wr.status, { quotesEnabled }) &&
+        (wr.status !== 'CERRADA' || (can('wasteRequest', 'reopen') && canReopenWasteRequest(wr.services)));
 
     const canConfirmScheduling = (wr: WasteRequest) =>
         isWasteRequestInProgress(wr.status) &&

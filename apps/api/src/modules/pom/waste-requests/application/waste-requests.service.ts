@@ -31,6 +31,7 @@ import {
   RUT_REQUIRED_MESSAGE,
   isManualWasteRequestStatusTarget,
   statusAfterReview,
+  canReopenWasteRequest,
   isWasteRequestInProgress,
   clientContactEmail,
   MeasurementUnitConversionError,
@@ -2890,6 +2891,26 @@ export class WasteRequestsService {
       );
     }
 
+    const reopening = wasteRequest.status === 'CERRADA';
+    if (reopening) {
+      if (
+        !(await this.memberHasPermission(
+          organizationId,
+          actorUserId,
+          'wasteRequest:reopen',
+        ))
+      ) {
+        throw new ForbiddenException(
+          'No tienes permiso para reabrir solicitudes cerradas.',
+        );
+      }
+      if (!canReopenWasteRequest(wasteRequest.services)) {
+        throw new BadRequestException(
+          'La solicitud ya tuvo servicios programados o ejecutados; no se puede reabrir.',
+        );
+      }
+    }
+
     const toScheduling = dto.status === 'PROGRAMADA';
     if (toScheduling && !wasteRequest.clientSiesaVerified) {
       throw new BadRequestException(
@@ -2921,7 +2942,7 @@ export class WasteRequestsService {
       statusChangedBy: actorUserId,
       ...(approvingOverdueCartera ? { carteraOverdueApproved: true } : {}),
       ...(toScheduling ? { pendienteDeProgramacion: true } : {}),
-      ...(backToQuote ? { pendienteDeProgramacion: false } : {}),
+      ...(backToQuote || reopening ? { pendienteDeProgramacion: false } : {}),
     });
 
     return updated;
