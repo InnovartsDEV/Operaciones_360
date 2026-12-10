@@ -1346,7 +1346,8 @@ export class WasteRequestsService {
       ...aggregate,
       requestedKg: totalRequestedKg(items),
       items,
-      carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
+      carteraHasOverdue:
+        cartera.found && !cartera.checkFailed ? cartera.hasOverdue : null,
       carteraCheckFailed: cartera.checkFailed,
       carteraCheckedAt: new Date(),
       draftId,

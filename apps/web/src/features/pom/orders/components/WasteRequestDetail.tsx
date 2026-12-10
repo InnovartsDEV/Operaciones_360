@@ -856,10 +856,16 @@ export function WasteRequestDetail({
                                                               <Badge variant="outline">Al día</Badge>
                                                           )}
                                                       </div>
-                                                      {wasteRequest.clientSiesaVerified && carteraFailed && wasteRequest.carteraHasOverdue !== null && (
+                                                      {wasteRequest.clientSiesaVerified && carteraFailed && (
                                                           <DetailRow
                                                               label="Último dato válido"
-                                                              value={wasteRequest.carteraHasOverdue ? 'Vencida' : 'Al día'}
+                                                              value={
+                                                                  wasteRequest.carteraHasOverdue === null
+                                                                      ? 'Sin verificar'
+                                                                      : wasteRequest.carteraHasOverdue
+                                                                        ? 'Vencida'
+                                                                        : 'Al día'
+                                                              }
                                                           />
                                                       )}
                                                       <DetailRow
