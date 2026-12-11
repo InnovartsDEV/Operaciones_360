@@ -45,13 +45,14 @@ async function fetchOnce(url, init) {
   }
 }
 
-export async function call(session, method, path, body) {
+export async function call(session, method, path, body, { headers = {} } = {}) {
   const res = await fetchOnce(`${API}/${path}`, {
     method,
     headers: {
       'content-type': 'application/json',
       origin: 'http://localhost:5173',
       ...(session?.cookie ? { cookie: session.cookie } : {}),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -87,6 +88,17 @@ export function sql(query) {
     { cwd: ROOT, encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
   );
   return out.trim().split('\n').filter(Boolean).map((l) => l.split('|'));
+}
+
+/** Cambia el estado de una solicitud por SQL y deja su fila en el historial (desde W3a no hay trigger). */
+export function setOrderStatus(orderId, status, extraSet = '') {
+  const extra = extraSet.trim() ? `, ${extraSet.trim()}` : '';
+  return sql(`with old as (select id, status, organization_id, workflow_version_id from orders where id = '${orderId}' for update),
+    upd as (update orders o set status = '${status}'${extra} from old where o.id = old.id
+            returning o.id, o.status_reason, o.status_changed_by)
+    insert into order_status_changes (organization_id, order_id, workflow_version_id, from_status, to_status, reason, changed_by_user_id, changed_at)
+    select old.organization_id, old.id, old.workflow_version_id, old.status, '${status}', upd.status_reason, upd.status_changed_by, now()
+    from old join upd on upd.id = old.id where old.status is distinct from '${status}'`);
 }
 
 // Desde D6.2b tarifa_residuo y tarifa_vehiculo no existen: estas expresiones devuelven la tabla vieja si

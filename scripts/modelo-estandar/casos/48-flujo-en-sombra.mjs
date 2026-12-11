@@ -3,7 +3,7 @@
 // debe haber dejado un "[Workflow] ok" y no debe haber diferencias, salvo las marcadas como esperadas (E20).
 // Correrlo al final de los casos, con API_LOG apuntando al log de la API que los atendió.
 import { readFileSync, existsSync } from 'node:fs';
-import { login, call, sql, ORG, ADMIN } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, setOrderStatus } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -23,7 +23,7 @@ check('Hay una solicitud programada de un cliente verificado para la prueba', !!
 
 if (orderId) {
   try {
-    sql(`update orders set status = 'PENDIENTE_CREACION_SIESA' where id = '${orderId}'`);
+    setOrderStatus(orderId, 'PENDIENTE_CREACION_SIESA');
     const off = await call(bioger, 'PUT', `admin/organizations/${ORG}/modules`, {
       modules: original.filter((module) => module !== 'CREDIT_CHECK'),
     });
@@ -36,8 +36,8 @@ if (orderId) {
     );
   } finally {
     await call(bioger, 'PUT', `admin/organizations/${ORG}/modules`, { modules: original });
-    sql(`update orders set status = 'PROGRAMADA', pendiente_de_programacion = ${pending === 't'},
-         status_reason = nullif('${reason.replaceAll("'", "''")}', '') where id = '${orderId}'`);
+    setOrderStatus(orderId, 'PROGRAMADA', `pendiente_de_programacion = ${pending === 't'},
+         status_reason = nullif('${reason.replaceAll("'", "''")}', '')`);
   }
   const restored = (await call(bioger, 'GET', 'organization/modules')).data.modules;
   check('BIOGER recupera sus servicios', JSON.stringify(restored) === JSON.stringify(original));
@@ -55,7 +55,7 @@ const [quotedId, quotedReason, quotedPending, hadQuote, respondedAt] = quoted ??
 check('Hay una solicitud programada del cliente del portal para la prueba', !!quotedId);
 if (quotedId) {
   try {
-    sql(`update orders set status = 'COTIZADA' where id = '${quotedId}'`);
+    setOrderStatus(quotedId, 'COTIZADA');
     const portal = await login(PORTAL.email, PORTAL.password);
     const rejected = await call(portal, 'POST', `customer-portal/waste-requests/${quotedId}/respond`, {
       decision: 'RECHAZADA_CLIENTE',
@@ -67,8 +67,8 @@ if (quotedId) {
       `${rejected.status} ${rejected.data?.status ?? JSON.stringify(rejected.body?.message ?? '')}`,
     );
   } finally {
-    sql(`update orders set status = 'PROGRAMADA', pendiente_de_programacion = ${quotedPending === 't'},
-         status_reason = nullif('${quotedReason.replaceAll("'", "''")}', '') where id = '${quotedId}'`);
+    setOrderStatus(quotedId, 'PROGRAMADA', `pendiente_de_programacion = ${quotedPending === 't'},
+         status_reason = nullif('${quotedReason.replaceAll("'", "''")}', '')`);
     if (hadQuote === '0') sql(`delete from order_quotes where order_id = '${quotedId}'`);
     else sql(`update order_quotes set responded_at = ${respondedAt ? `'${respondedAt}'::timestamptz` : 'null'} where order_id = '${quotedId}'`);
   }

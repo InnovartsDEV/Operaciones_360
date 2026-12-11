@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { WasteRequestStatus } from '@prisma/client';
+import type { WasteRequestStatus } from '@repo/shared';
 import type {
   AiTool,
   AiToolCollection,

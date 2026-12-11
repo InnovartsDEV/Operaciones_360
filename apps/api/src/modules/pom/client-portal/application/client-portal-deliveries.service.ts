@@ -32,6 +32,7 @@ import {
   CARTERA_CHECK_PORT,
   type CarteraCheckPort,
 } from '../../waste-requests/domain/ports/cartera-check.port';
+import { asOrderStatus } from '../../waste-requests/domain/entities/waste-request.entity';
 
 const ELIGIBLE_STATUSES = ELIGIBLE_REFERENCE_STATUSES;
 
@@ -121,7 +122,7 @@ export class ClientPortalDeliveriesService {
       return {
         wasteRequestId: request.id,
         folio: request.folio,
-        status: request.status,
+        status: asOrderStatus(request.status),
         contractStartDate: request.contract?.contractStartDate
           ? isoDate(request.contract.contractStartDate)
           : null,

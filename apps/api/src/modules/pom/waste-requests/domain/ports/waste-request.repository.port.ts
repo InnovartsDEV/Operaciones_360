@@ -1,4 +1,5 @@
-import type { WasteRequestChannel, WasteRequestStatus } from '@prisma/client';
+import type { WasteRequestChannel } from '@prisma/client';
+import type { WasteRequestStatus } from '@repo/shared';
 import type {
   ContractVehicle,
   CreateWasteRequest,
@@ -92,6 +93,8 @@ export type WasteRequestStatusUpdate = {
   quoteRespondedAt?: Date | null;
   deliveryPrincipalVehicleId?: string | null;
   deliveryDate?: Date | null;
+  expectedStatus?: WasteRequestStatus;
+  idempotencyKey?: string;
 };
 
 export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {

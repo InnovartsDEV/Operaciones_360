@@ -583,19 +583,19 @@ enum LocationKind {
 }
 
 model Location {
-  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  kind           LocationKind @default(FACILITY)
-  clientId       String?      @map("client_id") @db.Uuid
-  code           String
-  name           String
-  address        String?
-  city           String?
-  department     String?
-  schedule       String?
-  capacity       Int?
-  lat            Float?       @map("lat")
-  lng            Float?       @map("lng")
+  id                         String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId             String       @map("organization_id") @db.Uuid
+  kind                       LocationKind @default(FACILITY)
+  clientId                   String?      @map("client_id") @db.Uuid
+  code                       String
+  name                       String
+  address                    String?
+  city                       String?
+  department                 String?
+  schedule                   String?
+  capacity                   Int?
+  lat                        Float?       @map("lat")
+  lng                        Float?       @map("lng")
   active                     Boolean      @default(true)
   requiresUnloadConfirmation Boolean      @default(true) @map("requires_unload_confirmation")
   deletedAt                  DateTime?    @map("deleted_at") @db.Timestamptz(3)
@@ -892,25 +892,12 @@ enum ClientCreditStudyStatus {
   RECHAZADO
 }
 
-enum WasteRequestStatus {
-  PENDIENTE
-  BLOQUEADA
-  PENDIENTE_COTIZACION
-  COTIZADA
-  PROGRAMADA
-  EN_EJECUCION
-  PENDIENTE_CREACION_SIESA
-  RECHAZADA_CLIENTE
-  CERRADA
-  RECHAZADA
-}
-
 model Order {
   id             String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String              @map("organization_id") @db.Uuid
   folio          String
   channel        WasteRequestChannel
-  status         WasteRequestStatus
+  status         String
 
   requesterDocumentTypeId String    @map("requester_document_type_id") @db.Uuid
   requesterDocumentType   Parameter @relation("OrderRequesterDocumentType", fields: [requesterDocumentTypeId], references: [id], onDelete: Restrict)
@@ -970,8 +957,9 @@ model Order {
   tariffGeneration  ClientTariffGeneration?
   statusChanges     OrderStatusChange[]
 
-  workflowVersionId String?          @map("workflow_version_id") @db.Uuid
-  workflowVersion   WorkflowVersion? @relation(fields: [workflowVersionId], references: [id], onDelete: Restrict)
+  workflowVersionId String                  @map("workflow_version_id") @db.Uuid
+  workflowVersion   WorkflowVersion         @relation(fields: [workflowVersionId], references: [id], onDelete: Restrict)
+  workflowState     WorkflowState           @relation(fields: [workflowVersionId, status], references: [versionId, code], onDelete: Restrict, onUpdate: Restrict)
   requirementChecks OrderRequirementCheck[]
 
   organization              Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -981,8 +969,8 @@ model Order {
   tripStops                 TripStop[]        @relation("TripStopOrder")
 
   @@unique([id, workflowVersionId])
-  @@index([workflowVersionId])
   @@unique([organizationId, folio])
+  @@index([workflowVersionId, status])
   @@index([organizationId])
   @@index([status])
   @@index([clientId])
@@ -2574,21 +2562,30 @@ model OrderLineWaste {
 }
 
 model OrderStatusChange {
-  id              String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId  String              @map("organization_id") @db.Uuid
-  orderId         String              @map("order_id") @db.Uuid
-  fromStatus      WasteRequestStatus? @map("from_status")
-  toStatus        WasteRequestStatus  @map("to_status")
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  orderId         String   @map("order_id") @db.Uuid
+  fromStatus      String?  @map("from_status")
+  toStatus        String   @map("to_status")
   reason          String?
-  changedByUserId String?             @map("changed_by_user_id") @db.Uuid
-  changedAt       DateTime            @map("changed_at") @db.Timestamptz(3)
-  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  changedByUserId String?  @map("changed_by_user_id") @db.Uuid
+  changedAt       DateTime @map("changed_at") @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workflowVersionId    String           @map("workflow_version_id") @db.Uuid
+  action               String?
+  trigger              WorkflowTrigger?
+  idempotencyKey       String?          @map("idempotency_key")
+  requirementsSnapshot Json?            @map("requirements_snapshot")
 
   requirementChecks OrderRequirementCheck[]
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  order           Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  workflowVersion WorkflowVersion @relation(fields: [workflowVersionId], references: [id], onDelete: Restrict)
 
+  @@unique([orderId, idempotencyKey])
+  @@index([workflowVersionId])
   @@index([orderId, changedAt])
   @@index([organizationId])
   @@map("order_status_changes")
@@ -2843,6 +2840,7 @@ model WorkflowVersion {
   transitions            WorkflowTransition[]
   transitionRequirements WorkflowTransitionRequirement[]
   orders                 Order[]
+  statusChanges          OrderStatusChange[]
 
   @@unique([workflowId, version])
   @@unique([workflowId], where: raw("(status = 'PUBLISHED'::\"WorkflowVersionStatus\")"), map: "workflow_versions_published_key")
@@ -2869,6 +2867,7 @@ model WorkflowState {
   requirements WorkflowStateRequirement[]
   outgoing     WorkflowTransition[]       @relation("WorkflowTransitionFrom")
   incoming     WorkflowTransition[]       @relation("WorkflowTransitionTo")
+  orders       Order[]
 
   @@unique([versionId, code])
   @@unique([versionId], where: raw("is_initial"), map: "workflow_states_initial_key")

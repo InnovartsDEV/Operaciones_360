@@ -6,7 +6,7 @@
 // restaurada).
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { login, call, sql, ROOT, ORG, ADMIN, CLIENTE_TARIFA_GENERACION, CLIENTE_TARIFA_VERSION } from './lib.mjs';
+import { login, call, sql, ROOT, ORG, ADMIN, CLIENTE_TARIFA_GENERACION, CLIENTE_TARIFA_VERSION, setOrderStatus } from './lib.mjs';
 
 const label = process.argv[2] ?? 'actual';
 const results = [];
@@ -29,7 +29,7 @@ sql(`update order_lines set tariff_value = ${negotiated} where order_id = '${ord
 sql(`update order_transports set vehicle_tariff_value = ${negotiatedVehicle} where order_id = '${orderId}'`);
 sql(`insert into order_quotes (order_id, value, updated_at) values ('${orderId}', ${negotiatedVehicle}, now())
   on conflict (order_id) do update set value = excluded.value, responded_at = null, updated_at = now()`);
-sql(`update orders set status = 'COTIZADA', status_changed_at = now() where id = '${orderId}'`);
+setOrderStatus(orderId, 'COTIZADA', `status_changed_at = now()`);
 
 const portal = await login(PORTAL.email, PORTAL.password);
 const accepted = await call(portal, 'POST', `customer-portal/waste-requests/${orderId}/respond`, { decision: 'ACEPTADA_CLIENTE' });

@@ -1,9 +1,11 @@
-import type { GeneratorRef } from '@repo/shared';
+import type { GeneratorRef, WasteRequestStatus } from '@repo/shared';
 import type {
   WasteRequestChannel,
   WasteRequestPaymentTerms,
-  WasteRequestStatus,
 } from '@prisma/client';
+
+export const asOrderStatus = (status: string): WasteRequestStatus =>
+  status as WasteRequestStatus;
 import type {
   ContractVehicle,
   DeliveryProposal,

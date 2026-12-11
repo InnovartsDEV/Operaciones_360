@@ -42,7 +42,7 @@ check(
   'Ninguna solicitud ligada al flujo de otra empresa',
   one(`select count(*) from orders o join workflow_versions v on v.id = o.workflow_version_id where v.organization_id <> o.organization_id`) === '0',
 );
-check('BIOGER: 10 etapas, 12 requisitos, 38 salidas, 17 exigencias, 19 condiciones', shape(ORG) === '10,12,38,17,19', shape(ORG));
+check('BIOGER: 10 etapas, 13 requisitos, 39 salidas, 18 exigencias, 20 condiciones', shape(ORG) === '10,13,39,18,20', shape(ORG));
 check(
   'BIOGER: las etapas tienen los códigos de los estados de hoy',
   one(`select string_agg(code, ',' order by code) from workflow_states where organization_id = '${ORG}'`) ===
@@ -58,7 +58,7 @@ const org = await call(bioger, 'POST', 'auth/organization/create', {
 const newOrgId = org.body?.id;
 check('Crear empresa nueva', org.ok && !!newOrgId, org.ok ? '' : JSON.stringify(org.body).slice(0, 200));
 if (newOrgId) {
-  check('La empresa nueva recibe su flujo al crearse', shape(newOrgId) === '10,12,38,17,19', shape(newOrgId));
+  check('La empresa nueva recibe su flujo al crearse', shape(newOrgId) === '10,13,39,18,20', shape(newOrgId));
   check(
     'El flujo de la empresa nueva es suyo (no comparte filas con BIOGER)',
     one(`select count(*) from workflow_versions v join workflows w on w.id = v.workflow_id

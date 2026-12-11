@@ -1,7 +1,7 @@
 // Flujo de estados de una solicitud sin WASTE, de punta a punta, con lugar de entrega como destino de la programación
 // y edición rechazada cuando la copia del formulario quedó vieja. Apaga WASTE en BIOGER y lo restaura al final.
 // Llegar a COTIZADA exige el motor de plantillas: si no responde, se pone COTIZADA por SQL (como casos/23).
-import { login, call, sql, ORG, ADMIN, day, API } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, day, API, setOrderStatus } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -129,7 +129,7 @@ try {
   } else {
     sql(`insert into order_quotes (order_id, value, updated_at) values ('${orderId}', 150000, now())
       on conflict (order_id) do update set value = excluded.value, responded_at = null, updated_at = now()`);
-    sql(`update orders set status = 'COTIZADA', status_changed_at = now() where id = '${orderId}'`);
+    setOrderStatus(orderId, 'COTIZADA', `status_changed_at = now()`);
     check('4. COTIZADA puesta por SQL (motor de plantillas apagado)', (await statusOf()).status === 'COTIZADA');
   }
 

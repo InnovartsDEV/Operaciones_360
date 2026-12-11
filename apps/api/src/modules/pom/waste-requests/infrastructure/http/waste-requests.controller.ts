@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -619,12 +620,14 @@ export class WasteRequestsController {
     @Session() session: UserSession,
     @Param('id') id: string,
     @Body() dto: UpdateWasteRequestStatusDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.wasteRequestsService.changeStatus(
       id,
       session.session.activeOrganizationId!,
       dto,
       session.user.id,
+      idempotencyKey,
     );
   }
 

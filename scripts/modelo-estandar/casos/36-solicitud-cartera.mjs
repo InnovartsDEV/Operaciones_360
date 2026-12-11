@@ -1,4 +1,4 @@
-import { login, call, sql, ORG, ADMIN } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, setOrderStatus } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -19,7 +19,7 @@ const [[orderId]] = sql(`select o.id from orders o join clients c on c.id = o.cl
   where o.organization_id = '${ORG}' and o.deleted_at is null and o.status in ('PENDIENTE', 'PENDIENTE_COTIZACION', 'BLOQUEADA') and c.siesa_verified
   order by o.created_at limit 1`);
 const [[before]] = sql(`select status from orders where id = '${orderId}'`);
-sql(`update orders set status = 'BLOQUEADA' where id = '${orderId}'`);
+setOrderStatus(orderId, 'BLOQUEADA');
 sql(`insert into order_credit_checks (order_id, has_overdue, check_failed, checked_at, updated_at) values ('${orderId}', true, false, now(), now())
   on conflict (order_id) do update set has_overdue = true, check_failed = false, overdue_approved = false, updated_at = now()`);
 const blocked = await call(bioger, 'GET', `orders/${orderId}`);
@@ -28,7 +28,7 @@ check('La API lee la deuda desde order_credit_checks', blocked.ok && blocked.dat
 const approved = await call(bioger, 'PATCH', `orders/${orderId}/cartera-decision`, { decision: 'APROBAR', reason: 'Prueba S4' });
 const [[status, flag]] = sql(`select o.status, c.overdue_approved from orders o join order_credit_checks c on c.order_id = o.id where o.id = '${orderId}'`);
 check('Aprobar la deuda pasa a cotizar y lo registra en la revisión', approved.ok && status === 'PENDIENTE_COTIZACION' && flag === 't' && approved.data.carteraOverdueApproved === true, `${approved.status} ${status} ${flag} ${approved.ok ? '' : JSON.stringify(approved.body?.message)}`);
-sql(`update orders set status = '${before}' where id = '${orderId}'`);
+setOrderStatus(orderId, before);
 
 const [[none] = []] = sql(`select o.id from orders o where o.organization_id = '${ORG}' and o.deleted_at is null and not exists (select 1 from order_credit_checks c where c.order_id = o.id) limit 1`);
 if (none) {

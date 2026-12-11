@@ -8,6 +8,7 @@ import {
   type WasteRequestStatus,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { recordOrderStatusChange } from '../../order-workflow/infrastructure/order-status-history';
 import { AuditLogService } from '../../../core/audit/application/audit-log.service';
 import {
   computeProgress,
@@ -101,6 +102,7 @@ export class WasteRequestProgressService {
         id: true,
         folio: true,
         status: true,
+        workflowVersionId: true,
         pendienteDeProgramacion: true,
         closeSuggestedAt: true,
         overageNotifiedAt: true,
@@ -138,11 +140,17 @@ export class WasteRequestProgressService {
     const now = new Date();
     const notified = new Set(decision.notify);
     const startsExecution = decision.nextStatus === 'EN_EJECUCION';
+    const executionReason =
+      context.ticketNumber !== null && context.ticketNumber !== undefined
+        ? `En ejecución: primer pesaje finalizado (tiquete N.º ${context.ticketNumber})`
+        : 'En ejecución: primer pesaje finalizado';
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.order.updateMany({
         where: {
           id: wasteRequestId,
-          status: { in: WASTE_REQUEST_IN_PROGRESS_STATUSES },
+          status: startsExecution
+            ? request.status
+            : { in: WASTE_REQUEST_IN_PROGRESS_STATUSES },
         },
         data: {
           deliveredKg: progress.deliveredKg,
@@ -158,11 +166,7 @@ export class WasteRequestProgressService {
           ...(startsExecution
             ? {
                 status: 'EN_EJECUCION' as const,
-                statusReason:
-                  context.ticketNumber !== null &&
-                  context.ticketNumber !== undefined
-                    ? `En ejecución: primer pesaje finalizado (tiquete N.º ${context.ticketNumber})`
-                    : 'En ejecución: primer pesaje finalizado',
+                statusReason: executionReason,
                 statusChangedAt: now,
                 statusChangedBy: null,
               }
@@ -170,6 +174,18 @@ export class WasteRequestProgressService {
         },
       });
       if (result.count === 0) return false;
+      if (startsExecution) {
+        await recordOrderStatusChange(tx, {
+          organizationId,
+          orderId: wasteRequestId,
+          workflowVersionId: request.workflowVersionId,
+          from: request.status,
+          to: 'EN_EJECUCION',
+          reason: executionReason,
+          changedByUserId: null,
+          changedAt: now,
+        });
+      }
       for (const item of progress.items) {
         await tx.orderLine.update({
           where: { id: item.itemId },

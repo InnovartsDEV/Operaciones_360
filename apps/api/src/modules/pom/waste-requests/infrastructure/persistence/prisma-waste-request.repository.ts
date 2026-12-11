@@ -60,7 +60,6 @@ import {
   Prisma,
   type Order as PrismaWasteRequest,
   type OrderLine as PrismaWasteRequestItem,
-  type WasteRequestStatus,
 } from '@prisma/client';
 import {
   bogotaPickupCutoff,
@@ -68,6 +67,7 @@ import {
   nextWasteRequestService,
   normalizeDocumentNumber,
   type WasteRequestDeliveryInput,
+  type WasteRequestStatus,
 } from '@repo/shared';
 import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
@@ -76,9 +76,17 @@ import { FolioService } from '../../application/folio.service';
 import { DeliveryProposalStore } from '../../../../yms/delivery-proposals/application/delivery-proposal-store.service';
 import {
   WasteRequest,
+  asOrderStatus,
   type WasteRequestService,
 } from '../../domain/entities/waste-request.entity';
 import { loadWasteRequestServices } from './waste-request-services.loader';
+import {
+  assertOrderStatus,
+  defaultOrderWorkflowVersionId,
+  lockOrderStatus,
+  recordOrderStatusChange,
+  statusChangeInstant,
+} from '../../../order-workflow/infrastructure/order-status-history';
 import {
   ClientPortalOwnership,
   WasteRequestListQuery,
@@ -238,6 +246,7 @@ function toWasteRequest(
   const { client, stops, ...rest } = row;
   return {
     ...rest,
+    status: asOrderStatus(row.status),
     isPublicUtility: extensionFields.isPublicUtility,
     nuapCode: extensionFields.nuapCode,
     contractType: extensionFields.contractType,
@@ -246,7 +255,7 @@ function toWasteRequest(
     services,
     nextService: nextWasteRequestService(services),
     overdue: isWasteRequestOverdue(
-      { status: row.status, services },
+      { status: asOrderStatus(row.status), services },
       new Date(),
     ),
     clientSiesaVerified: client?.siesaVerified ?? true,
@@ -353,9 +362,14 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       try {
         const row = await this.prisma.$transaction(async (tx) => {
           const folio = await this.folioService.next(tx, organizationId);
+          const workflowVersionId = await defaultOrderWorkflowVersionId(
+            tx,
+            organizationId,
+          );
           const created = await tx.order.create({
             data: {
               organizationId,
+              workflowVersionId,
               folio,
               channel: data.channel,
               status: data.status,
@@ -407,6 +421,16 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               },
             },
             include: this.include,
+          });
+          await recordOrderStatusChange(tx, {
+            organizationId,
+            orderId: created.id,
+            workflowVersionId,
+            from: null,
+            to: created.status,
+            reason: created.statusReason,
+            changedByUserId: created.statusChangedBy,
+            changedAt: created.statusChangedAt ?? created.submittedAt,
           });
 
           if (data.draftId) {
@@ -652,7 +676,11 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     data: WasteRequestStatusUpdate,
   ): Promise<WasteRequest> {
-    return this.writeStatus(this.prisma, id, data);
+    const row = await this.prisma.$transaction((tx) =>
+      this.writeStatusRow(tx, id, data),
+    );
+    await this.statusEffects(this.prisma, id, data);
+    return hydrate(this.prisma, row, this.extension);
   }
 
   async applyQuote(
@@ -825,6 +853,18 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     data: WasteRequestStatusUpdate,
   ): Promise<WasteRequest> {
+    const row = await this.writeStatusRow(client, id, data);
+    await this.statusEffects(client, id, data);
+    return hydrate(client, row, this.extension);
+  }
+
+  private async writeStatusRow(
+    client: Prisma.TransactionClient,
+    id: string,
+    data: WasteRequestStatusUpdate,
+  ) {
+    const locked = await lockOrderStatus(client, id);
+    assertOrderStatus(locked, data.expectedStatus);
     const quoteChanges = quoteChangesOf({
       quotedValue: data.quotedValue,
       quoteVatRate: data.quoteVatRate,
@@ -874,6 +914,30 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ...clientDelivery,
       },
     });
+    if (row.status !== locked.status) {
+      await recordOrderStatusChange(client, {
+        organizationId: locked.organizationId,
+        orderId: id,
+        workflowVersionId: locked.workflowVersionId,
+        from: locked.status,
+        to: row.status,
+        reason: row.statusReason,
+        changedByUserId: row.statusChangedBy,
+        changedAt: statusChangeInstant(
+          locked.statusChangedAt,
+          row.statusChangedAt,
+        ),
+        idempotencyKey: data.idempotencyKey,
+      });
+    }
+    return row;
+  }
+
+  private async statusEffects(
+    client: Prisma.TransactionClient,
+    id: string,
+    data: WasteRequestStatusUpdate,
+  ): Promise<void> {
     if (
       data.status === 'RECHAZADA' ||
       data.status === 'CERRADA' ||
@@ -914,7 +978,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         );
       }
     }
-    return hydrate(client, row, this.extension);
   }
 
   async updateCartera(

@@ -1,3 +1,5 @@
+import { ensureOrderWorkflow } from '../src/modules/pom/order-workflow/infrastructure/order-workflow-provisioning';
+import { recordOrderStatusChange } from '../src/modules/pom/order-workflow/infrastructure/order-status-history';
 import { vehicleLabel } from '@repo/shared';
 import 'dotenv/config';
 import {
@@ -272,8 +274,10 @@ async function main() {
     { key: 'V2', requiresExitWeighing: false, tareWeight: 8000, kg: 2000 },
   ];
 
+  const workflowVersionId = await ensureOrderWorkflow(prisma, organizationId);
   const request = await prisma.order.create({
     data: {
+      workflowVersionId,
       organizationId,
       folio: `${FOLIO_PREFIX}${RUN}`,
       channel: 'INTERNAL',
@@ -325,6 +329,16 @@ async function main() {
         ],
       },
     },
+  });
+  await recordOrderStatusChange(prisma, {
+    organizationId,
+    orderId: request.id,
+    workflowVersionId,
+    from: null,
+    to: request.status,
+    reason: request.statusReason,
+    changedByUserId: request.statusChangedBy,
+    changedAt: request.statusChangedAt ?? request.submittedAt,
   });
 
   const rows: {

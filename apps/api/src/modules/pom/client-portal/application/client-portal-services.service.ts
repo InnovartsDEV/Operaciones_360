@@ -15,6 +15,7 @@ import {
 } from '../../../tms/scheduled-services/application/client-services.service';
 import { ClientTripSummaryService } from '../../../yms/disposal-trips/application/client-trip-summary.service';
 import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
+import { asOrderStatus } from '../../waste-requests/domain/entities/waste-request.entity';
 
 type ServiceEnrichment = {
   references: Map<string, string>;
@@ -152,7 +153,11 @@ export class ClientPortalServicesService {
       vehicleId: service.vehicleId,
       driverId: service.driverId,
       wasteRequest: request
-        ? { id: request.id, folio: request.folio, status: request.status }
+        ? {
+            id: request.id,
+            folio: request.folio,
+            status: asOrderStatus(request.status),
+          }
         : null,
       referenceRequest:
         service.referenceWasteRequestId && referenceFolio
@@ -233,7 +238,7 @@ export class ClientPortalServicesService {
       result.set(serviceId, {
         id: request.id,
         folio: request.folio,
-        status: request.status,
+        status: asOrderStatus(request.status),
         wastes: request.items.map((item) => ({
           wasteTypeName: item.wasteType.name,
           quantity: Number(item.approximateQuantity),

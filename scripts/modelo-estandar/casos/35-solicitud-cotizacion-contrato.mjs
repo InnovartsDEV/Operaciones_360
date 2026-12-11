@@ -20,7 +20,7 @@ check('orders ya no tiene columnas de cotización ni contrato', oldColumns === '
 
 const [[orphans, jsonLeft]] = sql(`select
   (select count(*) from order_contract_vehicles v where not exists (select 1 from order_contracts c where c.order_id = v.order_id)),
-  (select count(*) from information_schema.columns where data_type = 'jsonb' and table_name like 'order%')`);
+  (select count(*) from information_schema.columns where data_type = 'jsonb' and table_name like 'order%' and table_name <> 'order_status_changes')`);
 check('Los vehículos del contrato son filas y no JSON', orphans === '0' && jsonLeft === '0', `${orphans} huérfanos, ${jsonLeft} columnas JSON`);
 
 const [[quoted]] = sql(`select q.order_id from order_quotes q join orders o on o.id = q.order_id join order_contracts c on c.order_id = o.id

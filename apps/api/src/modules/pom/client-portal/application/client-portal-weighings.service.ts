@@ -7,6 +7,7 @@ import type {
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { ClientTripSummaryService } from '../../../yms/disposal-trips/application/client-trip-summary.service';
 import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
+import { asOrderStatus } from '../../waste-requests/domain/entities/waste-request.entity';
 
 @Injectable()
 export class ClientPortalWeighingsService {
@@ -47,7 +48,7 @@ export class ClientPortalWeighingsService {
         requestByService.set(serviceId, {
           id: request.id,
           folio: request.folio,
-          status: request.status,
+          status: asOrderStatus(request.status),
         });
       }
     }

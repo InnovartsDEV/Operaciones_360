@@ -1,7 +1,7 @@
 // C4 · Servicios POM y YMS que se prenden uno a uno sin bloquearse entre sí. Apaga y prende servicios en BIOGER
 // durante la prueba y restaura los originales al final. USE_TE=1 prueba también la invitación automática al portal
 // al enviar una cotización (necesita el motor de plantillas).
-import { login, call, sql, ORG, ADMIN, day } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, day, setOrderStatus } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -87,7 +87,7 @@ try {
 
   await setModules(without('CREDIT_CHECK', 'QUOTES'));
   const noQuotes = await createOrder();
-  sql(`update orders set status = 'PENDIENTE', pendiente_de_programacion = false where id = '${noQuotes.data?.id}'`);
+  setOrderStatus(noQuotes.data?.id, 'PENDIENTE', `pendiente_de_programacion = false`);
   const toQuote = await call(bioger, 'PATCH', `orders/${noQuotes.data?.id}/status`, { status: 'PENDIENTE_COTIZACION' });
   check('Sin Cotización, no se puede mandar a cotizar', toQuote.status === 400, `${toQuote.status} ${toQuote.body?.message ?? ''}`);
   const preview = await call(bioger, 'POST', `orders/${noQuotes.data?.id}/quote/preview`, {});
@@ -103,7 +103,7 @@ try {
 
   await setModules(original);
   const withQuotes = await createOrder();
-  sql(`update orders set status = 'PENDIENTE', pendiente_de_programacion = false where id = '${withQuotes.data?.id}'`);
+  setOrderStatus(withQuotes.data?.id, 'PENDIENTE', `pendiente_de_programacion = false`);
   const direct2 = await call(bioger, 'PATCH', `orders/${withQuotes.data?.id}/status`, { status: 'PROGRAMADA', reason: 'Prueba C4' });
   check('Con Cotización, un pedido PENDIENTE no se salta la cotización', direct2.status === 400, `${direct2.status} ${direct2.body?.message ?? ''}`);
 
@@ -117,7 +117,7 @@ try {
   if (USE_TE) {
     const order = await createOrder();
     sql(`update order_credit_checks set has_overdue = false, check_failed = false where order_id = '${order.data?.id}'`);
-    sql(`update orders set status = 'PENDIENTE_COTIZACION' where id = '${order.data?.id}'`);
+    setOrderStatus(order.data?.id, 'PENDIENTE_COTIZACION');
     sql(`delete from client_portal_accounts where client_id = '${source.clientId}'`);
     const quote = await call(bioger, 'PATCH', `orders/${order.data?.id}/quote`, {
       value: 150000,

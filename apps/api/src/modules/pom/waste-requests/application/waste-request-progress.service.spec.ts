@@ -45,6 +45,7 @@ function makeService(options: {
   const tx = {
     order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     orderLine: { update: jest.fn().mockResolvedValue({}) },
+    orderStatusChange: { create: jest.fn().mockResolvedValue({}) },
   };
   const prisma = {
     order: {
@@ -159,6 +160,21 @@ describe('WasteRequestProgressService', () => {
     expect(tx.orderLine.update).toHaveBeenCalledWith({
       where: { id: 'item-1' },
       data: { deliveredKg: 6800 },
+    });
+    expect(tx.order.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: REQUEST_ID, status: 'PROGRAMADA' },
+      }),
+    );
+    expect(tx.orderStatusChange.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        organizationId: ORG,
+        orderId: REQUEST_ID,
+        fromStatus: 'PROGRAMADA',
+        toStatus: 'EN_EJECUCION',
+        reason: 'En ejecución: primer pesaje finalizado (tiquete N.º 41)',
+        changedByUserId: null,
+      }) as unknown,
     });
     expect(auditLogService.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'wasteRequest.executionStarted' }),

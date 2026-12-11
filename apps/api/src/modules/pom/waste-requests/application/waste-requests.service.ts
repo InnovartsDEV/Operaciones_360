@@ -10,7 +10,7 @@ import {
   Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { WasteRequestStatus } from '@prisma/client';
+import type { WasteRequestStatus } from '@repo/shared';
 import { validateTariffGeneration } from '../domain/tariff-generation';
 import { ClientTariffGenerationService } from './client-tariff-generation.service';
 import {
@@ -153,6 +153,7 @@ import {
   OrderWorkflowShadow,
   type OrderStatusObservation,
 } from '../../order-workflow/application/order-workflow-shadow.service';
+import { normalizeIdempotencyKey } from '../../order-workflow/infrastructure/order-status-history';
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
@@ -942,6 +943,7 @@ export class WasteRequestsService {
     });
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
+      expectedStatus: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
@@ -2087,6 +2089,7 @@ export class WasteRequestsService {
     if (cartera.hasOverdue) {
       const blocked = await this.wasteRequestRepository.updateStatus(id, {
         status: 'BLOQUEADA',
+        expectedStatus: wasteRequest.status,
         pendienteDeProgramacion: false,
         carteraHasOverdue: true,
         carteraCheckFailed: false,
@@ -2111,6 +2114,7 @@ export class WasteRequestsService {
 
     const validated = await this.wasteRequestRepository.updateStatus(id, {
       status: 'PROGRAMADA',
+      expectedStatus: wasteRequest.status,
       pendienteDeProgramacion: true,
       carteraHasOverdue: cartera.found ? false : null,
       carteraCheckFailed: false,
@@ -2439,6 +2443,7 @@ export class WasteRequestsService {
 
     await this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
+      expectedStatus: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
       pendienteDeProgramacion: services.length === 0,
       statusChangedAt: new Date(),
@@ -2477,6 +2482,7 @@ export class WasteRequestsService {
     );
     await this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
+      expectedStatus: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
       pendienteDeProgramacion: false,
       statusChangedAt: new Date(),
@@ -2838,6 +2844,7 @@ export class WasteRequestsService {
     organizationId: string,
     reason: string,
     actorUserId: string | null,
+    idempotencyKey?: string,
   ) {
     const trimmed = reason.trim();
     if (trimmed.length < 5) {
@@ -2862,6 +2869,8 @@ export class WasteRequestsService {
 
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: 'CERRADA',
+      expectedStatus: wasteRequest.status,
+      idempotencyKey,
       statusReason: trimmed,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
@@ -2901,6 +2910,48 @@ export class WasteRequestsService {
     organizationId: string,
     dto: UpdateWasteRequestStatus,
     actorUserId: string | null,
+    idempotencyKey?: string,
+  ) {
+    const key = normalizeIdempotencyKey(idempotencyKey);
+    if (key) {
+      const replay = await this.replayStatusChange(id, organizationId, key);
+      if (replay) return replay;
+    }
+    try {
+      return await this.changeStatusOnce(
+        id,
+        organizationId,
+        dto,
+        actorUserId,
+        key,
+      );
+    } catch (error) {
+      if (key && error instanceof ConflictException) {
+        const replay = await this.replayStatusChange(id, organizationId, key);
+        if (replay) return replay;
+      }
+      throw error;
+    }
+  }
+
+  private async replayStatusChange(
+    id: string,
+    organizationId: string,
+    idempotencyKey: string,
+  ) {
+    const previous = await this.prisma.orderStatusChange.findFirst({
+      where: { orderId: id, organizationId, idempotencyKey },
+      select: { id: true },
+    });
+    return previous ? this.findOne(id, organizationId) : null;
+  }
+
+  private async changeStatusOnce(
+    id: string,
+    organizationId: string,
+    dto: UpdateWasteRequestStatus,
+    actorUserId: string | null,
+    idempotencyKey: string | undefined,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
     const quotesEnabled = await isModuleEnabled(
@@ -2926,6 +2977,7 @@ export class WasteRequestsService {
         organizationId,
         dto.reason ?? '',
         actorUserId,
+        idempotencyKey,
       );
     }
 
@@ -2984,6 +3036,8 @@ export class WasteRequestsService {
 
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: dto.status,
+      expectedStatus: wasteRequest.status,
+      idempotencyKey,
       statusReason: dto.reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
@@ -3059,6 +3113,7 @@ export class WasteRequestsService {
         pricing.update,
         {
           status: 'COTIZADA',
+          expectedStatus: wasteRequest.status,
           statusReason: null,
           statusChangedAt: new Date(),
           statusChangedBy: actorUserId,
@@ -3617,6 +3672,7 @@ export class WasteRequestsService {
       : 'RECHAZADA';
     const decided = await this.wasteRequestRepository.updateStatus(id, {
       status: nextStatus,
+      expectedStatus: wasteRequest.status,
       statusReason: dto.reason.trim(),
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
@@ -3672,6 +3728,7 @@ export class WasteRequestsService {
 
     return this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
+      expectedStatus: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
@@ -3764,6 +3821,7 @@ export class WasteRequestsService {
           wasteRequest.id,
           {
             status: 'PENDIENTE_CREACION_SIESA',
+            expectedStatus: wasteRequest.status,
             carteraCheckFailed: false,
             statusReason:
               'Cliente nuevo: pendiente de validación y creación en Siesa.',
@@ -3814,6 +3872,7 @@ export class WasteRequestsService {
         wasteRequest.id,
         {
           status: 'PROGRAMADA',
+          expectedStatus: wasteRequest.status,
           pendienteDeProgramacion: true,
           statusReason: null,
           statusChangedAt: new Date(),
@@ -3856,6 +3915,7 @@ export class WasteRequestsService {
       wasteRequest.id,
       {
         status: 'RECHAZADA_CLIENTE',
+        expectedStatus: wasteRequest.status,
         statusReason: reason?.trim() || null,
         statusChangedAt: new Date(),
         statusChangedBy: actorUserId,
