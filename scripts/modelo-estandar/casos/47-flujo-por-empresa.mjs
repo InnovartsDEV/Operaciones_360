@@ -23,13 +23,16 @@ function sqlFails(query) {
   }
 }
 
+const defaultVersion = (orgId) => `(select v.id from workflow_versions v join workflows w on w.id = v.workflow_id
+  where w.organization_id = '${orgId}' and w.entity_type = 'ORDER' and w.is_default and v.status = 'PUBLISHED')`;
 const shape = (orgId) =>
   sql(`select
-      (select count(*) from workflow_states where organization_id = '${orgId}'),
-      (select count(*) from workflow_state_requirements where organization_id = '${orgId}'),
-      (select count(*) from workflow_transitions where organization_id = '${orgId}'),
-      (select count(*) from workflow_transition_requirements where organization_id = '${orgId}'),
-      (select count(*) from workflow_transition_conditions where organization_id = '${orgId}')`)[0].join(',');
+      (select count(*) from workflow_states where version_id = ${defaultVersion(orgId)}),
+      (select count(*) from workflow_state_requirements where version_id = ${defaultVersion(orgId)}),
+      (select count(*) from workflow_transitions where version_id = ${defaultVersion(orgId)}),
+      (select count(*) from workflow_transition_requirements where version_id = ${defaultVersion(orgId)}),
+      (select count(*) from workflow_transition_conditions c join workflow_transitions t on t.id = c.transition_id
+        where t.version_id = ${defaultVersion(orgId)})`)[0].join(',');
 
 check(
   'Cada empresa tiene un flujo de solicitudes por defecto con una versión publicada',
@@ -45,7 +48,7 @@ check(
 check('BIOGER: 10 etapas, 13 requisitos, 39 salidas, 18 exigencias, 20 condiciones', shape(ORG) === '10,13,39,18,20', shape(ORG));
 check(
   'BIOGER: las etapas tienen los códigos de los estados de hoy',
-  one(`select string_agg(code, ',' order by code) from workflow_states where organization_id = '${ORG}'`) ===
+  one(`select string_agg(code, ',' order by code) from workflow_states where version_id = ${defaultVersion(ORG)}`) ===
     'BLOQUEADA,CERRADA,COTIZADA,EN_EJECUCION,PENDIENTE,PENDIENTE_COTIZACION,PENDIENTE_CREACION_SIESA,PROGRAMADA,RECHAZADA,RECHAZADA_CLIENTE',
 );
 

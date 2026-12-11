@@ -82,7 +82,6 @@ import {
 import { loadWasteRequestServices } from './waste-request-services.loader';
 import {
   assertOrderStatus,
-  defaultOrderWorkflowVersionId,
   lockOrderStatus,
   recordOrderStatusChange,
   statusChangeInstant,
@@ -362,10 +361,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       try {
         const row = await this.prisma.$transaction(async (tx) => {
           const folio = await this.folioService.next(tx, organizationId);
-          const workflowVersionId = await defaultOrderWorkflowVersionId(
-            tx,
-            organizationId,
-          );
+          const workflowVersionId = data.workflowVersionId;
           const created = await tx.order.create({
             data: {
               organizationId,
@@ -431,6 +427,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
             reason: created.statusReason,
             changedByUserId: created.statusChangedBy,
             changedAt: created.statusChangedAt ?? created.submittedAt,
+            action: data.transition.action,
+            trigger: data.transition.trigger,
+            requirementsSnapshot: data.transition.requirementsSnapshot,
           });
 
           if (data.draftId) {
@@ -903,7 +902,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
         ...(data.pendienteDeProgramacion !== undefined
           ? { pendienteDeProgramacion: data.pendienteDeProgramacion }
-          : {}),
+          : data.transition?.effect.schedulingPending
+            ? { pendienteDeProgramacion: true }
+            : {}),
         ...(upsertQuote
           ? {
               quote: {
@@ -928,6 +929,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           row.statusChangedAt,
         ),
         idempotencyKey: data.idempotencyKey,
+        action: data.transition?.action,
+        trigger: data.transition?.trigger,
+        requirementsSnapshot: data.transition?.requirementsSnapshot,
       });
     }
     return row;
@@ -938,16 +942,14 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     data: WasteRequestStatusUpdate,
   ): Promise<void> {
-    if (
-      data.status === 'RECHAZADA' ||
-      data.status === 'CERRADA' ||
-      data.status === 'PENDIENTE_COTIZACION'
-    ) {
+    const effect = data.transition?.effect;
+    if (!effect) return;
+    if (effect.cancelProposals) {
       try {
         await DeliveryProposalStore.cancelPendingForRequest(
           client,
           id,
-          data.status,
+          effect.cancelProposals,
         );
       } catch (error) {
         new Logger(PrismaWasteRequestRepository.name).error(
@@ -956,7 +958,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         );
       }
     }
-    if (data.status === 'RECHAZADA' || data.status === 'CERRADA') {
+    if (effect.cancelReceivingWindows) {
       try {
         await client.receivingWindow.updateMany({
           where: { externalRequestId: id, status: 'ACTIVA' },
@@ -965,7 +967,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
             closedAt: new Date(),
             closedReason:
               data.statusReason ??
-              (data.status === 'CERRADA'
+              (effect.cancelProposals === 'CERRADA'
                 ? 'Solicitud cerrada'
                 : 'Solicitud rechazada'),
             closedByUserId: data.statusChangedBy ?? null,

@@ -64,6 +64,7 @@ function build() {
     } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   return {
     service,
@@ -168,6 +169,7 @@ function buildCartera(
       currentRequestProposal: jest.fn().mockResolvedValue(null),
       listForRequest: jest.fn().mockResolvedValue([]),
     } as never,
+    {} as never,
     {} as never,
     {} as never,
   );
@@ -354,9 +356,30 @@ function buildClosing(
     } as never,
     {} as never,
     {} as never,
+    TRANSITIONS as never,
   );
   return { service, wasteRequestRepository, scheduledServicesService };
 }
+
+const TRANSITIONS = {
+  resolve: jest.fn((input: { action?: string }) =>
+    Promise.resolve({
+      action: input.action ?? 'CLOSE',
+      to: 'CERRADA',
+      category: 'COMPLETED',
+      record: {
+        action: input.action ?? 'CLOSE',
+        trigger: 'MANUAL',
+        requirementsSnapshot: {},
+        effect: {
+          cancelProposals: 'CERRADA',
+          cancelReceivingWindows: true,
+          schedulingPending: null,
+        },
+      },
+    }),
+  ),
+};
 
 function vehicle(overrides: Record<string, unknown>) {
   return {
@@ -497,17 +520,12 @@ describe('WasteRequestsService contract validity on Bioger scheduling', () => {
     const { service } = buildClosing([], 'PROGRAMADA', contract);
 
     await expect(
-      service.confirmScheduling(
-        'wr-1',
-        'org-1',
-        {
-          vehicles: [
-            { ...row, vehicleId: 'veh-1', pickupDate: '2098-06-01' },
-            { ...row, vehicleId: 'veh-2', pickupDate: '2099-01-02' },
-          ],
-        },
-        'user-1',
-      ),
+      service.confirmScheduling('wr-1', 'org-1', {
+        vehicles: [
+          { ...row, vehicleId: 'veh-1', pickupDate: '2098-06-01' },
+          { ...row, vehicleId: 'veh-2', pickupDate: '2099-01-02' },
+        ],
+      }),
     ).rejects.toThrow(
       'Vehículo 2: La fecha de recolección debe estar dentro de la vigencia del contrato (01/01/2098 – 31/12/2098).',
     );
@@ -517,12 +535,11 @@ describe('WasteRequestsService contract validity on Bioger scheduling', () => {
     const { service } = buildClosing([], 'EN_EJECUCION', contract);
 
     await expect(
-      service.addVehicle(
-        'wr-1',
-        'org-1',
-        { ...row, vehicleId: 'veh-1', pickupDate: '2099-03-01' },
-        'user-1',
-      ),
+      service.addVehicle('wr-1', 'org-1', {
+        ...row,
+        vehicleId: 'veh-1',
+        pickupDate: '2099-03-01',
+      }),
     ).rejects.toThrow(
       'La fecha de recolección debe estar dentro de la vigencia del contrato (01/01/2098 – 31/12/2098).',
     );

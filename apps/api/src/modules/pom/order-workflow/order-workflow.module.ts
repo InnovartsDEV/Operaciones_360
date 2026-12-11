@@ -5,7 +5,8 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma/prisma.service';
-import { OrderWorkflowShadow } from './application/order-workflow-shadow.service';
+import { OrderTransitions } from './application/order-transitions.service';
+import { OrderRequirements } from './application/order-requirements.service';
 import { WorkflowDefinitionReader } from './infrastructure/workflow-definition.reader';
 import {
   assertOrderWorkflowTemplates,
@@ -39,8 +40,9 @@ export class OrderWorkflowBootstrap implements OnApplicationBootstrap {
   providers: [
     OrderWorkflowBootstrap,
     WorkflowDefinitionReader,
-    OrderWorkflowShadow,
+    OrderTransitions,
+    OrderRequirements,
   ],
-  exports: [OrderWorkflowShadow],
+  exports: [OrderTransitions, OrderRequirements],
 })
 export class OrderWorkflowModule {}

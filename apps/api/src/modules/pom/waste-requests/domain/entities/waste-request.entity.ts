@@ -65,6 +65,7 @@ export interface WasteRequest {
   folio: string;
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
+  workflowVersionId: string;
   requesterDocumentTypeId: string;
   requesterDocumentNumber: string;
   requesterRut: string | null;

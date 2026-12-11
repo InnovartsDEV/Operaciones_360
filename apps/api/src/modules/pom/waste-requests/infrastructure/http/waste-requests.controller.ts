@@ -50,8 +50,11 @@ import {
   UpdateWasteRequestDto,
   UpdateWasteRequestStatusDto,
   WasteRequestPrecheckDto,
+  ApplyOrderTransitionDto,
+  MarkOrderRequirementDto,
 } from './dto/create-waste-request.dto';
 import { VehiclesAvailabilityQueryDto } from './dto/vehicles-availability-query.dto';
+import { OrderRequirements } from '../../../order-workflow/application/order-requirements.service';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
@@ -63,6 +66,7 @@ export class WasteRequestsController {
     private readonly draftsService: WasteRequestDraftsService,
     private readonly documentsService: WasteRequestDocumentsService,
     private readonly catalogsService: WasteRequestCatalogsService,
+    private readonly orderRequirements: OrderRequirements,
   ) {}
 
   @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
@@ -340,7 +344,6 @@ export class WasteRequestsController {
         id,
         session.session.activeOrganizationId!,
         dto,
-        session.user.id,
       );
     return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
   }
@@ -358,7 +361,6 @@ export class WasteRequestsController {
         id,
         session.session.activeOrganizationId!,
         dto,
-        session.user.id,
       );
     return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
   }
@@ -411,7 +413,6 @@ export class WasteRequestsController {
       id,
       session.session.activeOrganizationId!,
       dto,
-      session.user.id,
     );
   }
 
@@ -613,6 +614,76 @@ export class WasteRequestsController {
     );
   }
 
+  @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
+  @Get(':id/transitions')
+  workflowView(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.workflowView(
+      id,
+      session.session.activeOrganizationId!,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/transitions')
+  applyAction(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: ApplyOrderTransitionDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.wasteRequestsService.applyAction(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+      idempotencyKey,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/requirements/:code')
+  async markRequirement(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('code') code: string,
+    @Body() dto: MarkOrderRequirementDto,
+  ) {
+    const organizationId = session.session.activeOrganizationId!;
+    const order = await this.wasteRequestsService.findOne(id, organizationId);
+    await this.orderRequirements.mark(
+      order,
+      code,
+      session.user.id,
+      dto.note ?? null,
+    );
+    return this.wasteRequestsService.workflowView(
+      id,
+      organizationId,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Delete(':id/requirements/:code')
+  async unmarkRequirement(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('code') code: string,
+  ) {
+    const organizationId = session.session.activeOrganizationId!;
+    const order = await this.wasteRequestsService.findOne(id, organizationId);
+    await this.orderRequirements.unmark(order, code, session.user.id);
+    return this.wasteRequestsService.workflowView(
+      id,
+      organizationId,
+      session.user.id,
+    );
+  }
+
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/status')
@@ -643,7 +714,6 @@ export class WasteRequestsController {
       id,
       session.session.activeOrganizationId!,
       dto,
-      session.user.id,
     );
   }
 }

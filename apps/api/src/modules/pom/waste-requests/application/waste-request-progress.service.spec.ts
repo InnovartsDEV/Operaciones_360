@@ -113,13 +113,29 @@ function makeService(options: {
   const notifications = {
     notifyProgress: jest.fn().mockResolvedValue(undefined),
   };
-  const workflowShadow = { observe: jest.fn().mockResolvedValue(undefined) };
+  const transitions = {
+    resolve: jest.fn().mockResolvedValue({
+      action: 'START_EXECUTION',
+      to: 'EN_EJECUCION',
+      category: 'IN_PROGRESS',
+      record: {
+        action: 'START_EXECUTION',
+        trigger: 'SYSTEM',
+        requirementsSnapshot: {},
+        effect: {
+          cancelProposals: null,
+          cancelReceivingWindows: false,
+          schedulingPending: null,
+        },
+      },
+    }),
+  };
   const service = new WasteRequestProgressService(
     prisma as never,
     auditLogService as never,
     notifications as never,
+    transitions as never,
     undefined,
-    workflowShadow as never,
   );
   return {
     service,
@@ -127,7 +143,7 @@ function makeService(options: {
     tx,
     auditLogService,
     notifications,
-    workflowShadow,
+    transitions,
   };
 }
 
@@ -139,7 +155,7 @@ function updateData(tx: { order: { updateMany: jest.Mock } }) {
 
 describe('WasteRequestProgressService', () => {
   it('moves the request to EN_EJECUCION after the first weighed vehicle and stores the kg', async () => {
-    const { service, tx, auditLogService, notifications, workflowShadow } =
+    const { service, tx, auditLogService, notifications, transitions } =
       makeService({
         entries: [{ allocatedNetWeight: 6800, ticketNumber: 41 }],
         active: 2,
@@ -172,6 +188,8 @@ describe('WasteRequestProgressService', () => {
         orderId: REQUEST_ID,
         fromStatus: 'PROGRAMADA',
         toStatus: 'EN_EJECUCION',
+        action: 'START_EXECUTION',
+        trigger: 'SYSTEM',
         reason: 'En ejecución: primer pesaje finalizado (tiquete N.º 41)',
         changedByUserId: null,
       }) as unknown,
@@ -180,20 +198,19 @@ describe('WasteRequestProgressService', () => {
       expect.objectContaining({ action: 'wasteRequest.executionStarted' }),
     );
     expect(notifications.notifyProgress).not.toHaveBeenCalled();
-    expect(workflowShadow.observe).toHaveBeenCalledWith(
+    expect(transitions.resolve).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: ORG,
         orderId: REQUEST_ID,
         from: 'PROGRAMADA',
-        to: 'EN_EJECUCION',
         action: 'START_EXECUTION',
         facts: { 'viaje-finalizado': true },
       }),
     );
   });
 
-  it('does not tell the workflow shadow when the request was already running', async () => {
-    const { service, workflowShadow } = makeService({
+  it('does not ask the workflow to start execution when the request was already running', async () => {
+    const { service, transitions } = makeService({
       request: { status: 'EN_EJECUCION' },
       entries: [{ allocatedNetWeight: 6800, ticketNumber: 41 }],
       active: 2,
@@ -202,7 +219,7 @@ describe('WasteRequestProgressService', () => {
 
     await service.recompute(ORG, REQUEST_ID);
 
-    expect(workflowShadow.observe).not.toHaveBeenCalled();
+    expect(transitions.resolve).not.toHaveBeenCalled();
   });
 
   it('suggests closing within the tolerance but never closes the request', async () => {

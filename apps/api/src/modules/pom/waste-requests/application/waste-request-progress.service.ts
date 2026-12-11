@@ -44,7 +44,10 @@ export type ProgressRecomputeContext = {
   tripId?: string | null;
 };
 
-import { OrderWorkflowShadow } from '../../order-workflow/application/order-workflow-shadow.service';
+import {
+  OrderTransitions,
+  type ResolvedOrderTransition,
+} from '../../order-workflow/application/order-transitions.service';
 
 @Injectable()
 export class WasteRequestProgressService {
@@ -54,10 +57,9 @@ export class WasteRequestProgressService {
     private readonly prisma: PrismaService,
     private readonly auditLogService: AuditLogService,
     private readonly notifications: WasteRequestNotificationsService,
+    private readonly transitions: OrderTransitions,
     @Optional()
     private readonly deliveryWindows?: DeliveryWindowsService,
-    @Optional()
-    private readonly workflowShadow?: OrderWorkflowShadow,
   ) {}
 
   async recomputeForServices(input: {
@@ -139,7 +141,11 @@ export class WasteRequestProgressService {
 
     const now = new Date();
     const notified = new Set(decision.notify);
-    const startsExecution = decision.nextStatus === 'EN_EJECUCION';
+    const execution =
+      decision.nextStatus === 'EN_EJECUCION'
+        ? await this.startExecution(organizationId, request)
+        : null;
+    const startsExecution = execution !== null;
     const executionReason =
       context.ticketNumber !== null && context.ticketNumber !== undefined
         ? `En ejecución: primer pesaje finalizado (tiquete N.º ${context.ticketNumber})`
@@ -165,7 +171,7 @@ export class WasteRequestProgressService {
               : {}),
           ...(startsExecution
             ? {
-                status: 'EN_EJECUCION' as const,
+                status: execution.to,
                 statusReason: executionReason,
                 statusChangedAt: now,
                 statusChangedBy: null,
@@ -180,10 +186,13 @@ export class WasteRequestProgressService {
           orderId: wasteRequestId,
           workflowVersionId: request.workflowVersionId,
           from: request.status,
-          to: 'EN_EJECUCION',
+          to: execution.to,
           reason: executionReason,
           changedByUserId: null,
           changedAt: now,
+          action: execution.record.action,
+          trigger: execution.record.trigger,
+          requirementsSnapshot: execution.record.requirementsSnapshot,
         });
       }
       for (const item of progress.items) {
@@ -215,22 +224,41 @@ export class WasteRequestProgressService {
           },
         },
       });
-      await this.workflowShadow?.observe({
+    }
+
+    for (const notice of decision.notify) {
+      await this.sendNotice(organizationId, request, notice, progress);
+    }
+  }
+
+  private async startExecution(
+    organizationId: string,
+    request: {
+      id: string;
+      folio: string;
+      status: string;
+      workflowVersionId: string;
+    },
+  ): Promise<ResolvedOrderTransition | null> {
+    try {
+      return await this.transitions.resolve({
         organizationId,
-        orderId: wasteRequestId,
-        folio: request.folio,
+        orderId: request.id,
+        workflowVersionId: request.workflowVersionId,
         from: request.status,
-        to: 'EN_EJECUCION',
         action: 'START_EXECUTION',
         actorUserId: null,
         endpointPermission: null,
         snapshot: null,
         facts: { 'viaje-finalizado': true },
       });
-    }
-
-    for (const notice of decision.notify) {
-      await this.sendNotice(organizationId, request, notice, progress);
+    } catch (error) {
+      this.logger.warn(
+        `La solicitud ${request.folio} no pasa a ejecución según su flujo: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
     }
   }
 

@@ -18,6 +18,8 @@ import {
   setWasteRequestTripsSchema,
   updateWasteRequestSchema,
   updateWasteRequestStatusSchema,
+  applyOrderTransitionSchema,
+  markOrderRequirementSchema,
   wasteRequestPrecheckSchema,
 } from '@repo/shared';
 
@@ -91,4 +93,12 @@ export class CloseWasteRequestDto extends createZodDto(
 
 export class CancelWasteRequestVehicleDto extends createZodDto(
   cancelWasteRequestVehicleSchema,
+) {}
+
+export class ApplyOrderTransitionDto extends createZodDto(
+  applyOrderTransitionSchema,
+) {}
+
+export class MarkOrderRequirementDto extends createZodDto(
+  markOrderRequirementSchema,
 ) {}

@@ -1,5 +1,6 @@
 import type { WasteRequestChannel } from '@prisma/client';
 import type { WasteRequestStatus } from '@repo/shared';
+import type { OrderTransitionRecord } from '../../../order-workflow/domain/order-transition';
 import type {
   ContractVehicle,
   CreateWasteRequest,
@@ -52,6 +53,8 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   status: WasteRequestStatus;
   statusReason: string | null;
   pendienteDeProgramacion: boolean;
+  workflowVersionId: string;
+  transition: OrderTransitionRecord;
   clientId: string;
   tariffValue: number | null;
   tripsCount: number | null;
@@ -76,10 +79,11 @@ export type WasteRequestCarteraUpdate = {
 };
 
 export type WasteRequestStatusUpdate = {
-  status: WasteRequestStatus;
-  statusReason: string | null;
-  statusChangedAt: Date;
-  statusChangedBy: string | null;
+  status?: WasteRequestStatus;
+  statusReason?: string | null;
+  statusChangedAt?: Date;
+  statusChangedBy?: string | null;
+  transition?: OrderTransitionRecord;
   carteraHasOverdue?: boolean | null;
   carteraCheckFailed?: boolean | null;
   carteraCheckedAt?: Date | null;

@@ -317,7 +317,6 @@ export class DeliveryProposalsService {
             vehicleId: first.vehicleId,
             driverId: first.driverId,
           },
-          actorUserId,
         );
         return {};
       }

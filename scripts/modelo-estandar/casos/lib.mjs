@@ -90,14 +90,14 @@ export function sql(query) {
   return out.trim().split('\n').filter(Boolean).map((l) => l.split('|'));
 }
 
-/** Cambia el estado de una solicitud por SQL y deja su fila en el historial (desde W3a no hay trigger). */
+/** Cambia el estado de una solicitud por SQL y deja su fila en el historial (desde W3a no hay trigger), con la acción PRUEBA_SQL. */
 export function setOrderStatus(orderId, status, extraSet = '') {
   const extra = extraSet.trim() ? `, ${extraSet.trim()}` : '';
   return sql(`with old as (select id, status, organization_id, workflow_version_id from orders where id = '${orderId}' for update),
     upd as (update orders o set status = '${status}'${extra} from old where o.id = old.id
             returning o.id, o.status_reason, o.status_changed_by)
-    insert into order_status_changes (organization_id, order_id, workflow_version_id, from_status, to_status, reason, changed_by_user_id, changed_at)
-    select old.organization_id, old.id, old.workflow_version_id, old.status, '${status}', upd.status_reason, upd.status_changed_by, now()
+    insert into order_status_changes (organization_id, order_id, workflow_version_id, from_status, to_status, reason, changed_by_user_id, changed_at, action)
+    select old.organization_id, old.id, old.workflow_version_id, old.status, '${status}', upd.status_reason, upd.status_changed_by, now(), 'PRUEBA_SQL'
     from old join upd on upd.id = old.id where old.status is distinct from '${status}'`);
 }
 
