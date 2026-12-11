@@ -17,6 +17,7 @@ export const ORDER_WORKFLOW_ACTIONS = {
     BACK_TO_QUOTE: { label: 'Devolver a cotización', triggers: ['MANUAL'], dedicated: false },
     CLOSE: { label: 'Cerrar', triggers: ['MANUAL'], dedicated: false },
     REJECT: { label: 'Rechazar', triggers: ['MANUAL'], dedicated: false },
+    REOPEN: { label: 'Reabrir', triggers: ['MANUAL'], dedicated: false },
 } as const satisfies WorkflowCatalog['actions'];
 
 export type OrderWorkflowAction = keyof typeof ORDER_WORKFLOW_ACTIONS;

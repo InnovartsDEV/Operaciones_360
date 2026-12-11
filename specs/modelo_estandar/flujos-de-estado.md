@@ -208,7 +208,7 @@ Plantilla `CON_COTIZACION_Y_CARTERA`, versión 1. Las etapas guardan los código
 | `PENDIENTE_CREACION_SIESA` | Pendiente de creación en Siesa | `BLOCKED` | |
 | `PROGRAMADA` | Programada | `SCHEDULED` | |
 | `EN_EJECUCION` | En ejecución | `IN_PROGRESS` | |
-| `CERRADA` | Cerrada | `COMPLETED` | final |
+| `CERRADA` | Cerrada | `COMPLETED` | se puede reabrir (§12) |
 | `RECHAZADA` | Rechazada | `CANCELLED` | final |
 
 No hay etapa inicial: la solicitud nace por las reglas de entrada (salidas con `from_code` nulo). `is_initial` queda para flujos que sí la tengan.
@@ -257,6 +257,7 @@ No hay etapa inicial: la solicitud nace por las reglas de entrada (salidas con `
 | `PROGRAMADA` | `BACK_TO_QUOTE` | Persona | 1 | `PENDIENTE_COTIZACION` | `PENDIENTE_PROGRAMACION`, `SIN_SERVICIOS` | `modulo-activo{QUOTES}` | sí |
 | `PROGRAMADA`, `EN_EJECUCION` | `CLOSE` | Persona | 1 | `CERRADA` | `SERVICIOS_QUIETOS` | | sí (5+ caracteres) |
 | `PENDIENTE`, `BLOQUEADA`, `PENDIENTE_COTIZACION`, `COTIZADA`, `PENDIENTE_CREACION_SIESA` | `CLOSE` | Persona | 1 | `CERRADA` | | | sí |
+| `CERRADA` | `REOPEN` (`wasteRequest:reopen`) | Persona | 1 | `PENDIENTE_COTIZACION` | `SIN_SERVICIOS` | `modulo-activo{QUOTES}` | sí |
 | Todas las no finales salvo `EN_EJECUCION` | `REJECT` (`decideCartera` en `BLOQUEADA` con mora; `update` en el resto) | Persona | 1 | `RECHAZADA` | | | sí |
 
 Una salida cuya única opción tiene una condición que no se cumple (por ejemplo `REQUOTE` sin Cotización) no se ofrece: es lo mismo que hoy hace `wasteRequestStatusTransitions` al quitar `PENDIENTE_COTIZACION`.
@@ -355,3 +356,7 @@ Decisiones S1 a S8 aprobadas por el dueño el 2026-12-10 tal como se recomendaro
 - Humo de la web contra W2: 6/6. **Ojo de entorno:** el humo reutiliza cualquier Vite en el puerto 5173, y había uno del repo `operations360/AuthModule` que pide rutas viejas de la API (404). Con un Vite de esta rama en 5174 (`E2E_WEB_URL=http://localhost:5174`) pasa.
 
 **Para W3:** E20 no apareció en los casos porque el usuario de prueba es admin (tiene `decideCartera`). Antes de W3 conviene probar a mano un cambio manual de `BLOQUEADA` con mora hecho por un comercial sin `decideCartera`, o por un rol propio con solo `update`.
+
+## 12. Reabrir solicitudes cerradas (2026-12-11)
+
+Al unir `feat/modelo-estandar` (commit `4ae89dd1`, traído de producción) entró el permiso `wasteRequest:reopen`: una solicitud `CERRADA` sin servicios activos vuelve a `PENDIENTE_COTIZACION` con motivo, solo con Cotización. La plantilla v1 lo reproduce: acción `REOPEN` en el catálogo, `CERRADA` deja de ser final (queda en categoría `COMPLETED`; la única etapa final es `RECHAZADA`), requisito `SIN_SERVICIOS` (`sin-servicios-activos`) en `CERRADA` y la salida `REOPEN` marcada `allows_loop`. La migración `20261211090000_w1_reabrir_solicitud_cerrada` agrega lo mismo a las v1 ya publicadas (apaga los triggers de inmutabilidad durante el parche; la rama no se ha desplegado). Las 108 versiones publicadas de la base local quedaron iguales a la plantilla.

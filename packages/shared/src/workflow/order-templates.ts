@@ -13,6 +13,7 @@ import type { OrderWorkflowAction, OrderWorkflowCheck } from './order-catalog';
 const DECIDE_CARTERA = 'wasteRequest:decideCartera';
 const VALIDATE_CLIENT = 'wasteRequest:validateClient';
 const UPDATE = 'wasteRequest:update';
+const REOPEN = 'wasteRequest:reopen';
 
 const quotes: WorkflowCondition = { check: MODULE_ENABLED_CHECK, params: { module: 'QUOTES' } };
 const is = (check: OrderWorkflowCheck): WorkflowCondition => ({ check });
@@ -62,6 +63,7 @@ const LABELS: Record<OrderWorkflowAction, string> = {
     BACK_TO_QUOTE: 'Devolver a cotización',
     CLOSE: 'Cerrar',
     REJECT: 'Rechazar',
+    REOPEN: 'Reabrir',
 };
 
 const TRIGGERS: Partial<Record<OrderWorkflowAction, WorkflowTransition['trigger']>> = {
@@ -131,7 +133,9 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
             state('EN_EJECUCION', 'IN_PROGRESS', {
                 requirements: [auto(SERVICES_IDLE, 'sin-servicios-en-curso', 'Ningún servicio en ruta o recolectando')],
             }),
-            state('CERRADA', 'COMPLETED', { isFinal: true }),
+            state('CERRADA', 'COMPLETED', {
+                requirements: [auto('SIN_SERVICIOS', 'sin-servicios-activos', 'Ningún servicio sin cancelar')],
+            }),
             state('RECHAZADA', 'CANCELLED', { isFinal: true }),
         ],
         transitions: [
@@ -219,6 +223,17 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
             ...reject('PROGRAMADA'),
 
             ...close('EN_EJECUCION', [SERVICES_IDLE]),
+
+            ...exits('CERRADA', 'REOPEN', [
+                {
+                    to: 'PENDIENTE_COTIZACION',
+                    when: [quotes],
+                    requires: ['SIN_SERVICIOS'],
+                    permission: REOPEN,
+                    reason: true,
+                    loop: true,
+                },
+            ]),
         ],
     } satisfies WorkflowDefinition,
 } as const;
