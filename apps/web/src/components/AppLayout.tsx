@@ -11,10 +11,9 @@ import { apiClient } from '../lib/api-client';
 import { STALE } from '../lib/query-config';
 import { deliveryProposalsPendingCountQueryKey } from '../lib/delivery-proposal-review';
 import { useApplyBranding } from '../lib/org-branding';
-import { authClient } from '../lib/auth-client';
 import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
-import { SidebarTree } from './SidebarTree';
+import { SidebarNav, SidebarSearch } from './SidebarNav';
 import { NotificationsWatcher } from './notifications/NotificationsWatcher';
 import { OfflineBanner } from './pwa/OfflineBanner';
 import { InstallBanner } from './pwa/InstallBanner';
@@ -50,8 +49,6 @@ export function AppLayout({
 }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { canAny, hasModule, isSuperAdmin, role } = usePermissions();
-    const { data: session } = authClient.useSession();
-    const { data: activeOrganization } = authClient.useActiveOrganization();
     useApplyBranding();
 
     const canSeeProposals = canAny('deliveryProposal');
@@ -104,22 +101,14 @@ export function AppLayout({
 
     return (
         <SidebarProvider>
-            <Sidebar collapsible="offcanvas">
+            <Sidebar collapsible="icon">
                 <SidebarHeader>
                     <OrgSwitcher />
+                    <SidebarSearch groups={visibleGroups} pinned={pinnedLinks} />
                 </SidebarHeader>
 
                 <SidebarContent>
-                    {session?.user.id && (
-                        <SidebarTree
-                            key={`${activeOrganization?.id ?? 'none'}-${session.user.id}`}
-                            userId={session.user.id}
-                            groups={visibleGroups}
-                            pinned={pinnedLinks}
-                            pathname={pathname}
-                            canCustomize={isOrgAdmin}
-                        />
-                    )}
+                    <SidebarNav groups={visibleGroups} pinned={pinnedLinks} pathname={pathname} />
                 </SidebarContent>
 
                 <SidebarFooter>

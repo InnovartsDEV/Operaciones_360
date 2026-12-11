@@ -13,6 +13,7 @@ import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import type { Auth } from '../../../../../lib/Auth';
 import { createResetPasswordLink } from '../../../../../lib/reset-password-link';
 import { getSystemSettings } from '../../../../../lib/system-settings-cache';
+import { passwordPolicyError } from '@repo/shared';
 import { isExclusiveAccount } from '../../../../../lib/account-exclusivity';
 import {
   SCHEDULING_NOTIFICATION_PORT,
@@ -91,10 +92,9 @@ export class DriverPortalProvisioningService {
     }
 
     const { passwordMinLength } = await getSystemSettings(this.prisma);
-    if (password.length < passwordMinLength) {
-      throw new BadRequestException(
-        `La contraseña debe tener al menos ${passwordMinLength} caracteres.`,
-      );
+    const policyError = passwordPolicyError(password, passwordMinLength);
+    if (policyError) {
+      throw new BadRequestException(policyError);
     }
 
     const email = this.requireEmail(driver.email);

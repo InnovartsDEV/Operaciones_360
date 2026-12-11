@@ -197,6 +197,7 @@ function makeService(
       [WASTE_B]: 'Reciclable',
       'unit-kg': 'Kilogramos',
     }),
+    findDisposalSiteUnloadFlags: jest.fn().mockResolvedValue({}),
     findDisposalSites: jest
       .fn()
       .mockImplementation((_org: string, ids: string[]) =>
@@ -1055,6 +1056,7 @@ describe('DisposalTripsService', () => {
             originAddress: null,
             treatmentId: 'treat-a',
             disposalSiteId: CELL_A.id,
+            disposalSiteRequiresUnloadConfirmation: true,
             manifestNumber: null,
             declaredKg: null,
             declaredKgSource: null,
@@ -1087,6 +1089,7 @@ describe('DisposalTripsService', () => {
         dateReviewNeeded: false,
         memberId: 'member-1',
         observations: 'Sin novedad',
+        autoUnload: false,
       });
       expect(auditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'disposalTrip.exitRegistered' }),
@@ -1295,6 +1298,7 @@ describe('DisposalTripsService', () => {
         originAddress: null,
         treatmentId: 'treat-a',
         disposalSiteId: null,
+        disposalSiteRequiresUnloadConfirmation: null,
         manifestNumber: null,
         declaredKg: null,
         declaredKgSource: null,
@@ -1350,6 +1354,7 @@ describe('DisposalTripsService', () => {
         originAddress: null,
         treatmentId: 'treat-a',
         disposalSiteId: siteId,
+        disposalSiteRequiresUnloadConfirmation: true,
         manifestNumber: null,
         declaredKg: null,
         declaredKgSource: null,

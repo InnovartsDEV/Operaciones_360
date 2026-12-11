@@ -1164,6 +1164,7 @@ describe('DriverPortalService.getDisposal', () => {
         exitAt: null,
         unloadedAt: null,
         requiresExitWeighing: true,
+        unloadConfirmationRequired: true,
       },
       pendingServiceCount: 2,
     });

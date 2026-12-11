@@ -48,9 +48,9 @@ export const clientPortalRegisterSchema = z
         documentNumber: z
             .string()
             .trim()
-            .min(3, 'Ingresa el número de documento.')
+            .min(3, 'Ingresa el número de identificación.')
             .max(20)
-            .regex(/^[0-9A-Za-z.\-\s]+$/, 'Número de documento inválido.'),
+            .regex(/^[0-9A-Za-z.\-\s]+$/, 'Número de identificación inválido.'),
         contact: z.string().trim().max(150).optional(),
         email: z.email('Correo inválido.').trim().toLowerCase(),
         phone: z.string().trim().min(7, 'Ingresa un teléfono válido.').max(20),

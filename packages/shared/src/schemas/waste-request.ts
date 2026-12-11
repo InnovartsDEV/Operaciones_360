@@ -40,7 +40,7 @@ export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
     EN_EJECUCION: ['CERRADA'],
     PENDIENTE_CREACION_SIESA: ['CERRADA', 'RECHAZADA'],
     RECHAZADA_CLIENTE: ['PENDIENTE_COTIZACION', 'RECHAZADA'],
-    CERRADA: [],
+    CERRADA: ['PENDIENTE_COTIZACION'],
     RECHAZADA: [],
 };
 
@@ -72,6 +72,10 @@ export function isManualWasteRequestStatusTarget(
     options: WasteRequestStatusOptions = {},
 ): boolean {
     return wasteRequestStatusTransitions(from, options).includes(to) && !WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to);
+}
+
+export function canReopenWasteRequest(services: { status: string }[]): boolean {
+    return services.every((service) => service.status === 'CANCELADO');
 }
 
 export function canChangeWasteRequestStatus(
@@ -494,11 +498,11 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 message: 'Selecciona los vehículos de tu flota que llevarán los residuos a planta.',
             });
         }
-        if (data.paymentTerms !== 'CONTADO' && !data.creditStudyAuthorized) {
+        if (!data.creditStudyAuthorized) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['creditStudyAuthorized'],
-                message: 'Debe autorizar el estudio de crédito cuando la condición de pago no es de contado.',
+                message: 'Debe autorizar el estudio de crédito.',
             });
         }
     });

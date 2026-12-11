@@ -10,6 +10,7 @@ export const createDisposalSiteSchema = z.object({
     lat: z.number().nullish(),
     lng: z.number().nullish(),
     active: z.boolean().default(true),
+    requiresUnloadConfirmation: z.boolean().default(true),
 });
 export type CreateDisposalSite = z.infer<typeof createDisposalSiteSchema>;
 

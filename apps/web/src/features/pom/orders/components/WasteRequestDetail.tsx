@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatGeneratorList } from '@/components/waste/generators/generators-api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { NIT_DOCUMENT_TYPE_CODE, CLIENT_CREDIT_STUDY_STATUS_LABEL, type Client, canChangeWasteRequestStatus, isWasteRequestInProgress, type CarteraDecision, type Member, type WasteRequest, type WasteRequestStatus, type WasteRequestDocument, quoteTotalWithVat, formatVatRate } from '@repo/shared';
+import { NIT_DOCUMENT_TYPE_CODE, CLIENT_CREDIT_STUDY_STATUS_LABEL, type Client, canChangeWasteRequestStatus, canReopenWasteRequest, isWasteRequestInProgress, type CarteraDecision, type Member, type WasteRequest, type WasteRequestStatus, type WasteRequestDocument, quoteTotalWithVat, formatVatRate } from '@repo/shared';
 import { Truck, CheckCircle2, Trash2, CalendarCheck, Eye, Pencil, UserRound, User, Package, Wallet, CalendarClock, MessageSquare, AlertTriangle, History, FileText, type LucideIcon, RefreshCw, Settings2, MoreHorizontal, ShieldCheck, XCircle, DollarSign } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
@@ -186,7 +186,10 @@ export function WasteRequestDetail({
         wasteRequest.status === 'BLOQUEADA' && wasteRequest.carteraHasOverdue === true;
     const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
     const canChangeStatus =
-        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wasteRequest.status, { quotesEnabled });
+        can('wasteRequest', 'update') &&
+        canChangeWasteRequestStatus(wasteRequest.status, { quotesEnabled }) &&
+        (wasteRequest.status !== 'CERRADA' ||
+            (can('wasteRequest', 'reopen') && canReopenWasteRequest(wasteRequest.services)));
     const canRevalidateClient =
         wasteRequest.status === 'PENDIENTE_CREACION_SIESA' && can('wasteRequest', 'validateClient');
     const isClientRejected = wasteRequest.status === 'RECHAZADA_CLIENTE';
@@ -513,7 +516,7 @@ export function WasteRequestDetail({
                                         NIT_DOCUMENT_TYPE_CODE && (
                                         <DetailRow label="NIT" value={wasteRequest.requesterDocumentNumber} />
                                     )}
-                                    <DetailRow label="Número de documento" value={wasteRequest.requesterDocumentNumber} />
+                                    <DetailRow label="Número de identificación" value={wasteRequest.requesterDocumentNumber} />
                                     {wasteRequest.requesterRut && (
                                         <DetailRow label="RUT" value={wasteRequest.requesterRut} />
                                     )}
@@ -843,7 +846,9 @@ export function WasteRequestDetail({
                                                   <DetailSection title="Cartera" icon={AlertTriangle}>
                                                       <div className="flex items-center justify-between gap-4 text-sm">
                                                           <span className="text-muted-foreground">Estado de cartera</span>
-                                                          {carteraFailed ? (
+                                                          {!wasteRequest.clientSiesaVerified ? (
+                                                              <Badge variant="secondary">Cliente nuevo, sin crear en Siesa</Badge>
+                                                          ) : carteraFailed ? (
                                                               <Badge variant="secondary">No se pudo verificar</Badge>
                                                           ) : wasteRequest.carteraHasOverdue ? (
                                                               <Badge variant="destructive">Vencida</Badge>
@@ -851,10 +856,16 @@ export function WasteRequestDetail({
                                                               <Badge variant="outline">Al día</Badge>
                                                           )}
                                                       </div>
-                                                      {carteraFailed && wasteRequest.carteraHasOverdue !== null && (
+                                                      {wasteRequest.clientSiesaVerified && carteraFailed && (
                                                           <DetailRow
                                                               label="Último dato válido"
-                                                              value={wasteRequest.carteraHasOverdue ? 'Vencida' : 'Al día'}
+                                                              value={
+                                                                  wasteRequest.carteraHasOverdue === null
+                                                                      ? 'Sin verificar'
+                                                                      : wasteRequest.carteraHasOverdue
+                                                                        ? 'Vencida'
+                                                                        : 'Al día'
+                                                              }
                                                           />
                                                       )}
                                                       <DetailRow

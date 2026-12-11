@@ -25,6 +25,7 @@ const emptyForm: CreateDisposalSite = {
     lat: null,
     lng: null,
     active: true,
+    requiresUnloadConfirmation: true,
 };
 
 export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone: () => void }) {
@@ -42,6 +43,7 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                   lat: site.lat,
                   lng: site.lng,
                   active: site.active,
+                  requiresUnloadConfirmation: site.requiresUnloadConfirmation,
               }
             : emptyForm,
     );
@@ -138,6 +140,25 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                     <Label htmlFor="site-active" className="font-normal">
                         Activo
                     </Label>
+                </div>
+                <div className="flex items-start gap-2">
+                    <Checkbox
+                        id="site-requires-unload"
+                        className="mt-0.5"
+                        checked={form.requiresUnloadConfirmation ?? true}
+                        onCheckedChange={(checked) =>
+                            setForm({ ...form, requiresUnloadConfirmation: checked === true })
+                        }
+                        aria-describedby="site-requires-unload-hint"
+                    />
+                    <div className="grid gap-1">
+                        <Label htmlFor="site-requires-unload" className="font-normal">
+                            Exige confirmar la descarga
+                        </Label>
+                        <p id="site-requires-unload-hint" className="text-xs text-muted-foreground">
+                            Si está marcada, el conductor o la báscula deben confirmar la descarga en este lugar.
+                        </p>
+                    </div>
                 </div>
             </div>
             <div className="flex flex-wrap justify-end gap-2">

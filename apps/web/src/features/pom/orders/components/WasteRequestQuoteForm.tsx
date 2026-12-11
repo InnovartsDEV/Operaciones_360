@@ -148,7 +148,8 @@ export function WasteRequestQuoteForm({
     const [rejectionReason, setRejectionReason] = useState('');
 
     const isCredit = wasteRequest.paymentTerms === 'CREDITO';
-    const canRecordStudy = isCredit && can('client', 'creditStudy');
+    const creditStudyEnabled = false;
+    const canRecordStudy = creditStudyEnabled && isCredit && can('client', 'creditStudy');
     const studyIncomplete =
         !!studyStatus &&
         ((studyStatus === 'APROBADO' && !(creditLimit != null && creditLimit > 0)) ||
@@ -705,7 +706,7 @@ export function WasteRequestQuoteForm({
                         values={contractValues}
                         onChange={(patch) => setContractEdits((prev) => ({ ...prev, ...patch }))}
                     />
-                    {isCredit && (
+                    {creditStudyEnabled && isCredit && (
                         <div className="grid gap-3 rounded-lg border border-border p-3">
                             <div className="grid gap-1">
                                 <Label>Estado de estudio de crédito</Label>

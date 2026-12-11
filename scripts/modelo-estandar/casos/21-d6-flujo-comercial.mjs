@@ -106,6 +106,7 @@ const body = {
   observations: 'Solicitud de prueba D6',
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
+  creditStudyAuthorized: true,
 };
 const created = await call(bioger, 'POST', 'orders', body);
 check('BIOGER crea una solicitud con residuos y transporte', created.ok, created.ok ? created.data.status : JSON.stringify(created.body).slice(0, 300));

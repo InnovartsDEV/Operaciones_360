@@ -34,8 +34,12 @@ export function disposalOverCapacityMessage(netWeight: number, maxLoadKg: number
     return `${DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX}: ${format.format(netWeight)} kg netos frente a ${format.format(maxLoadKg)} kg permitidos con tolerancia. Verifica el peso digitado; si es correcto, confirma para guardarlo.`;
 }
 
-export const DISPOSAL_UNLOAD_SOURCES = ['CONDUCTOR', 'BASCULA'] as const;
+export const DISPOSAL_UNLOAD_SOURCES = ['CONDUCTOR', 'BASCULA', 'SISTEMA'] as const;
 export type DisposalUnloadSource = (typeof DISPOSAL_UNLOAD_SOURCES)[number];
+
+export function tripRequiresUnloadConfirmation(siteFlags: readonly (boolean | null)[]): boolean {
+    return siteFlags.length === 0 || siteFlags.some((flag) => flag !== false);
+}
 
 export const DISPOSAL_UNLOAD_PENDING_MESSAGE = 'El conductor aún no confirma la descarga en celda.';
 export const DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE = 'La descarga de este viaje ya fue confirmada.';
@@ -125,6 +129,7 @@ export type DisposalTrip = {
     netWeightMethod: NetWeightMethod | null;
     unloadedAt: string | null;
     unloadedSource: DisposalUnloadSource | null;
+    unloadConfirmationRequired: boolean;
     observations: string | null;
     servedRequestsCount: number;
     dateReviewNeeded: boolean;
@@ -212,6 +217,7 @@ export type PlateLookupOpenTrip = {
     driverName: string | null;
     unloadedAt: string | null;
     unloadedSource: DisposalUnloadSource | null;
+    unloadConfirmationRequired: boolean;
     netWeightMethod: NetWeightMethod | null;
 };
 

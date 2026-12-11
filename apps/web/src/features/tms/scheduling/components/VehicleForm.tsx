@@ -1,3 +1,4 @@
+import { sanitizePlate } from '@/lib/input-masks';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -230,7 +231,14 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                                 required={!isMachinery}
                                 value={form.plate}
                                 aria-invalid={submitted && !isMachinery && !!identifierError}
-                                onChange={(e) => setForm({ ...form, plate: e.target.value })}
+                                maxLength={isMachinery ? undefined : 6}
+                                placeholder={isMachinery ? undefined : 'ABC123'}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        plate: isMachinery ? e.target.value : sanitizePlate(e.target.value),
+                                    })
+                                }
                             />
                             {submitted && !isMachinery && identifierError && (
                                 <p className="text-xs text-destructive">{identifierError}</p>

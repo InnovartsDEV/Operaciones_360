@@ -38,7 +38,7 @@ export function getWasteRequestStepErrors(
 
             if (!form.requesterDocumentTypeId) errors.push('Selecciona el tipo de documento.');
             if (!form.requesterDocumentNumber.trim()) {
-                errors.push('El cliente no tiene número de documento registrado.');
+                errors.push('El cliente no tiene número de identificación registrado.');
             }
             if (isRutRequired(docType?.code) && !form.requesterRut?.trim()) {
                 errors.push('Ingresa el RUT porque el tipo de documento es NIT.');
@@ -135,7 +135,7 @@ export function getWasteRequestStepErrors(
             if (!form.dataProcessingAccepted) {
                 errors.push('Acepta la Política de Tratamiento de Datos Personales.');
             }
-            if (form.paymentTerms !== 'CONTADO' && !form.creditStudyAuthorized) {
+            if (!form.creditStudyAuthorized) {
                 errors.push('Autoriza el estudio de crédito para continuar.');
             }
             return errors;

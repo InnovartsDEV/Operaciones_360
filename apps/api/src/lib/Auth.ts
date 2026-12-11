@@ -29,12 +29,14 @@ import {
   NIT_INVALID_MESSAGE,
   isValidNit,
   normalizeDocumentNumber,
+  passwordPolicyError,
 } from '@repo/shared';
 import {
   getEffectiveRoles,
   isBuiltInRoleName,
   type BuiltInRoleName,
 } from './role-permissions';
+import { withoutOrganizationScope } from '../common/organization-scope/organization-scope.context';
 
 async function resolveOrganizationNit(
   prisma: PrismaClient,
@@ -57,10 +59,43 @@ async function resolveOrganizationNit(
   return nit;
 }
 
+const EXTERNAL_ACCOUNT_MESSAGE =
+  'Esta cuenta es de un cliente del portal o de un conductor y no puede unirse al equipo. Usa otro correo electrónico.';
+
+async function isExternalAccount(
+  prisma: PrismaClient,
+  where: { id: string } | { email: string },
+) {
+  const user = await prisma.user.findFirst({
+    where:
+      'id' in where
+        ? { id: where.id }
+        : { email: { equals: where.email, mode: 'insensitive' } },
+    select: { id: true, role: true },
+  });
+  if (!user) return false;
+  const roles = (user.role ?? '').split(',').map((role) => role.trim());
+  if (roles.includes('client') || roles.includes('driver')) return true;
+  const portalAccounts = await withoutOrganizationScope(() =>
+    prisma.clientPortalAccount.count({ where: { userId: user.id } }),
+  );
+  return portalAccounts > 0;
+}
+
+async function assertNotExternalAccount(
+  prisma: PrismaClient,
+  where: { id: string } | { email: string },
+) {
+  if (await isExternalAccount(prisma, where)) {
+    throw new APIError('FORBIDDEN', { message: EXTERNAL_ACCOUNT_MESSAGE });
+  }
+}
+
 async function autoAcceptInvitations(
   prisma: PrismaClient,
   user: { id: string; email: string },
 ) {
+  if (await isExternalAccount(prisma, { id: user.id })) return;
   const email = user.email.toLowerCase();
   const invitations = await prisma.invitation.findMany({
     where: { status: 'pending', expiresAt: { gt: new Date() } },
@@ -134,6 +169,7 @@ export function createAuth(
   config: ConfigService,
 ) {
   const webUrl = config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+  const cookieDomain = config.get<string>('AUTH_COOKIE_DOMAIN')?.trim();
   const policyExpiresAt = async () => {
     const { sessionExpirationMinutes } = await getSystemSettings(prisma);
     return new Date(Date.now() + sessionExpirationMinutes * 60 * 1000);
@@ -155,6 +191,14 @@ export function createAuth(
       database: {
         generateId: false,
       },
+      ...(cookieDomain
+        ? {
+            crossSubDomainCookies: {
+              enabled: true,
+              domain: cookieDomain,
+            },
+          }
+        : {}),
     },
 
     session: {
@@ -260,10 +304,9 @@ export function createAuth(
         const password = passwordByPath[ctx.path];
         if (!password) return;
         const { passwordMinLength } = await getSystemSettings(prisma);
-        if (password.length < passwordMinLength) {
-          throw new APIError('BAD_REQUEST', {
-            message: `La contraseña debe tener al menos ${passwordMinLength} caracteres.`,
-          });
+        const policyError = passwordPolicyError(password, passwordMinLength);
+        if (policyError) {
+          throw new APIError('BAD_REQUEST', { message: policyError });
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
@@ -360,6 +403,15 @@ export function createAuth(
               member.organizationId,
             );
             return { data: { ...org, nit } };
+          },
+          beforeCreateInvitation: async ({ invitation }) => {
+            await assertNotExternalAccount(prisma, { email: invitation.email });
+          },
+          beforeAcceptInvitation: async ({ user }) => {
+            await assertNotExternalAccount(prisma, { id: user.id });
+          },
+          beforeAddMember: async ({ user }) => {
+            await assertNotExternalAccount(prisma, { id: user.id });
           },
         },
         requireEmailVerificationOnInvitation: false,

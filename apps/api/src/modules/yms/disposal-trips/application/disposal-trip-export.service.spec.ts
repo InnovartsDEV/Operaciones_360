@@ -19,6 +19,7 @@ function makeEntry(overrides: Partial<DisposalTrip['entries'][number]> = {}) {
     originAddress: null,
     treatmentId: 'treat-1',
     disposalSiteId: 'site-1',
+    disposalSiteRequiresUnloadConfirmation: true,
     manifestNumber: 'MAN-1',
     declaredKg: null,
     declaredKgSource: null,

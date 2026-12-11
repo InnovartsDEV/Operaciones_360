@@ -19,7 +19,14 @@ export class PrismaMemberRepository implements MemberRepositoryPort {
     const members = await this.prisma.member.findMany({
       where: {
         organizationId,
-        user: { is: { NOT: { role: { contains: 'superadmin' } } } },
+        user: {
+          is: {
+            OR: [
+              { role: null },
+              { NOT: { role: { contains: 'superadmin' } } },
+            ],
+          },
+        },
         ...(role ? { role: { contains: role } } : {}),
       },
       include: { user: { select: userSelect } },

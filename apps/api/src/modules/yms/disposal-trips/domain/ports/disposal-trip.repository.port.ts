@@ -88,6 +88,7 @@ export interface RegisterTripEntryInput {
   tareWeight: number | null;
   netWeight: number | null;
   netWeightMethod: NetWeightMethod;
+  finalizeWithoutUnload: boolean;
 }
 
 export interface RegisterTripExitInput {
@@ -101,6 +102,7 @@ export interface RegisterTripExitInput {
   dateReviewNeeded: boolean;
   memberId: string | null;
   observations: string | null;
+  autoUnload: boolean;
 }
 
 export interface ConfirmTripUnloadInput {
@@ -208,6 +210,10 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     ids: string[],
   ): Promise<Record<string, CodeNameRef>>;
+  findDisposalSiteUnloadFlags(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, boolean>>;
   findMeasurementUnits(
     organizationId: string,
     ids: string[],

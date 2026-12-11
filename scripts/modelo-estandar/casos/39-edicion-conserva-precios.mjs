@@ -50,7 +50,7 @@ const bodyOf = (wr, items) => ({
   observations: wr.observations,
   dataProcessingAccepted: true,
   paymentTerms: wr.paymentTerms,
-  creditStudyAuthorized: wr.creditStudyAuthorized ?? false,
+  creditStudyAuthorized: true,
 });
 const itemsOf = (wr, factor = 1) =>
   wr.items.map((i) => ({

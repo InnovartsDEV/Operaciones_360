@@ -3,6 +3,7 @@ import {
     NET_WEIGHT_METHOD_LABEL,
     type DisposalTrip,
     type DisposalTripStatus,
+    type DisposalUnloadSource,
     type NetWeightMethod,
     type OrganizationWeighingSettings,
     type UpdateOrganizationWeighing,
@@ -13,6 +14,7 @@ import { translateApiMessage } from './i18n-errors';
 import { queryClient } from './query-client';
 import { STALE } from './query-config';
 import { readScaleFromAgent } from './scale-agent';
+import { readScaleFromSerial } from './scale-serial';
 
 export type WeighingTripFilters = {
     status: DisposalTripStatus | null;
@@ -64,7 +66,10 @@ export async function readScaleWeight(scaleCode: string) {
     const settings = await queryClient
         .fetchQuery({ ...weighingSettingsQueryOptions(), staleTime: 0 })
         .catch(() => queryClient.getQueryData<OrganizationWeighingSettings>(weighingSettingsQueryKey));
-    console.log('[Báscula]', 'Configuración del agente cargada:', settings ? 'sí' : 'no');
+    console.log('[Báscula]', 'Configuración cargada:', settings ? settings.scaleReader : 'no');
+    if (settings?.scaleReader === 'serial') {
+        return readScaleFromSerial(scaleCode, settings.scaleSerial);
+    }
     return readScaleFromAgent(scaleCode, settings?.scaleAgent ?? { url: null, request: null, aesKey: null, aesIv: null });
 }
 
@@ -102,6 +107,20 @@ const weightFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 
 export function tripUsesTare(trip: { netWeightMethod: NetWeightMethod | null }): boolean {
     return trip.netWeightMethod === 'ENTRADA_TARA';
 }
+
+export function canRegisterExit(trip: {
+    netWeightMethod: NetWeightMethod | null;
+    unloadedAt: string | null;
+    unloadConfirmationRequired: boolean;
+}): boolean {
+    return !tripUsesTare(trip) && (!!trip.unloadedAt || !trip.unloadConfirmationRequired);
+}
+
+export const UNLOAD_SOURCE_LABEL: Record<DisposalUnloadSource, string> = {
+    CONDUCTOR: 'Por el conductor',
+    BASCULA: 'Por báscula',
+    SISTEMA: 'Automática (no requerida)',
+};
 
 const TARE_EXIT_OFFSET_MS = 15 * 60 * 1000;
 

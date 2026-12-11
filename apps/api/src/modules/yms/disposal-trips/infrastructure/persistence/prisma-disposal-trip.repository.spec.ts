@@ -141,6 +141,7 @@ const entryInput = {
   tareWeight: null,
   netWeight: null,
   netWeightMethod: 'ENTRADA_SALIDA' as const,
+  finalizeWithoutUnload: false,
   entries: [
     {
       scheduledServiceId: 'ss-1',
@@ -648,6 +649,7 @@ describe('PrismaDisposalTripRepository', () => {
           dateReviewNeeded: false,
           memberId: null,
           observations: null,
+          autoUnload: false,
         }),
       ).rejects.toBeInstanceOf(DisposalTripConflictError);
       expect(weighing.updateMany).toHaveBeenCalledWith(
@@ -689,6 +691,7 @@ describe('PrismaDisposalTripRepository', () => {
         dateReviewNeeded: false,
         memberId: null,
         observations: null,
+        autoUnload: false,
       });
 
       expect(weighingEntry.update).toHaveBeenCalledWith({
@@ -721,6 +724,7 @@ describe('PrismaDisposalTripRepository', () => {
         dateReviewNeeded: false,
         memberId: null,
         observations: null,
+        autoUnload: false,
       });
 
       expect(weighingEntry.update).not.toHaveBeenCalled();

@@ -19,6 +19,7 @@ services:
       WEB_URL: ${WEB_URL}
       # Must exactly match the public origin serving the web app (e.g. https://app.example.com, no trailing slash).
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:?set TRUSTED_ORIGINS}
+      AUTH_COOKIE_DOMAIN: ${AUTH_COOKIE_DOMAIN:-}
       PORT: 3000
       TZ: UTC
       SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}

@@ -56,6 +56,7 @@ import {
   WASTE_REQUEST_CATALOG_CODES,
   driverCollectionInputSchema,
   isScheduledServiceCompleted,
+  tripRequiresUnloadConfirmation,
 } from '@repo/shared';
 import { parseBranding } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
@@ -159,7 +160,12 @@ const DISPOSAL_TRIP_SELECT = {
   entries: {
     select: {
       wasteTypeId: true,
-      wasteProfile: { select: { disposalSiteId: true } },
+      wasteProfile: {
+        select: {
+          disposalSiteId: true,
+          disposalSite: { select: { requiresUnloadConfirmation: true } },
+        },
+      },
     },
   },
 } as const;
@@ -167,7 +173,10 @@ const DISPOSAL_TRIP_SELECT = {
 type DisposalTripQueryRow = Omit<DisposalTripRow, 'entries'> & {
   entries: {
     wasteTypeId: string;
-    wasteProfile: { disposalSiteId: string | null } | null;
+    wasteProfile: {
+      disposalSiteId: string | null;
+      disposalSite: { requiresUnloadConfirmation: boolean } | null;
+    } | null;
   }[];
 };
 
@@ -177,6 +186,7 @@ function flattenDisposalTripRow(row: DisposalTripQueryRow): DisposalTripRow {
     entries: row.entries.map((entry) => ({
       disposalSiteId: entry.wasteProfile?.disposalSiteId ?? null,
       wasteTypeId: entry.wasteTypeId,
+      disposalSite: entry.wasteProfile?.disposalSite ?? null,
     })),
   };
 }
@@ -190,7 +200,11 @@ type DisposalTripRow = {
   unloadedAt: Date | null;
   netWeightMethod: 'ENTRADA_SALIDA' | 'ENTRADA_TARA' | null;
   vehicleId: string;
-  entries: { disposalSiteId: string | null; wasteTypeId: string }[];
+  entries: {
+    disposalSiteId: string | null;
+    wasteTypeId: string;
+    disposalSite: { requiresUnloadConfirmation: boolean } | null;
+  }[];
 };
 
 function toDriverDisposalTrip(row: DisposalTripRow): DriverDisposalTrip {
@@ -202,6 +216,11 @@ function toDriverDisposalTrip(row: DisposalTripRow): DriverDisposalTrip {
     exitAt: row.exitAt ? row.exitAt.toISOString() : null,
     unloadedAt: row.unloadedAt ? row.unloadedAt.toISOString() : null,
     requiresExitWeighing: row.netWeightMethod !== 'ENTRADA_TARA',
+    unloadConfirmationRequired: tripRequiresUnloadConfirmation(
+      row.entries.map(
+        (entry) => entry.disposalSite?.requiresUnloadConfirmation ?? null,
+      ),
+    ),
   };
 }
 

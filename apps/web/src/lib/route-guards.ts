@@ -88,7 +88,7 @@ export async function requirePermission(
     const session = await requireActiveOrganization(queryClient);
     const organizationId = session.session.activeOrganizationId ?? undefined;
     const rolesOptions = rolesQueryOptions(organizationId);
-    const activeMemberOptions = activeMemberQueryOptions(organizationId);
+    const activeMemberOptions = activeMemberQueryOptions(organizationId, session.user.id);
     const modulesOptions = organizationModulesQueryOptions(organizationId);
     const [roles, activeMember, modules] = await loadOrOffline(
         () =>

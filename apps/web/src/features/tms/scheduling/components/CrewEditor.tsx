@@ -1,3 +1,4 @@
+import { sanitizeDigits } from '@/lib/input-masks';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateDriverCrewMember, CrewMemberDraft, DriverCrewMember } from '@repo/shared';
@@ -160,7 +161,8 @@ export function CrewEditor({
                         id="crew-manual-document"
                         maxLength={11}
                         value={manual.documentNumber}
-                        onChange={(e) => setManual({ ...manual, documentNumber: e.target.value })}
+                        inputMode="numeric"
+                        onChange={(e) => setManual({ ...manual, documentNumber: sanitizeDigits(e.target.value, 11) })}
                     />
                 </div>
                 <div className="grid gap-1.5">

@@ -22,9 +22,8 @@ export async function switchOrganization(
     }
     const { error } = await authClient.organization.setActive({ organizationId });
     if (error) throw error;
-    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
+    await resetUserScopedCache(queryClient);
     queryClient.removeQueries({ queryKey: sessionQueryKey });
-    await clearPersistedQueryData().catch(() => undefined);
     await queryClient.fetchQuery(sessionQueryOptions());
     await router.invalidate();
 }
@@ -37,6 +36,11 @@ const FLAT_NAV_LINKS = NAV_GROUPS.flatMap((group) => group.items).filter((link) 
  * primera vista del sidebar para la que tenga permiso). Si no, a /organizations
  * para que elija.
  */
+export async function resetUserScopedCache(queryClient: QueryClient) {
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
+    await clearPersistedQueryData().catch(() => undefined);
+}
+
 export async function resolvePostLoginPath(queryClient: QueryClient): Promise<string> {
     const { data: organizations } = await authClient.organization.list();
     if (organizations?.length !== 1) return '/organizations';
@@ -65,8 +69,9 @@ async function homePathForOrganization(
     organizationId: string,
     preferCache: boolean,
 ): Promise<string> {
+    const session = await queryClient.ensureQueryData(sessionQueryOptions());
     const rolesOptions = rolesQueryOptions(organizationId);
-    const memberOptions = activeMemberQueryOptions(organizationId);
+    const memberOptions = activeMemberQueryOptions(organizationId, session?.user.id);
     const modulesOptions = organizationModulesQueryOptions(organizationId);
     const [roles, activeMember, modules] = await Promise.all(
         preferCache

@@ -11,8 +11,8 @@ export function rolesQueryKey(organizationId: string | undefined) {
     return ['roles', organizationId] as const;
 }
 
-export function activeMemberQueryKey(organizationId: string | undefined) {
-    return ['active-member', organizationId] as const;
+export function activeMemberQueryKey(organizationId: string | undefined, userId: string | undefined) {
+    return ['active-member', organizationId, userId] as const;
 }
 
 export function organizationModulesQueryKey(organizationId: string | undefined) {
@@ -35,9 +35,9 @@ export function rolesQueryOptions(organizationId: string | undefined) {
     });
 }
 
-export function activeMemberQueryOptions(organizationId: string | undefined) {
+export function activeMemberQueryOptions(organizationId: string | undefined, userId: string | undefined) {
     return queryOptions({
-        queryKey: activeMemberQueryKey(organizationId),
+        queryKey: activeMemberQueryKey(organizationId, userId),
         queryFn: async () => {
             const { data, error } = await authClient.organization.getActiveMember();
             if (error) throw error;
@@ -70,11 +70,12 @@ export function usePermissions() {
     const { data: session } = authClient.useSession();
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const organizationId = activeOrganization?.id;
+    const userId = session?.user.id;
 
     const rolesQuery = useQuery({ ...rolesQueryOptions(organizationId), enabled: !!organizationId });
     const activeMemberQuery = useQuery({
-        ...activeMemberQueryOptions(organizationId),
-        enabled: !!organizationId,
+        ...activeMemberQueryOptions(organizationId, userId),
+        enabled: !!organizationId && !!userId,
     });
     const modulesQuery = useQuery({
         ...organizationModulesQueryOptions(organizationId),

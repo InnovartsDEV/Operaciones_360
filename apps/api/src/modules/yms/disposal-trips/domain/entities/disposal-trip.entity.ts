@@ -20,6 +20,7 @@ export interface DisposalTripEntry {
   originAddress: string | null;
   treatmentId: string;
   disposalSiteId: string | null;
+  disposalSiteRequiresUnloadConfirmation: boolean | null;
   manifestNumber: string | null;
   declaredKg: number | null;
   declaredKgSource: DeclaredKgSource | null;

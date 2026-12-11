@@ -5,6 +5,8 @@ import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../../../../lib/auth-client';
 import { useAuthBranding } from '../../../../lib/auth-branding';
+import { isPasswordValid } from '@repo/shared';
+import { PasswordRequirements } from '../../../../components/PasswordRequirements';
 import { fadeUp } from '../../../../lib/motion';
 import { AuthLayout } from '../../../../components/AuthLayout';
 import { Input } from '../../../../components/ui/input';
@@ -32,6 +34,7 @@ export function RegisterPage() {
 
     const signUp = useMutation({
         mutationFn: async () => {
+            if (!isPasswordValid(password, passwordMinLength)) throw new Error('La contraseña no cumple los requisitos.');
             const { data, error } = await authClient.signUp.email({
                 name,
                 email,
@@ -132,7 +135,7 @@ export function RegisterPage() {
                             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">Mínimo {passwordMinLength} caracteres.</p>
+                    <PasswordRequirements password={password} />
                 </div>
 
                 <Button type="submit" size="lg" className="w-full" disabled={signUp.isPending}>

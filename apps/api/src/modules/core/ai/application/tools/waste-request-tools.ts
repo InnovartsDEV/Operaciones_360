@@ -415,12 +415,12 @@ export class WasteRequestTools implements AiToolCollection {
             type: 'string',
             enum: ['CONTADO', 'CREDITO'],
             description:
-              'Condición de pago. Con CREDITO hay que autorizar el estudio de crédito.',
+              'Condición de pago. Siempre hay que autorizar el estudio de crédito.',
           },
           autorizaEstudioCredito: {
             type: 'boolean',
             description:
-              'Obligatorio en true si la condición de pago es CREDITO',
+              'Obligatorio en true: el cliente siempre debe autorizar el estudio de crédito',
           },
           aceptaTratamientoDatos: {
             type: 'boolean',

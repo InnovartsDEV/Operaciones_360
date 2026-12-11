@@ -73,6 +73,15 @@ export class WeighingSettingsService {
       const current = parseWeighingSettings(organization.metadata);
       const next: OrganizationWeighingSettings = {
         enabled: input.enabled ?? current.enabled,
+        scaleReader: input.scaleReader ?? current.scaleReader,
+        scaleSerial: input.scaleSerial
+          ? {
+              ...input.scaleSerial,
+              command: input.scaleSerial.command?.length
+                ? input.scaleSerial.command
+                : null,
+            }
+          : current.scaleSerial,
         scaleAgent: input.scaleAgent
           ? {
               url: normalizeText(input.scaleAgent.url),
@@ -115,7 +124,31 @@ export class WeighingSettingsService {
       });
     }
 
-    const agentChanges: Record<string, { from: string | null; to: string | null }> = {};
+    const agentChanges: Record<
+      string,
+      { from: string | number | null; to: string | number | null }
+    > = {};
+    if (before.scaleReader !== after.scaleReader) {
+      agentChanges.scaleReader = {
+        from: before.scaleReader,
+        to: after.scaleReader,
+      };
+    }
+    for (const field of [
+      'baudRate',
+      'dataBits',
+      'stopBits',
+      'parity',
+      'command',
+      'stableReadings',
+    ] as const) {
+      if (before.scaleSerial[field] !== after.scaleSerial[field]) {
+        agentChanges[`serial.${field}`] = {
+          from: before.scaleSerial[field],
+          to: after.scaleSerial[field],
+        };
+      }
+    }
     if (before.scaleAgent.url !== after.scaleAgent.url) {
       agentChanges.url = { from: before.scaleAgent.url, to: after.scaleAgent.url };
     }

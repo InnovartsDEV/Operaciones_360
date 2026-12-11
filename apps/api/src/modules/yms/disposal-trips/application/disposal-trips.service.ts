@@ -34,6 +34,7 @@ import {
   parkEntryTypeOf,
   sortParkEntryTypes,
   sumToKg,
+  tripRequiresUnloadConfirmation,
   type ParkEntryType,
   vehicleNeedsTare,
   type KgTotal,
@@ -199,6 +200,9 @@ export function toDisposalTripView(
     netWeightMethod: trip.netWeightMethod,
     unloadedAt: trip.unloadedAt ? trip.unloadedAt.toISOString() : null,
     unloadedSource: trip.unloadedSource,
+    unloadConfirmationRequired: tripRequiresUnloadConfirmation(
+      trip.entries.map((entry) => entry.disposalSiteRequiresUnloadConfirmation),
+    ),
     observations: trip.observations,
     servedRequestsCount: trip.servedRequestsCount,
     dateReviewNeeded: trip.dateReviewNeeded,
@@ -774,6 +778,18 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       this.declaredWeightOf(organizationId, services),
     ]);
     const serviceIds = services.map((service) => service.id);
+    const siteFlags = await this.disposalTrips.findDisposalSiteUnloadFlags(
+      organizationId,
+      entriesWithKg.flatMap((entry) =>
+        entry.disposalSiteId ? [entry.disposalSiteId] : [],
+      ),
+    );
+    const unloadConfirmationRequired = tripRequiresUnloadConfirmation(
+      entriesWithKg.map((entry) =>
+        entry.disposalSiteId ? (siteFlags[entry.disposalSiteId] ?? null) : null,
+      ),
+    );
+    const finalizeWithoutUnload = usesTare && !unloadConfirmationRequired;
 
     let updated: DisposalTrip;
     try {
@@ -791,6 +807,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         tareWeight,
         netWeight,
         netWeightMethod: usesTare ? 'ENTRADA_TARA' : 'ENTRADA_SALIDA',
+        finalizeWithoutUnload,
       });
     } catch (error) {
       if (error instanceof DisposalTripConflictError) {
@@ -815,6 +832,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           entryWeight: input.weight,
           declaredWeightKg: declaredWeight.kg,
           netWeightMethod: usesTare ? 'ENTRADA_TARA' : 'ENTRADA_SALIDA',
+          unloadConfirmationRequired,
           ...(usesTare ? { tareWeight, netWeight } : {}),
           ...(overCapacity ? { overCapacityConfirmed: true } : {}),
           serviceIds,
@@ -832,6 +850,30 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         },
       },
     });
+
+    if (updated.status === 'FINALIZADO') {
+      await this.auditLogService.record({
+        action: 'disposalTrip.finalizedOnEntry',
+        entityType: 'DisposalTrip',
+        entityId: trip.id,
+        organizationId,
+        actorUserId,
+        requestId: null,
+        ipAddress: null,
+        userAgent: null,
+        metadata: {
+          body: {
+            plate: trip.plate,
+            entryWeight: input.weight,
+            tareWeight,
+            netWeight,
+            netWeightMethod: updated.netWeightMethod,
+          },
+        },
+      });
+      await this.notifyServicesCompleted(updated, 'INGRESO_TARA_SIN_DESCARGA');
+      await this.ensureOpenTripSafely(organizationId, updated.vehicleId);
+    }
 
     const [view] = await this.toViews(organizationId, [updated]);
     return view;
@@ -852,9 +894,13 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         'Solo se puede registrar la salida de un viaje que está en planta.',
       );
     }
-    if (!trip.unloadedAt) {
+    const unloadConfirmationRequired = tripRequiresUnloadConfirmation(
+      trip.entries.map((entry) => entry.disposalSiteRequiresUnloadConfirmation),
+    );
+    if (!trip.unloadedAt && unloadConfirmationRequired) {
       throw new ConflictException(DISPOSAL_UNLOAD_PENDING_MESSAGE);
     }
+    const autoUnload = !trip.unloadedAt;
     const scale = await this.resolveScale(
       organizationId,
       input.scaleId,
@@ -899,6 +945,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         dateReviewNeeded,
         memberId,
         observations: input.observations ?? null,
+        autoUnload,
       });
     } catch (error) {
       if (error instanceof DisposalTripConflictError) {
@@ -924,6 +971,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           netWeight,
           exitAt: exitAt.toISOString(),
           dateReviewNeeded,
+          unloadConfirmationRequired,
+          ...(autoUnload ? { unloadedSource: 'SISTEMA' } : {}),
           ...(overCapacity ? { overCapacityConfirmed: true } : {}),
         },
       },

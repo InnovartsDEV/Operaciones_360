@@ -34,8 +34,6 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
     });
     const viewingDocument = policyDocuments.find((doc) => doc.id === viewingDocumentId) ?? null;
 
-    const creditStudyRequired = form.paymentTerms !== 'CONTADO';
-
     return (
         <div className="flex flex-col gap-6">
             <WizardSection title="Condición de pago" hint="Selecciona cómo vas a pagar el servicio.">
@@ -84,7 +82,7 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                 >
                     <Checkbox
                         id="wrw-credit-study"
-                        required={creditStudyRequired}
+                        required
                         checked={form.creditStudyAuthorized}
                         onCheckedChange={(checked) =>
                             setForm({ ...form, creditStudyAuthorized: checked === true })
@@ -93,14 +91,10 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                     <div className="flex flex-col gap-0.5">
                         <span className="text-sm font-medium text-foreground">
                             Autorizo el estudio de crédito
-                            {creditStudyRequired && (
-                                <span className="text-destructive"> *</span>
-                            )}
+                            <span className="text-destructive"> *</span>
                         </span>
                         <span className="text-xs text-muted-foreground">
-                            {creditStudyRequired
-                                ? 'Obligatorio para pago a crédito. Será validado por el área contable.'
-                                : 'Opcional para pago a contado, pero agilizá futuras solicitudes a crédito.'}
+                            Obligatorio. Será validado por el área contable.
                         </span>
                     </div>
                 </label>

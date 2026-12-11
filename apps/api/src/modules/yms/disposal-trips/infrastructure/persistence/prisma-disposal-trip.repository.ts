@@ -41,7 +41,7 @@ import {
   wasteFlags,
 } from '../../../../../lib/item-type-waste-profile';
 import {
-  WITH_ENTRY_WASTE,
+  ENTRY_WASTE_SELECT,
   entryWasteCreate,
   withEntryWaste,
   type EntryWasteFields,
@@ -52,10 +52,19 @@ const UUID_PATTERN =
 
 const OPEN_STATUSES: DisposalTripStatus[] = [...DISPOSAL_TRIP_OPEN_STATUSES];
 
+const ENTRY_INCLUDE = {
+  wasteProfile: {
+    select: {
+      ...ENTRY_WASTE_SELECT,
+      disposalSite: { select: { requiresUnloadConfirmation: true } },
+    },
+  },
+} satisfies Prisma.WeighingEntryInclude;
+
 const ENTRIES_INCLUDE = {
   entries: {
     orderBy: { createdAt: 'asc' as const },
-    include: WITH_ENTRY_WASTE,
+    include: ENTRY_INCLUDE,
   },
 };
 
@@ -70,7 +79,11 @@ export const TRIP_CHANGED_MESSAGE =
 
 type PrismaTripWithEntries = PrismaDisposalTrip & {
   entries: (PrismaDisposalTripEntry & {
-    wasteProfile: EntryWasteFields | null;
+    wasteProfile:
+      | (EntryWasteFields & {
+          disposalSite: { requiresUnloadConfirmation: boolean } | null;
+        })
+      | null;
   })[];
 };
 
@@ -122,28 +135,35 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
     dateReviewNeeded: row.dateReviewNeeded,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    entries: row.entries.map(withEntryWaste).map((entry) => ({
-      id: entry.id,
-      organizationId: entry.organizationId,
-      tripId: entry.tripId,
-      scheduledServiceId: entry.scheduledServiceId,
-      clientId: entry.clientId,
-      generatorName: entry.generatorName,
-      generatorDocument: entry.generatorDocument,
-      wasteTypeId: entry.wasteTypeId,
-      originId: entry.originId,
-      originAddress: entry.originAddress,
-      treatmentId: entry.treatmentId,
-      disposalSiteId: entry.disposalSiteId,
-      manifestNumber: entry.manifestNumber,
-      declaredKg: entry.declaredKg === null ? null : Number(entry.declaredKg),
-      declaredKgSource: entry.declaredKgSource,
-      allocatedNetWeight:
-        entry.allocatedNetWeight === null
-          ? null
-          : Number(entry.allocatedNetWeight),
-      createdAt: entry.createdAt,
-    })),
+    entries: row.entries
+      .map((raw) => ({
+        flag:
+          raw.wasteProfile?.disposalSite?.requiresUnloadConfirmation ?? null,
+        entry: withEntryWaste(raw),
+      }))
+      .map(({ flag, entry }) => ({
+        id: entry.id,
+        organizationId: entry.organizationId,
+        tripId: entry.tripId,
+        scheduledServiceId: entry.scheduledServiceId,
+        clientId: entry.clientId,
+        generatorName: entry.generatorName,
+        generatorDocument: entry.generatorDocument,
+        wasteTypeId: entry.wasteTypeId,
+        originId: entry.originId,
+        originAddress: entry.originAddress,
+        treatmentId: entry.treatmentId,
+        disposalSiteId: entry.disposalSiteId,
+        disposalSiteRequiresUnloadConfirmation: flag,
+        manifestNumber: entry.manifestNumber,
+        declaredKg: entry.declaredKg === null ? null : Number(entry.declaredKg),
+        declaredKgSource: entry.declaredKgSource,
+        allocatedNetWeight:
+          entry.allocatedNetWeight === null
+            ? null
+            : Number(entry.allocatedNetWeight),
+        createdAt: entry.createdAt,
+      })),
   };
 }
 
@@ -307,7 +327,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       include: {
         entries: {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          include: WITH_ENTRY_WASTE,
+          include: ENTRY_INCLUDE,
         },
       },
     });
@@ -707,6 +727,21 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     return Object.fromEntries(rows.map((row) => [row.id, row]));
   }
 
+  async findDisposalSiteUnloadFlags(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, boolean>> {
+    const uuids = [...new Set(ids)].filter(isUuid);
+    if (uuids.length === 0) return {};
+    const rows = await this.prisma.location.findMany({
+      where: { organizationId, id: { in: uuids } },
+      select: { id: true, requiresUnloadConfirmation: true },
+    });
+    return Object.fromEntries(
+      rows.map((row) => [row.id, row.requiresUnloadConfirmation]),
+    );
+  }
+
   findOrigins(organizationId: string): Promise<CatalogItemRecord[]> {
     return this.prisma.parameter.findMany({
       where: {
@@ -757,6 +792,14 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             tareWeight: input.tareWeight,
             netWeight: input.netWeight,
             netWeightMethod: input.netWeightMethod,
+            ...(input.finalizeWithoutUnload
+              ? {
+                  status: 'FINALIZADO' as const,
+                  exitAt: input.entryAt,
+                  unloadedAt: input.entryAt,
+                  unloadedSource: 'SISTEMA' as const,
+                }
+              : {}),
           },
         });
         if (trip.count === 0) {
@@ -811,6 +854,10 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           ),
         });
 
+        if (input.finalizeWithoutUnload) {
+          await allocateTripNetWeightInTx(tx, input.tripId);
+        }
+
         return tx.weighing.findUniqueOrThrow({
           where: { id: input.tripId },
           include: ENTRIES_INCLUDE,
@@ -832,7 +879,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           id: input.tripId,
           organizationId: input.organizationId,
           status: 'EN_PLANTA',
-          unloadedAt: { not: null },
+          ...(input.autoUnload ? {} : { unloadedAt: { not: null } }),
         },
         data: {
           status: 'FINALIZADO',
@@ -849,6 +896,12 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       });
       if (trip.count === 0) {
         throw new DisposalTripConflictError(TRIP_ALREADY_EXITED_MESSAGE);
+      }
+      if (input.autoUnload) {
+        await tx.weighing.updateMany({
+          where: { id: input.tripId, unloadedAt: null },
+          data: { unloadedAt: input.exitAt, unloadedSource: 'SISTEMA' },
+        });
       }
       await tx.vehicle.updateMany({
         where: { id: input.vehicleId, tareWeight: null },

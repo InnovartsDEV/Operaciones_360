@@ -1,3 +1,4 @@
+import { sanitizePlate } from '@/lib/input-masks';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -146,7 +147,9 @@ export function ClientVehicleForm({
                             id="client-vehicle-plate"
                             value={plate}
                             aria-invalid={submitted && !!plateError}
-                            onChange={(event) => setPlate(event.target.value)}
+                            maxLength={6}
+                            placeholder="ABC123"
+                            onChange={(event) => setPlate(sanitizePlate(event.target.value))}
                         />
                         {submitted && plateError && <p className="text-xs text-destructive">{plateError}</p>}
                     </div>

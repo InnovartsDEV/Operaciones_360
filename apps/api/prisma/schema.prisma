@@ -596,10 +596,11 @@ model Location {
   capacity       Int?
   lat            Float?       @map("lat")
   lng            Float?       @map("lng")
-  active         Boolean      @default(true)
-  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(3)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  active                     Boolean      @default(true)
+  requiresUnloadConfirmation Boolean      @default(true) @map("requires_unload_confirmation")
+  deletedAt                  DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  createdAt                  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   treatmentWasteTypes WasteTreatmentRule[]
   wasteRequests       OrderLineWaste[]
@@ -1976,6 +1977,7 @@ enum DeclaredKgSource {
 enum DisposalUnloadSource {
   CONDUCTOR
   BASCULA
+  SISTEMA
 }
 
 model Weighing {

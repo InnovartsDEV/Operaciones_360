@@ -61,6 +61,7 @@ const body = (extra = {}) => ({
   observations: `Flujo de estados F40 ${stamp}`,
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
+  creditStudyAuthorized: true,
   generatorIds: [],
   items: [{ wasteTypeId: firstItem.wasteTypeId, approximateQuantity: 2, measurementUnitId: firstItem.measurementUnitId, tarifaResiduoId: firstItem.tarifaResiduoId }],
   dropoffAddress: 'Bodega F40, Carrera 1 # 2-3',

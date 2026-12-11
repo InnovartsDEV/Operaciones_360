@@ -1,3 +1,4 @@
+import { sanitizeDigits } from '@/lib/input-masks';
 import { clientContactEmail, type Client, type WasteRequest } from '@repo/shared';
 import { Plus, Trash2 } from 'lucide-react';
 import { useClientFleetDrivers } from '../../../../components/client-fleet/client-fleet-api';
@@ -104,8 +105,9 @@ export function QuoteContractFields({
                     <Input
                         id="wr-contract-rep-doc"
                         value={values.legalRepresentativeDocument}
-                        onChange={(e) => onChange({ legalRepresentativeDocument: e.target.value })}
-                        maxLength={30}
+                        onChange={(e) => onChange({ legalRepresentativeDocument: sanitizeDigits(e.target.value, 10) })}
+                        inputMode="numeric"
+                        maxLength={10}
                         required
                     />
                 </div>

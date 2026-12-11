@@ -94,6 +94,9 @@ export function DisposalSitesPage() {
         },
     });
 
+    const unloadLabel = (site: DisposalSite) =>
+        site.requiresUnloadConfirmation ? 'Exige confirmar' : 'Sin confirmación';
+
     const renderSiteStatus = (site: DisposalSite) =>
         can('disposalSite', 'toggleActive') ? (
             <Badge variant={site.active ? 'default' : 'outline'} asChild>
@@ -203,6 +206,7 @@ export function DisposalSitesPage() {
                                 { label: 'Dirección', value: site.address ?? '—' },
                                 { label: 'Horario', value: site.schedule ?? '—' },
                                 { label: 'Capacidad', value: site.capacity ?? '—' },
+                                { label: 'Descarga', value: unloadLabel(site) },
                             ]}
                             actions={renderSiteActions(site)}
                         />
@@ -218,6 +222,7 @@ export function DisposalSitesPage() {
                                 <TableHead>Dirección</TableHead>
                                 <TableHead>Horario</TableHead>
                                 <TableHead>Capacidad</TableHead>
+                                <TableHead>Descarga</TableHead>
                                 <TableHead>Estado</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -232,6 +237,7 @@ export function DisposalSitesPage() {
                                     <TableCell className="text-muted-foreground">
                                         {site.capacity ?? '—'}
                                     </TableCell>
+                                    <TableCell className="text-muted-foreground">{unloadLabel(site)}</TableCell>
                                     <TableCell>{renderSiteStatus(site)}</TableCell>
                                 </MotionTableRow>
                             ))}
@@ -263,6 +269,9 @@ export function DisposalSitesPage() {
                                         <Badge variant="outline">
                                             {siteRoutes.length} {siteRoutes.length === 1 ? 'ruta' : 'rutas'}
                                         </Badge>
+                                        {!site.requiresUnloadConfirmation && (
+                                            <Badge variant="outline">{unloadLabel(site)}</Badge>
+                                        )}
                                         {site.capacity != null && (
                                             <Badge variant="outline">Capacidad {site.capacity}</Badge>
                                         )}

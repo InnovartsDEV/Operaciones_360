@@ -31,6 +31,7 @@ import {
   RUT_REQUIRED_MESSAGE,
   isManualWasteRequestStatusTarget,
   statusAfterReview,
+  canReopenWasteRequest,
   isWasteRequestInProgress,
   clientContactEmail,
   MeasurementUnitConversionError,
@@ -162,7 +163,7 @@ const CSV_HEADER = [
   'Estado',
   'Canal',
   'Tipo de documento',
-  'Número de documento',
+  'Número de identificación',
   'RUT',
   'Nombre',
   'Correo',
@@ -1362,7 +1363,8 @@ export class WasteRequestsService {
       ...aggregate,
       requestedKg: totalRequestedKg(items),
       items,
-      carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
+      carteraHasOverdue:
+        cartera.found && !cartera.checkFailed ? cartera.hasOverdue : null,
       carteraCheckFailed: cartera.checkFailed,
       carteraCheckedAt: new Date(),
       draftId,
@@ -2936,6 +2938,26 @@ export class WasteRequestsService {
       );
     }
 
+    const reopening = wasteRequest.status === 'CERRADA';
+    if (reopening) {
+      if (
+        !(await this.memberHasPermission(
+          organizationId,
+          actorUserId,
+          'wasteRequest:reopen',
+        ))
+      ) {
+        throw new ForbiddenException(
+          'No tienes permiso para reabrir solicitudes cerradas.',
+        );
+      }
+      if (!canReopenWasteRequest(wasteRequest.services)) {
+        throw new BadRequestException(
+          'La solicitud ya tuvo servicios programados o ejecutados; no se puede reabrir.',
+        );
+      }
+    }
+
     const toScheduling = dto.status === 'PROGRAMADA';
     if (toScheduling && !wasteRequest.clientSiesaVerified) {
       throw new BadRequestException(
@@ -2967,7 +2989,7 @@ export class WasteRequestsService {
       statusChangedBy: actorUserId,
       ...(approvingOverdueCartera ? { carteraOverdueApproved: true } : {}),
       ...(toScheduling ? { pendienteDeProgramacion: true } : {}),
-      ...(backToQuote ? { pendienteDeProgramacion: false } : {}),
+      ...(backToQuote || reopening ? { pendienteDeProgramacion: false } : {}),
     });
     await this.observeWorkflow(updated, {
       from: wasteRequest.status,

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     WASTE_REQUEST_STATUS_LABEL,
+    canReopenWasteRequest,
     WASTE_REQUEST_SYSTEM_ONLY_STATUSES,
     statusAfterReview,
     wasteRequestStatusTransitions,
@@ -31,6 +32,7 @@ import { OnlineButton } from '@/components/OnlineButton';
 
 function isAllowedDestination(wasteRequest: WasteRequest, to: WasteRequestStatus, quotesEnabled: boolean): boolean {
     if (WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to)) return false;
+    if (wasteRequest.status === 'CERRADA') return canReopenWasteRequest(wasteRequest.services);
     if (to === 'PROGRAMADA') {
         const fromReview = wasteRequest.status === 'BLOQUEADA' || (!quotesEnabled && wasteRequest.status === 'PENDIENTE');
         return fromReview && wasteRequest.clientSiesaVerified === true;

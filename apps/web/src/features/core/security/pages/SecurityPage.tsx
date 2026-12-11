@@ -7,6 +7,8 @@ import { AlertCircle, Check, Copy, KeyRound, Monitor, ShieldCheck, Smartphone, T
 import { toast } from 'sonner';
 import { authClient } from '../../../../lib/auth-client';
 import { useAuthBranding } from '../../../../lib/auth-branding';
+import { isPasswordValid } from '@repo/shared';
+import { PasswordRequirements } from '../../../../components/PasswordRequirements';
 import { sessionQueryKey, sessionQueryOptions } from '../../../../lib/session';
 import { AppLayout } from '../../../../components/AppLayout';
 import { Input } from '../../../../components/ui/input';
@@ -46,6 +48,9 @@ function ChangePasswordCard() {
 
     const changePassword = useMutation({
         mutationFn: async () => {
+            if (!isPasswordValid(newPassword, passwordMinLength)) {
+                throw new Error('La contraseña no cumple los requisitos.');
+            }
             if (newPassword !== confirmPassword) {
                 throw new Error('Las contraseñas no coinciden.');
             }
@@ -112,7 +117,7 @@ function ChangePasswordCard() {
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                         />
-                        <p className="text-xs text-muted-foreground">Mínimo {passwordMinLength} caracteres.</p>
+                        <PasswordRequirements password={newPassword} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="confirm-password">Confirmar nueva contraseña</Label>

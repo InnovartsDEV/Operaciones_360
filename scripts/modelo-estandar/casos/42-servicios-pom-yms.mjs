@@ -51,6 +51,7 @@ const body = (extra = {}) => ({
   observations: `Servicios C4 ${stamp}`,
   dataProcessingAccepted: true,
   paymentTerms: 'CONTADO',
+  creditStudyAuthorized: true,
   generatorIds: [],
   items: [{ wasteTypeId: firstItem.wasteTypeId, approximateQuantity: 2, measurementUnitId: firstItem.measurementUnitId, tarifaResiduoId: firstItem.tarifaResiduoId, treatmentId: firstItem.treatmentId, disposalSiteId: firstItem.disposalSiteId }],
   ...extra,

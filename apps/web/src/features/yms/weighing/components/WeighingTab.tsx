@@ -36,6 +36,8 @@ import {
     fetchTripDetail,
     formatWeightKg,
     tripUsesTare,
+    canRegisterExit,
+    UNLOAD_SOURCE_LABEL,
     tripExitAt,
     matchesTripSearch,
     weighingKeys,
@@ -87,7 +89,11 @@ function TripStatus({ trip }: { trip: DisposalTrip }) {
     return (
         <span className="flex flex-wrap items-center justify-center gap-1">
             <DisposalTripStatusBadge status={trip.status} />
-            <UnloadPendingBadge status={trip.status} unloadedAt={trip.unloadedAt} />
+            <UnloadPendingBadge
+                status={trip.status}
+                unloadedAt={trip.unloadedAt}
+                unloadConfirmationRequired={trip.unloadConfirmationRequired}
+            />
             {trip.dateReviewNeeded && (
                 <Badge variant="destructive">
                     <AlertTriangle />
@@ -200,7 +206,7 @@ export function WeighingTab() {
         }
         if (status === 'EN_PLANTA') {
             if (canExit) {
-                if (detail.trip.unloadedAt) setExitTrip(detail.trip);
+                if (canRegisterExit(detail.trip)) setExitTrip(detail.trip);
                 else setUnloadTrip(detail.trip);
             } else {
                 toast.info(`El vehículo ${detail.trip.plate} ya está en planta.`);
@@ -235,8 +241,28 @@ export function WeighingTab() {
 
     const renderTripActions = (trip: DisposalTrip) => {
         const showEntry = trip.status === 'PENDIENTE_INGRESO' && canEnter;
-        const showExit = trip.status === 'EN_PLANTA' && canExit && !!trip.unloadedAt && !tripUsesTare(trip);
+        const showExit = trip.status === 'EN_PLANTA' && canExit && canRegisterExit(trip);
         const showUnload = trip.status === 'EN_PLANTA' && canExit && !trip.unloadedAt;
+        const unloadItems = showUnload
+            ? [
+                  {
+                      label: trip.unloadConfirmationRequired ? 'Confirmar descarga' : 'Confirmar descarga (opcional)',
+                      icon: PackageCheck,
+                      disabled: !isOnline,
+                      onSelect: () => setUnloadTrip(trip),
+                  },
+              ]
+            : [];
+        const exitItems = showExit
+            ? [
+                  {
+                      label: 'Registrar pesaje vacío',
+                      icon: LogOut,
+                      disabled: !isOnline || lookup.isPending,
+                      onSelect: () => setExitTrip(trip),
+                  },
+              ]
+            : [];
         const showEntryTicket = canPrintTicket && trip.status !== 'PENDIENTE_INGRESO';
         const showExitTicket = canPrintTicket && trip.status === 'FINALIZADO';
         return (
@@ -258,26 +284,9 @@ export function WeighingTab() {
                               },
                           ]
                         : []),
-                    ...(showUnload
-                        ? [
-                              {
-                                  label: 'Confirmar descarga',
-                                  icon: PackageCheck,
-                                  disabled: !isOnline,
-                                  onSelect: () => setUnloadTrip(trip),
-                              },
-                          ]
-                        : []),
-                    ...(showExit
-                        ? [
-                              {
-                                  label: 'Registrar pesaje vacío',
-                                  icon: LogOut,
-                                  disabled: !isOnline || lookup.isPending,
-                                  onSelect: () => setExitTrip(trip),
-                              },
-                          ]
-                        : []),
+                    ...(trip.unloadConfirmationRequired
+                        ? [...unloadItems, ...exitItems]
+                        : [...exitItems, ...unloadItems]),
                     ...(canAdjustTrip(trip)
                         ? [
                               {
@@ -627,7 +636,11 @@ export function WeighingTab() {
                                 <DialogTitle className="flex items-center gap-2">
                                     <span className="font-mono">{detailTrip.plate}</span>
                                     <DisposalTripStatusBadge status={detailTrip.status} />
-                                    <UnloadPendingBadge status={detailTrip.status} unloadedAt={detailTrip.unloadedAt} />
+                                    <UnloadPendingBadge
+                                        status={detailTrip.status}
+                                        unloadedAt={detailTrip.unloadedAt}
+                                        unloadConfirmationRequired={detailTrip.unloadConfirmationRequired}
+                                    />
                                 </DialogTitle>
                                 <DialogDescription>
                                     Viaje {detailTrip.tripNumber} · {formatDateOnly(detailTrip.serviceDate)}
@@ -689,12 +702,16 @@ export function WeighingTab() {
                                     <dt className="text-xs text-muted-foreground">Descarga</dt>
                                     <dd className="text-foreground">
                                         {detailTrip.unloadedAt
-                                            ? `Confirmada ${formatWeighingTime(detailTrip.unloadedAt)} · ${
-                                                  detailTrip.unloadedSource === 'BASCULA'
-                                                      ? 'por báscula'
-                                                      : 'por el conductor'
-                                              }`
-                                            : '—'}
+                                            ? detailTrip.unloadedSource === 'SISTEMA'
+                                                ? `${UNLOAD_SOURCE_LABEL.SISTEMA} · ${formatWeighingTime(detailTrip.unloadedAt)}`
+                                                : `Confirmada ${formatWeighingTime(detailTrip.unloadedAt)} · ${
+                                                      detailTrip.unloadedSource === 'BASCULA'
+                                                          ? 'por báscula'
+                                                          : 'por el conductor'
+                                                  }`
+                                            : detailTrip.unloadConfirmationRequired
+                                              ? '—'
+                                              : 'No requerida'}
                                     </dd>
                                 </div>
                                 {tripUsesTare(detailTrip) ? (
