@@ -72,6 +72,7 @@ export const RESOURCE_MODULE: Readonly<Record<string, ModuleRequirement>> = {
     weighing: 'WEIGHING',
     treatment: 'WASTE',
     wasteRequest: 'ORDERS',
+    workflow: 'ORDERS',
     deliveryProposal: ['RECEIVING', 'WASTE'],
     reports: 'WASTE',
 };

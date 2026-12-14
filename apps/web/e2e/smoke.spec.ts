@@ -44,6 +44,7 @@ const ADMIN_PAGES = [
   '/treatments',
   '/users',
   '/vehicles',
+  '/workflows',
   '/zones',
 ];
 

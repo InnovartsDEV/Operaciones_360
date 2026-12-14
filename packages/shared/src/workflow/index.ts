@@ -5,3 +5,4 @@ export * from './order-catalog';
 export * from './order-templates';
 export * from './order-transition-api';
 export * from './order-stage';
+export * from './editor-api';

@@ -49,6 +49,7 @@ import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
 import { Route as WasteTypesRouteImport } from './routes/waste-types'
 import { Route as WeighingRouteImport } from './routes/weighing'
+import { Route as WorkflowsRouteImport } from './routes/workflows'
 import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as ConductorIndexRouteImport } from './routes/conductor/index'
 import { Route as ConductorHistorialRouteImport } from './routes/conductor/historial'
@@ -284,6 +285,11 @@ const WeighingRoute = WeighingRouteImport.update({
   path: '/weighing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkflowsRoute = WorkflowsRouteImport.update({
+  id: '/workflows',
+  path: '/workflows',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ZonesRoute = ZonesRouteImport.update({
   id: '/zones',
   path: '/zones',
@@ -499,6 +505,7 @@ export interface FileRoutesByFullPath {
   '/waste-requests': typeof WasteRequestsRoute
   '/waste-types': typeof WasteTypesRoute
   '/weighing': typeof WeighingRoute
+  '/workflows': typeof WorkflowsRoute
   '/zones': typeof ZonesRoute
   '/conductor/historial': typeof ConductorHistorialRoute
   '/conductor/hoy': typeof ConductorHoyRoute
@@ -573,6 +580,7 @@ export interface FileRoutesByTo {
   '/waste-requests': typeof WasteRequestsRoute
   '/waste-types': typeof WasteTypesRoute
   '/weighing': typeof WeighingRoute
+  '/workflows': typeof WorkflowsRoute
   '/zones': typeof ZonesRoute
   '/conductor/historial': typeof ConductorHistorialRoute
   '/conductor/hoy': typeof ConductorHoyRoute
@@ -650,6 +658,7 @@ export interface FileRoutesById {
   '/waste-requests': typeof WasteRequestsRoute
   '/waste-types': typeof WasteTypesRoute
   '/weighing': typeof WeighingRoute
+  '/workflows': typeof WorkflowsRoute
   '/zones': typeof ZonesRoute
   '/conductor/historial': typeof ConductorHistorialRoute
   '/conductor/hoy': typeof ConductorHoyRoute
@@ -728,6 +737,7 @@ export interface FileRouteTypes {
     | '/waste-requests'
     | '/waste-types'
     | '/weighing'
+    | '/workflows'
     | '/zones'
     | '/conductor/historial'
     | '/conductor/hoy'
@@ -802,6 +812,7 @@ export interface FileRouteTypes {
     | '/waste-requests'
     | '/waste-types'
     | '/weighing'
+    | '/workflows'
     | '/zones'
     | '/conductor/historial'
     | '/conductor/hoy'
@@ -878,6 +889,7 @@ export interface FileRouteTypes {
     | '/waste-requests'
     | '/waste-types'
     | '/weighing'
+    | '/workflows'
     | '/zones'
     | '/conductor/historial'
     | '/conductor/hoy'
@@ -955,6 +967,7 @@ export interface RootRouteChildren {
   WasteRequestsRoute: typeof WasteRequestsRoute
   WasteTypesRoute: typeof WasteTypesRoute
   WeighingRoute: typeof WeighingRoute
+  WorkflowsRoute: typeof WorkflowsRoute
   ZonesRoute: typeof ZonesRoute
   DisposalSitesNewRoute: typeof DisposalSitesNewRoute
   OrdersNewRoute: typeof OrdersNewRoute
@@ -1251,6 +1264,13 @@ declare module '@tanstack/react-router' {
       path: '/weighing'
       fullPath: '/weighing'
       preLoaderRoute: typeof WeighingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows': {
+      id: '/workflows'
+      path: '/workflows'
+      fullPath: '/workflows'
+      preLoaderRoute: typeof WorkflowsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/zones': {
@@ -1594,6 +1614,7 @@ const rootRouteChildren: RootRouteChildren = {
   WasteRequestsRoute: WasteRequestsRoute,
   WasteTypesRoute: WasteTypesRoute,
   WeighingRoute: WeighingRoute,
+  WorkflowsRoute: WorkflowsRoute,
   ZonesRoute: ZonesRoute,
   DisposalSitesNewRoute: DisposalSitesNewRoute,
   OrdersNewRoute: OrdersNewRoute,

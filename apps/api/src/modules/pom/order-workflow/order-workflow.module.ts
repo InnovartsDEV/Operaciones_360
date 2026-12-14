@@ -8,6 +8,8 @@ import { PrismaService } from '../../platform/prisma/prisma.service';
 import { OrderTransitions } from './application/order-transitions.service';
 import { OrderRequirements } from './application/order-requirements.service';
 import { OrderStages } from './application/order-stages.service';
+import { WorkflowEditor } from './application/workflow-editor.service';
+import { WorkflowsController } from './infrastructure/http/workflows.controller';
 import { WorkflowDefinitionReader } from './infrastructure/workflow-definition.reader';
 import {
   assertOrderWorkflowTemplates,
@@ -38,7 +40,9 @@ export class OrderWorkflowBootstrap implements OnApplicationBootstrap {
 }
 
 @Module({
+  controllers: [WorkflowsController],
   providers: [
+    WorkflowEditor,
     OrderWorkflowBootstrap,
     WorkflowDefinitionReader,
     OrderStages,

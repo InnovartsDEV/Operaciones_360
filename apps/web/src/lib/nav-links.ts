@@ -1,4 +1,5 @@
 import {
+  Workflow,
   Sparkles,
   LandPlot,
   Map,
@@ -37,6 +38,7 @@ export type NavLink = {
   withoutWaste?: { label: string; icon: LucideIcon };
   resource?: string | string[];
   superadminOnly?: boolean;
+  superadminOrResource?: boolean;
   adminOnly?: boolean;
 };
 
@@ -105,6 +107,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Plataforma",
     items: [
+      { to: "/workflows", label: "Flujos de solicitudes", icon: Workflow, resource: "workflow", superadminOrResource: true },
       { to: "/users", label: "Usuarios", icon: UserCog, superadminOnly: true },
       { to: "/system-settings", label: "Parámetros del sistema", icon: Settings, superadminOnly: true },
       { to: "/assistant", label: "Asistente IA", icon: Sparkles, superadminOnly: true },

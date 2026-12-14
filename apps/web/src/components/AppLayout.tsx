@@ -43,9 +43,11 @@ export type BreadcrumbSegment = { label: string; to?: string };
 export function AppLayout({
     children,
     breadcrumbs,
+    fullBleed = false,
 }: {
     children: ReactNode;
     breadcrumbs: BreadcrumbSegment[];
+    fullBleed?: boolean;
 }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { canAny, hasModule, isSuperAdmin, role } = usePermissions();
@@ -68,6 +70,7 @@ export function AppLayout({
     const canSeeLink = useCallback(
         (link: NavLink) => {
             if (link.superadminOnly) return isSuperAdmin;
+            if (link.superadminOrResource && isSuperAdmin) return true;
             if (link.adminOnly) return isOrgAdmin;
             if (link.resource) {
                 const resources = Array.isArray(link.resource) ? link.resource : [link.resource];
@@ -162,7 +165,7 @@ export function AppLayout({
                 <motion.main
                     key={pathname}
                     {...pageFade}
-                    className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6"
+                    className={fullBleed ? 'flex min-w-0 flex-1 flex-col' : 'flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6'}
                 >
                     {children}
                 </motion.main>

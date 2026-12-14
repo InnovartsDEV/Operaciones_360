@@ -27,6 +27,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
     client: 'Clientes',
     siesa: 'Siesa',
     wasteRequest: 'Solicitudes de recolección',
+    workflow: 'Flujos de solicitudes',
     tariff: 'Tarifas',
     treatment: 'Tratamientos',
     vehicle: 'Vehículos',

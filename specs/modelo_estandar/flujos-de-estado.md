@@ -484,3 +484,124 @@ Las pantallas leen etapas, acciones y requisitos del flujo de la empresa. El due
 - API 1296 pruebas. Web compila, regla de arquitectura en orden. El lint de la web ya fallaba antes por supresiones sobrantes en archivos que W4b no toca (`PickupLocationMap.tsx`, `user-preferences.ts`); no se podaron.
 - Foto del texto visible (`apps/web/e2e/texto-solicitudes.spec.ts`, `out/texto/antes` y `out/texto/despues`): lista, tablero, 10 detalles en 9 estados, menús de acciones, formularios de estado y portal. Igual línea por línea salvo las líneas nuevas del riel y del panel (0 líneas quitadas). Para cubrir más estados se pasaron 4 solicitudes programadas de la base de pruebas a `COTIZADA`, `PENDIENTE_COTIZACION`, `RECHAZADA_CLIENTE` y `RECHAZADA` con `setOrderStatus`.
 - Caso nuevo 52 (3/3): flujo de prueba no por defecto en BIOGER (`PRUEBA_W4B_WEB`) con `COTIZADA` renombrada y un requisito manual para cerrar; la web muestra el nombre en la insignia, el riel y la lista, el requisito con su casilla, "Cerrada" deshabilitada con lo que falta y habilitada al marcarlo, sin cambios de código. terew no tiene solicitudes ni catálogos para crearlas, por eso el caso usa BIOGER.
+
+## 19. W5 · diseño (2026-12-14, por aprobar; pantallas aprobadas por el dueño el 2026-12-14)
+
+**Objetivo.** Que el superadmin (E15) vea y edite el flujo de solicitudes de una empresa sin tocar código ni base: etapas, salidas, requisitos y condiciones, en borradores que se validan, se prueban y se publican como versión nueva; que las solicitudes abiertas pasen a la versión nueva de forma controlada (E13); y que una salida manual propia pueda mandar un correo (E14) por una cola.
+
+Maqueta aprobada (lienzo de diseño): https://claude.ai/artifact/D4basUJb7KgDCYpHg5XrFC. Tres tableros: el editor con una etapa seleccionada, el editor con la pestaña Probar y el mapa de migración v1 → v2.
+
+### 19.1 Pantalla: editor de flujos con React Flow
+
+Ruta `/workflows` (Plataforma → "Flujos de solicitudes", solo superadmin, sobre la empresa activa). Tres zonas, con el estilo Canopy (grises, un solo verde para lo principal, ámbar para lo pendiente, sin sombras):
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ Solicitudes · v2 borrador ▾   [Ordenar] [Validar] [Publicar v2]  v1 publicada    │
+├────────────┬───────────────────────────────────────────────────┬─────────────────┤
+│ Etapas     │   (Entrada)──Registrar──►┌──────────────┐         │ Etapa           │
+│ + Abierta  │        │                 │● Programada  │         │ Nombre  [     ] │
+│ + Bloqueo  │        ▼                 │ En curso     │         │ Para el cliente │
+│ + Cotiz.   │ ┌──────────────┐ Pasar a │ 3 requisitos │         │ Categoría  [▾]  │
+│ + Cotizada │ │● Bloqueada   │────────►└──────────────┘         │ Color      [▾]  │
+│ + Program. │ │ Bloqueo      │                 │ Cerrar         │ Requisitos      │
+│ + En curso │ └──────────────┘                 ▼                │  ☐ Póliza  (m)  │
+│ + Cerrada  │                           ┌──────────────┐        │  ✓ Tarifas (a)  │
+│ + Cancel.  │                           │● Cerrada     │        │ [+ requisito]   │
+│            │                           └──────────────┘        │                 │
+├────────────┴───────────────────────────────────────────────────┴─────────────────┤
+│ 2 problemas: "Cotizada" no tiene salida · "Aceptar" lleva a una etapa final       │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Lienzo (React Flow 13, flujo controlado).** Cada etapa es un nodo propio (`StageNode`): punto del tono, nombre, categoría en gris, marcas "Inicial"/"Final" y cuántos requisitos tiene. Cada salida es un edge propio (`ExitEdge`) con la etiqueta de la acción; el que dispara lo indica el trazo: persona sólido, cliente con ícono, sistema punteado. Si una acción tiene varios destinos por prioridad (E5), cada uno es un edge con su número. Las reglas de entrada salen de un nodo fijo "Entrada". Fondo de puntos, controles de zoom y minimapa; el seleccionado se marca en verde.
+- **Paleta a la izquierda.** Arrastrar una categoría al lienzo crea una etapa de esa categoría (patrón de arrastrar desde la barra lateral con `screenToFlowPosition`). Unir dos etapas con el mouse crea una salida manual y abre su formulario.
+- **Barra superior.** Ruta, aviso de modo soporte con la empresa, selector de versión ("v2 · Borrador"), fecha de la versión publicada, solicitudes abiertas en ella y estado de guardado. Botones Ordenar, Validar y Publicar (el único verde). No hay botón de simular: probar vive en el inspector (§19.4).
+- **Inspector a la derecha, con tres pestañas: Etapa, Salidas y Probar.** Se edita en formularios, no dentro del nodo. El código de la etapa se muestra pero no se cambia. Etapa: nombre, nombre para el cliente, categoría, tono, inicial/final y requisitos (automáticos del catálogo de comprobaciones o manuales con permiso). Salida: acción (del catálogo), destino, quién la dispara, permiso, motivo obligatorio, prioridad, condiciones (catálogo y servicios de la empresa) y requisitos que exige (solo de la etapa de origen, como pide el trigger).
+- **Barra de problemas abajo.** El validador que ya existe (`validateWorkflow`) corre en el navegador con cada cambio; al hacer clic en un problema se centra la etapa o salida.
+- **Acomodo.** Las posiciones se guardan por versión. Si no hay, un botón "Ordenar" acomoda de izquierda a derecha por categoría con dagre; también se acomoda solo al crear una versión desde una plantilla.
+
+### 19.2 Versiones y publicación
+
+- Una versión publicada no se toca (trigger de W1). "Nueva versión" copia la publicada en un **borrador**; solo hay un borrador por flujo.
+- El borrador se guarda entero: `PUT /admin/workflows/:id/draft` reemplaza en una transacción sus etapas, requisitos, salidas y condiciones. Más simple que un endpoint por elemento y el lienzo ya tiene todo el grafo.
+- "Publicar" valida en el servidor (el mismo validador más las llaves de la base), marca el borrador `PUBLISHED` y la versión anterior `ARCHIVED`. Las solicitudes nuevas entran a la versión nueva; las abiertas siguen en la suya hasta migrarlas (§19.3).
+- Reglas de seguridad del editor: las acciones dedicadas que el código dispara (registrar, enviar cotización, aceptar, rechazar del cliente, revalidar con el ERP, iniciar ejecución) deben existir en la versión desde las etapas donde el código las usa; una etapa con solicitudes abiertas no se puede borrar del borrador sin decir a dónde van al migrar.
+
+### 19.3 Migrar solicitudes abiertas: mapa v1 → v2
+
+Después de publicar, la pantalla "Migrar a vN" es un mapa en dos columnas con el mismo lienzo de React Flow: a la izquierda las etapas de la versión anterior, cada una con cuántas solicitudes abiertas tiene; a la derecha las de la versión nueva. Las de mismo código vienen unidas por una línea con "N solicitudes". Una etapa que la versión nueva quitó sale en ámbar con una línea punteada "¿a dónde va?" hacia una casilla vacía; el superadmin la arrastra (une) a una etapa de la derecha. Las etapas cerradas y canceladas salen en gris ("se quedan en v1") y no se migran. A la derecha, un resumen: abiertas, listas y sin destino, qué hace la migración, la opción "Migrar después las que no tengan destino" y el botón "Migrar N solicitudes", deshabilitado mientras falte un destino. En una transacción: se cambia `workflow_version_id` y `status`, se escribe el historial con la acción de sistema `MIGRATE` y el motivo "Migración a la versión N". Las marcas manuales no pasan (E8). Se puede migrar por partes (por etapa).
+
+### 19.4 Probar una etapa (pestaña del inspector)
+
+Sin modo aparte: con una etapa seleccionada, la pestaña **Probar** del inspector lista sus salidas con el resultado de cada una (visto verde si se puede tomar, ámbar con "Falta: …" si no, y si pide motivo), calculado con el motor puro (`resolveTransition`, `availableActions`) sobre el borrador. **Supuestos** muestra solo las comprobaciones que piden las salidas de esa etapa, como casillas. Un campo permite cargar los datos de una solicitud real por folio (sus comprobaciones salen de `GET /orders/:id/transitions`). En el lienzo, las salidas de la etapa se pintan verde o ámbar y el resto se atenúa. No cambia ninguna solicitud ni llama a la API salvo para cargar una real.
+
+### 19.5 Efectos configurables (E14)
+
+Tabla `workflow_transition_effects` (§4.3) con un solo efecto al principio: **enviar correo** (al cliente, al responsable de la solicitud o a los miembros de un rol), con asunto y texto con variables (`{folio}`, `{etapa}`, `{motivo}`, `{cliente}`). Solo en salidas manuales no dedicadas: los correos de hoy siguen en el código. Al aplicar la salida se escribe `workflow_effect_outbox` en la misma transacción que el cambio de estado; un procesador de BullMQ lo envía con reintentos, como la cola de correo.
+
+### 19.6 Fases
+
+| Fase | Qué | Pruebas | Riesgo |
+|---|---|---|---|
+| **W5a** | API de flujos (leer versiones, crear borrador, guardar, validar, publicar, posiciones) y la pantalla con React Flow: lienzo, paleta, inspector (Etapa, Salidas, Probar), problemas y acomodo | Unitarias del guardado y de la publicación; caso nuevo que crea un borrador para terew, lo publica y crea una solicitud que entra a la versión nueva; humo de la pantalla | Medio |
+| **W5b** | Migrar solicitudes abiertas entre versiones con el mapa v1 → v2 | Caso de migración en BIOGER: v2 con una etapa renombrada y otra quitada, migrar, historial con `MIGRATE` | Medio |
+| **W5c** | Correos por salida con la cola | Caso con una salida manual que manda correo (Mailpit) | Bajo |
+
+### 19.7 Preguntas
+
+| # | Pregunta | Recomendación |
+|---|---|---|
+| V1 | ¿W5 en tres partes (editor, migración, correos)? | **Sí**, en ese orden, cada una con su visto bueno |
+| V2 | ¿Dónde vive la pantalla? | Plataforma → "Flujos de solicitudes", solo superadmin, sobre la empresa activa (modo soporte). El permiso para el administrador de la empresa (`workflow:update`) se agrega cuando se decida |
+| V3 | ¿Editar en el lienzo o en formularios? | **Lienzo para ver, mover y unir; formularios en el inspector para los datos.** Escribir dentro de los nodos es incómodo y choca con arrastrar |
+| V4 | ¿Dónde se guardan las posiciones? | Columna `layout` (jsonb, `{ codigo: { x, y } }`) en `workflow_versions`, editable también en versiones publicadas porque no cambia el comportamiento. El trigger de inmutabilidad se ajusta para dejarla pasar |
+| V5 | ¿Acciones manuales propias además del catálogo? | **Sí, solo manuales no dedicadas:** código propio (formato de siempre) y su nombre. Las acciones que dispara el código siguen siendo las del catálogo |
+| V6 | ¿Requisitos automáticos propios? | **No.** Los automáticos salen del catálogo de comprobaciones del código (E6). Una empresa que necesite algo nuevo lo pide y se agrega al catálogo |
+| V7 | ¿Librerías? | `@xyflow/react` 13 y `@dagrejs/dagre` para el acomodo. Sin componentes Pro. La marca de React Flow en el lienzo se queda visible salvo que se pague la suscripción Pro |
+| V8 | ¿Plantillas al crear? | En W5a, "Nueva versión desde plantilla" con la actual de BIOGER y la de E18 "Con cotización" (la solicitud entra a cotizar). Otras plantillas cuando se conozca el flujo de Gan Dynamic |
+| V9 | ¿Qué pasa con una solicitud en una etapa que el borrador quita? | Se puede quitar; al publicar, esas solicitudes siguen en la versión vieja hasta migrarlas (W5b), y la pantalla avisa cuántas quedan |
+| V10 | ¿Correos en W5c a quién? | Al cliente, al responsable de la solicitud y a los miembros de un rol. Sin adjuntos |
+
+**Respuestas del dueño (2026-12-14):**
+- V1: sí, tres partes en ese orden.
+- V2: en Plataforma, pero **con permiso**, no solo superadmin: permisos nuevos `workflow:read` (ver la pantalla), `workflow:update` (editar borradores) y `workflow:publish` (publicar y migrar). Por omisión los tiene solo `admin` el de ver; editar y publicar, el superadmin, hasta que se decida darlos a un rol.
+- V3: como se recomienda.
+- V4: **las versiones publicadas son inmutables, posiciones incluidas.** `layout` se guarda en la versión y solo se edita en el borrador; en una publicada el lienzo muestra las posiciones guardadas y "Ordenar" no guarda.
+- V5: sí.
+- V6: como se recomienda.
+- V7: `@xyflow/react` y `@dagrejs/dagre`.
+- V8: sí, pero por ahora todas las empresas usan el mismo flujo: "Nueva versión desde plantilla" ofrece solo la plantilla actual. La de E18 y otras esperan a que el cliente entregue sus plantillas y datos.
+- V9: como se recomienda.
+- V2 confirmado: `admin` trae solo `workflow:read`; `workflow:update` y `workflow:publish`, el superadmin hasta que se asignen a un rol.
+- V10: **los destinatarios se configuran en cada salida**: el cliente de la solicitud, el responsable asignado, los miembros de uno o más roles, o correos fijos; se puede marcar más de uno.
+
+
+## 20. W5a hecho (2026-12-14)
+
+Editor de flujos con React Flow (`@xyflow/react` 13.1 y `@dagrejs/dagre` 3.1), versiones en borrador y publicación.
+
+**Permisos (V2).** Nuevos `workflow:read`, `workflow:update`, `workflow:publish` en `customStatement` (recurso del servicio Solicitudes). El rol `admin` trae solo `read`. El superadmin puede ver, editar y publicar siempre, aunque la empresa haya cambiado los permisos de `admin` (la API lo revisa en `WorkflowEditor.assertCan`, no con `@MemberHasPermission`; la ruta web lo deja pasar). La pantalla de roles muestra el recurso como "Flujos de solicitudes".
+
+**Base.** Migración `20261214120000_w5a_layout_flujos`: `workflow_versions.layout` (jsonb, `{ codigo: { x, y } }`) y el trigger `workflow_version_status_guard` también impide cambiarla en una versión publicada (V4).
+
+**API** (`pom/order-workflow/`, `WorkflowEditor` y `WorkflowsController`, ruta `/workflows`, servicio `ORDERS`):
+- `GET /workflows`: flujos de la empresa con sus versiones y solicitudes abiertas por versión.
+- `GET /workflows/catalog`: acciones, comprobaciones, servicios, permisos y plantillas.
+- `GET /workflows/versions/:id`: definición, posiciones y solicitudes abiertas por etapa.
+- `POST /workflows/:id/draft` (`{ from: PUBLISHED | TEMPLATE, templateCode? }`): un borrador por flujo (409 si ya hay).
+- `PUT /workflows/versions/:id` (`{ definition, layout }`, esquema `saveWorkflowDraftSchema`): reemplaza el borrador en una transacción (`clearWorkflowDefinition` + `writeWorkflowDefinition`, sacada de `createFromTemplate`); 409 si la versión no es borrador; 422 si hay códigos repetidos, prioridades repetidas o salidas que exigen requisitos de otra etapa.
+- `POST /workflows/versions/:id/validate`: `validateWorkflow` más las acciones que dispara el código (dedicadas, del sistema o del cliente) que la versión publicada tiene y el borrador quitó.
+- `POST /workflows/versions/:id/publish`: valida, archiva la publicada y publica el borrador. Las solicitudes nuevas entran a la versión nueva; las abiertas siguen en la suya (V9).
+- `DELETE /workflows/versions/:id`: descarta el borrador.
+- Acciones manuales propias (V5): el validador ya las aceptaba (código válido y disparador manual).
+
+**Web** (`features/pom/workflows/`, ruta `/workflows`, Plataforma → "Flujos de solicitudes"):
+- Lienzo controlado: `StageNode` (tono, nombre, categoría, inicial/final, requisitos y solicitudes abiertas), nodo `Entrada`, `ExitEdge` (trazo por quién la dispara, etiqueta, prioridad). Las salidas a etapas completadas o canceladas desde etapas que no están en curso se ocultan salvo con el interruptor "Cierres y rechazos" o al seleccionar su etapa. Acomodo automático con dagre (izquierda a derecha) si la versión no tiene posiciones, y con "Ordenar".
+- Paleta para arrastrar o hacer clic y crear una etapa; unir dos etapas crea una salida manual propia (`PASAR_A_<ETAPA>`) y unir la Entrada crea una regla de registro.
+- Inspector con pestañas Etapa (nombre, nombre para el cliente, categoría, tono, inicial/final, requisitos automáticos del catálogo o manuales con permiso), Salidas (lista, clic para editar) y Probar (§19.4, motor puro en el navegador; carga una solicitud real por folio). Al seleccionar una salida: acción del catálogo o propia, nombre, destino, quién la dispara, permiso, prioridad, motivo, permite volver, requisitos que exige y condiciones.
+- Guardado automático del borrador (1,2 s después del último cambio). Problemas en vivo con `validateWorkflow`; "Validar" suma los del servidor; clic en un problema centra la etapa. Publicar y descartar con confirmación. Una versión publicada se ve en modo lectura; "Nueva versión" copia la publicada o parte de la plantilla (V8: solo la actual).
+- `AppLayout` acepta `fullBleed` para pantallas a todo lo ancho. `index.css` declara el orden de capas `theme, base, xyflow, components, utilities`.
+
+**Pruebas.** API 1304 (nuevas: `workflow-editor.service.spec.ts`). Web compila, lint de lo nuevo limpio, arquitectura en orden. Probado en el navegador con Playwright: ver la v1 publicada, crear el borrador, renombrar una etapa con guardado automático, Probar con "contrato firmado" apagado (Aceptar queda en ámbar con lo que falta). Caso nuevo 53 (15/15, repetible) en terew: borrador, guardado, 422 por prioridad repetida y por requisito repetido (antes daba 500; lo encontró la segunda corrida del caso), validación, no se publica sin una acción del sistema, publicar, versión anterior archivada, las solicitudes ven la etapa nueva, 409 al editar la publicada y la base no deja cambiar sus posiciones.
+Casos 05 a 52: fallan los de siempre (12, 14, 17, 18, 20, 21, 23, 28, 30, 39 y 43); 52 pasa 3/3. Humo de Playwright 6/6, con `/workflows` agregada a las pantallas de admin.

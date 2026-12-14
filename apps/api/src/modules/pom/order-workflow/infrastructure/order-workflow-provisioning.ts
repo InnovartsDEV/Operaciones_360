@@ -46,30 +46,12 @@ const exitKey = (transition: {
 }) =>
   `${transition.from ?? transition.fromCode ?? ''}|${transition.action}|${transition.priority}`;
 
-async function createFromTemplate(
+export async function writeWorkflowDefinition(
   tx: Prisma.TransactionClient,
   organizationId: string,
-): Promise<string> {
-  const template = ORDER_WORKFLOW_CURRENT_TEMPLATE;
-  const definition: WorkflowDefinition = template.definition;
-  const workflow = await tx.workflow.create({
-    data: {
-      organizationId,
-      entityType: definition.entityType,
-      code: definition.code,
-      name: definition.name,
-      isDefault: true,
-      templateCode: template.code,
-      templateVersion: template.version,
-    },
-    select: { id: true },
-  });
-  const version = await tx.workflowVersion.create({
-    data: { organizationId, workflowId: workflow.id, version: 1 },
-    select: { id: true },
-  });
-  const versionId = version.id;
-
+  versionId: string,
+  definition: WorkflowDefinition,
+): Promise<void> {
   await tx.workflowState.createMany({
     data: definition.states.map((state, position) => ({
       organizationId,
@@ -158,6 +140,52 @@ async function createFromTemplate(
       })),
     ),
   });
+}
+
+export async function clearWorkflowDefinition(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  versionId: string,
+): Promise<void> {
+  await tx.workflowTransitionCondition.deleteMany({
+    where: { organizationId, transition: { versionId } },
+  });
+  await tx.workflowTransitionRequirement.deleteMany({
+    where: { organizationId, versionId },
+  });
+  await tx.workflowTransition.deleteMany({
+    where: { organizationId, versionId },
+  });
+  await tx.workflowStateRequirement.deleteMany({
+    where: { organizationId, versionId },
+  });
+  await tx.workflowState.deleteMany({ where: { organizationId, versionId } });
+}
+
+async function createFromTemplate(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+): Promise<string> {
+  const template = ORDER_WORKFLOW_CURRENT_TEMPLATE;
+  const definition: WorkflowDefinition = template.definition;
+  const workflow = await tx.workflow.create({
+    data: {
+      organizationId,
+      entityType: definition.entityType,
+      code: definition.code,
+      name: definition.name,
+      isDefault: true,
+      templateCode: template.code,
+      templateVersion: template.version,
+    },
+    select: { id: true },
+  });
+  const version = await tx.workflowVersion.create({
+    data: { organizationId, workflowId: workflow.id, version: 1 },
+    select: { id: true },
+  });
+  const versionId = version.id;
+  await writeWorkflowDefinition(tx, organizationId, versionId, definition);
 
   await tx.workflowVersion.update({
     where: { id: versionId, organizationId },
