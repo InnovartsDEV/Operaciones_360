@@ -110,7 +110,9 @@ export class SiesaClientsSyncService {
     const blockedRequests = await this.prisma.order.findMany({
       where: {
         organizationId,
-        status: 'PENDIENTE_CREACION_SIESA',
+        workflowState: {
+          outgoing: { some: { action: 'ERP_CLIENT_CREATED' } },
+        },
         clientId: { in: clientIds },
         deletedAt: null,
       },

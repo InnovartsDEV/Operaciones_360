@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { WASTE_REQUEST_DISPLAY_STATUS_LABEL, resolveWasteRequestDisplayStatus, type WasteRequestDisplayStatus, type Member, type TreatmentWithWasteTypes, type WasteRequest } from '@repo/shared';
+import { orderStageDisplay, type Member, type TreatmentWithWasteTypes, type WasteRequest } from '@repo/shared';
 import { Plus, AlertCircle, Download, Truck, Settings, Columns3 } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -27,10 +27,12 @@ import { fadeUp, staggerContainer } from '../../../../lib/motion';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../../../components/ui/tabs';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../../../../components/ui/dropdown-menu';
-import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
+import { OrderStageBadge } from '../components/waste-request-status-badge';
+import { useOrderWorkflowStages } from '../api/workflow';
+import { stageOffers } from '../lib/order-stage';
 import { WasteRequestDetail } from '../components/WasteRequestDetail';
 import { WasteRequestsListFilters } from '../components/WasteRequestsListFilters';
-import { type ClientStatusFilterValue, FILTER_ALL, HIDDEN_COLUMNS_STORAGE_KEY, type RequiresTransportFilterValue, STATUS_COLUMNS, STATUS_FILTER_ALL, type StatusFilterValue, type WasteRequestsResponse, buildBoardPath, buildExportPath, buildListPath, currencyFormatter, loadHiddenColumns } from '../lib/orders-list';
+import { type ClientStatusFilterValue, FILTER_ALL, HIDDEN_COLUMNS_STORAGE_KEY, type RequiresTransportFilterValue, STATUS_FILTER_ALL, type StatusFilterValue, statusColumns, statusFilterOptions, type WasteRequestsResponse, buildBoardPath, buildExportPath, buildListPath, currencyFormatter, loadHiddenColumns } from '../lib/orders-list';
 import { WasteRequestFlags, WasteRequestsTable } from '../components/WasteRequestsTable';
 
 const routeApi = getRouteApi('/orders');
@@ -43,6 +45,7 @@ export function WasteRequestsPage() {
     const { can } = usePermissions();
     const terms = useBusinessTerms();
     const isOnline = useOnlineStatus();
+    const workflowStages = useOrderWorkflowStages();
     const [tab, setTab] = useState<'tablero' | 'listado' | 'mapa'>('listado');
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<StatusFilterValue>(STATUS_FILTER_ALL);
@@ -54,7 +57,7 @@ export function WasteRequestsPage() {
         useState<RequiresTransportFilterValue>(FILTER_ALL);
     const [overdueOnly, setOverdueOnly] = useState(false);
     const [readyToCloseOnly, setReadyToCloseOnly] = useState(false);
-    const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestDisplayStatus>>(loadHiddenColumns);
+    const [hiddenStatuses, setHiddenStatuses] = useState<Set<string>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
     const routeSearch = routeApi.useSearch();
     const navigateRoute = routeApi.useNavigate();
@@ -74,7 +77,7 @@ export function WasteRequestsPage() {
         localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify([...hiddenStatuses]));
     }, [hiddenStatuses]);
 
-    function toggleStatus(status: WasteRequestDisplayStatus) {
+    function toggleStatus(status: string) {
         setHiddenStatuses((prev) => {
             const next = new Set(prev);
             if (next.has(status)) next.delete(status);
@@ -159,15 +162,18 @@ export function WasteRequestsPage() {
         (wr) => wr.requiresTransport && wr.pickupLat !== null && wr.pickupLng !== null,
     );
 
-    const hiddenWithRequests = STATUS_COLUMNS.filter(
-        (status) =>
-            hiddenStatuses.has(status) &&
-            boardRequests?.some((wr) => resolveWasteRequestDisplayStatus(wr) === status),
-    );
-    const visibleColumns = STATUS_COLUMNS.filter((status) => !hiddenStatuses.has(status));
+    const columns = statusColumns(workflowStages.data);
+    const columnLabel = (key: string) => columns.find((column) => column.key === key)?.label ?? key;
+    const stageKey = (wr: WasteRequest) => orderStageDisplay(wr).key;
+    const hiddenWithRequests = columns
+        .map((column) => column.key)
+        .filter((key) => hiddenStatuses.has(key) && boardRequests?.some((wr) => stageKey(wr) === key));
+    const hiddenCount = columns.filter((column) => hiddenStatuses.has(column.key)).length;
+    const visibleColumns = columns.filter((column) => !hiddenStatuses.has(column.key));
     const carteraPendingRequests =
-        boardRequests?.filter((wr) => wr.status === 'BLOQUEADA' && wr.carteraHasOverdue === true) ??
-        [];
+        boardRequests?.filter(
+            (wr) => stageOffers(workflowStages.data, wr, 'CREDIT_APPROVE') && wr.carteraHasOverdue === true,
+        ) ?? [];
     const carteraPendingCount = carteraPendingRequests.length;
 
     return (
@@ -181,9 +187,9 @@ export function WasteRequestsPage() {
                                 <Button variant="outline" size="sm">
                                     <Columns3 />
                                     Columnas
-                                    {hiddenStatuses.size > 0 && (
+                                    {hiddenCount > 0 && (
                                         <Badge variant="secondary" className="ml-1">
-                                            {hiddenStatuses.size} ocultas
+                                            {hiddenCount} ocultas
                                         </Badge>
                                     )}
                                 </Button>
@@ -191,14 +197,14 @@ export function WasteRequestsPage() {
                             <DropdownMenuContent align="end" className="w-64">
                                 <DropdownMenuLabel>Estados visibles</DropdownMenuLabel>
                                 <DropdownMenuSeparator />
-                                {STATUS_COLUMNS.map((status) => (
+                                {columns.map((column) => (
                                     <DropdownMenuCheckboxItem
-                                        key={status}
-                                        checked={!hiddenStatuses.has(status)}
+                                        key={column.key}
+                                        checked={!hiddenStatuses.has(column.key)}
                                         onSelect={(e) => e.preventDefault()}
-                                        onCheckedChange={() => toggleStatus(status)}
+                                        onCheckedChange={() => toggleStatus(column.key)}
                                     >
-                                        {WASTE_REQUEST_DISPLAY_STATUS_LABEL[status]}
+                                        {column.label}
                                     </DropdownMenuCheckboxItem>
                                 ))}
                             </DropdownMenuContent>
@@ -264,6 +270,7 @@ export function WasteRequestsPage() {
                         search={search}
                         onSearchChange={setSearch}
                         statusFilter={statusFilter}
+                        statusOptions={statusFilterOptions(columns)}
                         onStatusFilterChange={setStatusFilter}
                         treatmentFilter={treatmentFilter}
                         onTreatmentFilterChange={setTreatmentFilter}
@@ -386,7 +393,7 @@ export function WasteRequestsPage() {
                                     onClick={() => {
                                         setHiddenStatuses((prev) => {
                                             const next = new Set(prev);
-                                            next.delete('BLOQUEADA');
+                                            carteraPendingRequests.forEach((wr) => next.delete(stageKey(wr)));
                                             return next;
                                         });
                                         if (carteraPendingRequests[0]) {
@@ -406,7 +413,7 @@ export function WasteRequestsPage() {
                             <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                                 <span>
                                     {hiddenWithRequests.length === 1
-                                        ? `Hay solicitudes en "${WASTE_REQUEST_DISPLAY_STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
+                                        ? `Hay solicitudes en "${columnLabel(hiddenWithRequests[0])}", que está oculta.`
                                         : `Hay solicitudes en ${hiddenWithRequests.length} estados ocultos.`}
                                 </span>
                                 <Button
@@ -428,15 +435,13 @@ export function WasteRequestsPage() {
 
                     {!!boardRequests?.length && (
                         <div className="flex flex-1 gap-4 overflow-x-auto pb-2">
-                            {visibleColumns.map((status) => {
-                                const columnRequests = boardRequests.filter(
-                                    (wr) => resolveWasteRequestDisplayStatus(wr) === status,
-                                );
+                            {visibleColumns.map((column) => {
+                                const columnRequests = boardRequests.filter((wr) => stageKey(wr) === column.key);
                                 return (
-                                    <div key={status} className="flex w-72 shrink-0 flex-col gap-3">
+                                    <div key={column.key} className="flex w-72 shrink-0 flex-col gap-3">
                                         <div className="flex items-center justify-between px-1">
                                             <div className="flex items-center gap-2">
-                                                <WasteRequestStatusBadge status={status} />
+                                                <OrderStageBadge display={column} />
                                             </div>
                                             <span className="text-xs text-muted-foreground">{columnRequests.length}</span>
                                         </div>

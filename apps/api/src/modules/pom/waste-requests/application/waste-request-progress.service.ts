@@ -2,10 +2,9 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
   DELIVERY_WINDOW_COMPLETED_REASON,
   WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
-  WASTE_REQUEST_IN_PROGRESS_STATUSES,
+  ORDER_IN_PROGRESS_CATEGORIES,
   type WasteRequestProgress,
   type WasteRequestProgressNotice,
-  type WasteRequestStatus,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { recordOrderStatusChange } from '../../order-workflow/infrastructure/order-status-history';
@@ -98,13 +97,16 @@ export class WasteRequestProgressService {
         id: wasteRequestId,
         organizationId,
         deletedAt: null,
-        status: { in: WASTE_REQUEST_IN_PROGRESS_STATUSES },
+        workflowState: {
+          category: { in: [...ORDER_IN_PROGRESS_CATEGORIES] },
+        },
       },
       select: {
         id: true,
         folio: true,
         status: true,
         workflowVersionId: true,
+        workflowState: { select: { category: true } },
         pendienteDeProgramacion: true,
         closeSuggestedAt: true,
         overageNotifiedAt: true,
@@ -125,7 +127,11 @@ export class WasteRequestProgressService {
       progress,
     );
     const decision = decideProgressActions({
-      status: request.status as WasteRequestStatus,
+      category: request.workflowState.category,
+      offersStartExecution: await this.transitions.offers(
+        { ...request, organizationId },
+        'START_EXECUTION',
+      ),
       pendienteDeProgramacion: request.pendienteDeProgramacion,
       progress,
       hasFinalizedTrip: activeServices > pendingServices,
@@ -141,10 +147,9 @@ export class WasteRequestProgressService {
 
     const now = new Date();
     const notified = new Set(decision.notify);
-    const execution =
-      decision.nextStatus === 'EN_EJECUCION'
-        ? await this.startExecution(organizationId, request)
-        : null;
+    const execution = decision.startExecution
+      ? await this.startExecution(organizationId, request)
+      : null;
     const startsExecution = execution !== null;
     const executionReason =
       context.ticketNumber !== null && context.ticketNumber !== undefined
@@ -154,9 +159,13 @@ export class WasteRequestProgressService {
       const result = await tx.order.updateMany({
         where: {
           id: wasteRequestId,
-          status: startsExecution
-            ? request.status
-            : { in: WASTE_REQUEST_IN_PROGRESS_STATUSES },
+          ...(startsExecution
+            ? { status: request.status }
+            : {
+                workflowState: {
+                  category: { in: [...ORDER_IN_PROGRESS_CATEGORIES] },
+                },
+              }),
         },
         data: {
           deliveredKg: progress.deliveredKg,

@@ -66,8 +66,9 @@ import {
   isWasteRequestOverdue,
   nextWasteRequestService,
   normalizeDocumentNumber,
+  ORDER_IN_PROGRESS_CATEGORIES,
+  type OrderWorkflowStateRef,
   type WasteRequestDeliveryInput,
-  type WasteRequestStatus,
 } from '@repo/shared';
 import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
@@ -107,6 +108,15 @@ const FOLIO_CREATE_RETRIES = 3;
 
 const BASE_INCLUDE = {
   client: { select: { siesaVerified: true } },
+  workflowState: {
+    select: {
+      code: true,
+      name: true,
+      clientName: true,
+      category: true,
+      color: true,
+    },
+  },
   assignedMember: {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
@@ -151,6 +161,7 @@ type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   clientDelivery?: OrderClientDeliveryRow | null;
   clientDeliveryVehicles?: OrderClientDeliveryVehicleRow[];
   client?: { siesaVerified: boolean } | null;
+  workflowState?: OrderWorkflowStateRef;
   items?: PrismaWasteRequestItemWithTreatment[];
   assignedMember?: {
     id: string;
@@ -242,10 +253,14 @@ function toWasteRequest(
         ? Math.round(row.tripsCount * ratesSum * 100) / 100
         : null;
   }
-  const { client, stops, ...rest } = row;
+  const { client, stops, workflowState, ...rest } = row;
+  if (!workflowState) {
+    throw new Error(`La solicitud ${row.id} se leyó sin su etapa`);
+  }
   return {
     ...rest,
     status: asOrderStatus(row.status),
+    workflowState,
     isPublicUtility: extensionFields.isPublicUtility,
     nuapCode: extensionFields.nuapCode,
     contractType: extensionFields.contractType,
@@ -254,7 +269,7 @@ function toWasteRequest(
     services,
     nextService: nextWasteRequestService(services),
     overdue: isWasteRequestOverdue(
-      { status: asOrderStatus(row.status), services },
+      { category: workflowState.category, services },
       new Date(),
     ),
     clientSiesaVerified: client?.siesaVerified ?? true,
@@ -272,10 +287,9 @@ function toWasteRequest(
   };
 }
 
-const IN_PROGRESS_STATUSES: WasteRequestStatus[] = [
-  'PROGRAMADA',
-  'EN_EJECUCION',
-];
+const IN_PROGRESS: Prisma.OrderWhereInput = {
+  workflowState: { category: { in: [...ORDER_IN_PROGRESS_CATEGORIES] } },
+};
 
 async function overdueRequestIds(
   client: Prisma.TransactionClient,
@@ -462,15 +476,13 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       organizationId,
       deletedAt: null,
       ...(query.status === 'PENDIENTE_PROGRAMACION'
-        ? {
-            status: { in: IN_PROGRESS_STATUSES },
-            pendienteDeProgramacion: true,
-          }
-        : query.status === 'PROGRAMADA' || query.status === 'EN_EJECUCION'
-          ? { status: query.status, pendienteDeProgramacion: false }
-          : query.status
-            ? { status: query.status }
-            : {}),
+        ? { ...IN_PROGRESS, pendienteDeProgramacion: true }
+        : query.status
+          ? {
+              status: query.status,
+              NOT: { ...IN_PROGRESS, pendienteDeProgramacion: true },
+            }
+          : {}),
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.search
         ? {
@@ -530,19 +542,14 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       );
       where.AND = [
         query.overdue
-          ? { status: { in: IN_PROGRESS_STATUSES }, id: { in: overdueIds } }
-          : {
-              NOT: {
-                status: { in: IN_PROGRESS_STATUSES },
-                id: { in: overdueIds },
-              },
-            },
+          ? { ...IN_PROGRESS, id: { in: overdueIds } }
+          : { NOT: { ...IN_PROGRESS, id: { in: overdueIds } } },
       ];
     }
 
     if (query.readyToClose !== undefined) {
       const readyToClose: Prisma.OrderWhereInput = {
-        status: { in: IN_PROGRESS_STATUSES },
+        ...IN_PROGRESS,
         closeSuggestedAt: { not: null },
       };
       where.AND = [

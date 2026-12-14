@@ -23,7 +23,7 @@ import { ClientRecurringDeliveriesService } from '../../../tms/fixed-routes/appl
 import { ClientDeliveriesService } from '../../../tms/scheduled-services/application/client-deliveries.service';
 import {
   DeliveryEligibilityService,
-  ELIGIBLE_REFERENCE_STATUSES,
+  ELIGIBLE_REFERENCE_ORDERS,
 } from '../../../yms/delivery-proposals/application/delivery-eligibility.service';
 import { DeliveryProposalNotifier } from '../../../yms/delivery-proposals/application/delivery-proposal-notifier.service';
 import { DeliveryProposalStore } from '../../../yms/delivery-proposals/application/delivery-proposal-store.service';
@@ -33,8 +33,6 @@ import {
   type CarteraCheckPort,
 } from '../../waste-requests/domain/ports/cartera-check.port';
 import { asOrderStatus } from '../../waste-requests/domain/entities/waste-request.entity';
-
-const ELIGIBLE_STATUSES = ELIGIBLE_REFERENCE_STATUSES;
 
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -77,7 +75,7 @@ export class ClientPortalDeliveriesService {
         clientId,
         deletedAt: null,
         requiresTransport: false,
-        status: { in: [...ELIGIBLE_STATUSES] },
+        ...ELIGIBLE_REFERENCE_ORDERS,
         contract: {
           is: {
             contractStartDate: { not: null },
@@ -90,6 +88,15 @@ export class ClientPortalDeliveriesService {
         id: true,
         folio: true,
         status: true,
+        workflowState: {
+          select: {
+            code: true,
+            name: true,
+            clientName: true,
+            category: true,
+            color: true,
+          },
+        },
         contract: {
           select: { contractStartDate: true, contractEndDate: true },
         },
@@ -123,6 +130,7 @@ export class ClientPortalDeliveriesService {
         wasteRequestId: request.id,
         folio: request.folio,
         status: asOrderStatus(request.status),
+        workflowState: request.workflowState,
         contractStartDate: request.contract?.contractStartDate
           ? isoDate(request.contract.contractStartDate)
           : null,

@@ -29,12 +29,13 @@ import {
   normalizeDocumentNumber,
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
-  isManualWasteRequestStatusTarget,
-  statusAfterReview,
   type ApplyOrderTransition,
+  findState,
+  type WorkflowStateCategory,
+  type OrderWorkflowStages,
   type OrderWorkflowView,
-  canReopenWasteRequest,
-  isWasteRequestInProgress,
+  isOrderClosedCategory,
+  isOrderInProgress,
   clientContactEmail,
   MeasurementUnitConversionError,
   convertQuantity,
@@ -72,7 +73,6 @@ import {
   type ScheduleWasteRequest,
   type UpdateWasteRequest,
   type UpdateWasteRequestStatus,
-  type WasteRequestDisplayStatus,
   type VehicleAvailability,
   type VehicleAvailabilitySummary,
   type WasteRequestPrecheckResult,
@@ -195,7 +195,6 @@ const NEW_CLIENT_ENTRY_REASON =
 const EXISTING_CLIENT_ENTRY_REASON =
   'Cliente existente al día en Siesa: pendiente de programación.';
 
-const CARTERA_FROZEN_STATUSES: WasteRequestStatus[] = ['CERRADA', 'RECHAZADA'];
 function contractRangeLabel(
   start: string | undefined,
   end: string | undefined,
@@ -434,14 +433,24 @@ export class WasteRequestsService {
     );
   }
 
-  private canProposeRequestDelivery(wasteRequest: WasteRequest): boolean {
+  offersAction(wasteRequest: WasteRequest, action: string): Promise<boolean> {
+    return this.transitions.offers(wasteRequest, action);
+  }
+
+  private awaitsErpClient(wasteRequest: WasteRequest): Promise<boolean> {
+    return this.transitions.offers(wasteRequest, 'ERP_CLIENT_CREATED');
+  }
+
+  private async canProposeRequestDelivery(
+    wasteRequest: WasteRequest,
+  ): Promise<boolean> {
     if (wasteRequest.requiresTransport) {
       return false;
     }
-    if (isWasteRequestInProgress(wasteRequest.status)) {
+    if (isOrderInProgress(wasteRequest)) {
       return wasteRequest.pendienteDeProgramacion;
     }
-    return wasteRequest.status === 'PENDIENTE_CREACION_SIESA';
+    return this.awaitsErpClient(wasteRequest);
   }
 
   private async createRequestDeliveryProposal(
@@ -489,7 +498,7 @@ export class WasteRequestsService {
   ): Promise<DeliveryProposal> {
     const wasteRequest = await this.findOneForClientPortal(id, accounts);
     if (
-      !this.canProposeRequestDelivery(wasteRequest) &&
+      !(await this.canProposeRequestDelivery(wasteRequest)) &&
       !(await this.canAddDeliveryVehicle(wasteRequest))
     ) {
       throw new ConflictException(
@@ -511,7 +520,7 @@ export class WasteRequestsService {
     windows: ClientDeliveryWindowVehicle[],
   ): Promise<{ deliveryWindowIds: string[] }> {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status === 'PENDIENTE_CREACION_SIESA') {
+    if (await this.awaitsErpClient(wasteRequest)) {
       throw new ConflictException(DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE);
     }
     const addingVehicle =
@@ -519,7 +528,7 @@ export class WasteRequestsService {
       (await this.canAddDeliveryVehicle(wasteRequest));
     if (
       wasteRequest.requiresTransport ||
-      !isWasteRequestInProgress(wasteRequest.status) ||
+      !isOrderInProgress(wasteRequest) ||
       (!wasteRequest.pendienteDeProgramacion && !addingVehicle)
     ) {
       throw new ConflictException(
@@ -549,7 +558,7 @@ export class WasteRequestsService {
     actorUserId: string | null,
   ): Promise<{ deliveryWindowIds: string[] }> {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (!isWasteRequestInProgress(wasteRequest.status)) {
+    if (!isOrderInProgress(wasteRequest)) {
       throw new ConflictException(DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE);
     }
     const current = await this.windows.findWindow(
@@ -601,7 +610,7 @@ export class WasteRequestsService {
       !current ||
       current.externalRequestId !== wasteRequest.id ||
       current.status !== 'ACTIVA' ||
-      !isWasteRequestInProgress(wasteRequest.status)
+      !isOrderInProgress(wasteRequest)
     ) {
       throw new ConflictException(DELIVERY_WINDOW_NOT_CHANGEABLE_MESSAGE);
     }
@@ -755,10 +764,7 @@ export class WasteRequestsService {
   private async canAddDeliveryVehicle(
     wasteRequest: WasteRequest,
   ): Promise<boolean> {
-    if (
-      wasteRequest.requiresTransport ||
-      !isWasteRequestInProgress(wasteRequest.status)
-    ) {
+    if (wasteRequest.requiresTransport || !isOrderInProgress(wasteRequest)) {
       return false;
     }
     if (
@@ -920,7 +926,7 @@ export class WasteRequestsService {
         'Solo aplica a solicitudes sin recogida (entrega en planta).',
       );
     }
-    if (!isWasteRequestInProgress(wasteRequest.status)) {
+    if (!isOrderInProgress(wasteRequest)) {
       throw new BadRequestException(
         'Solo se puede reprogramar la entrega de una solicitud programada o en ejecución.',
       );
@@ -1890,7 +1896,7 @@ export class WasteRequestsService {
 
   async findAll(
     organizationId: string,
-    status?: WasteRequestDisplayStatus,
+    status?: string,
     search?: string,
     limit?: number,
     offset?: number,
@@ -1999,7 +2005,7 @@ export class WasteRequestsService {
 
   async exportCsv(
     organizationId: string,
-    status?: WasteRequestDisplayStatus,
+    status?: string,
     search?: string,
   ): Promise<string> {
     const { items } = await this.wasteRequestRepository.findAll(
@@ -2048,7 +2054,7 @@ export class WasteRequestsService {
     source: 'manual' | 'siesa-sync' = 'manual',
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'PENDIENTE_CREACION_SIESA') {
+    if (!(await this.awaitsErpClient(wasteRequest))) {
       throw new BadRequestException(
         'Solo aplica a solicitudes pendientes de creación en Siesa.',
       );
@@ -2170,7 +2176,10 @@ export class WasteRequestsService {
       wasteRequest.organizationId,
       wasteRequest.clientId,
     );
-    if (cartera && !CARTERA_FROZEN_STATUSES.includes(wasteRequest.status)) {
+    if (
+      cartera &&
+      !isOrderClosedCategory(wasteRequest.workflowState.category)
+    ) {
       await this.wasteRequestRepository.updateCartera(
         wasteRequest.id,
         this.toCarteraUpdate(cartera, wasteRequest.updatedAt),
@@ -2201,7 +2210,7 @@ export class WasteRequestsService {
     const wasteRequest = await this.findOne(id, organizationId);
     if (
       !wasteRequest.clientSiesaVerified ||
-      CARTERA_FROZEN_STATUSES.includes(wasteRequest.status)
+      isOrderClosedCategory(wasteRequest.workflowState.category)
     ) {
       return wasteRequest;
     }
@@ -2214,7 +2223,7 @@ export class WasteRequestsService {
 
   private async findQuotableTransport(id: string, organizationId: string) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
+    if (!(await this.transitions.offers(wasteRequest, 'QUOTE_SEND'))) {
       throw new BadRequestException(
         'Solo aplica a solicitudes pendientes de cotización.',
       );
@@ -2288,7 +2297,7 @@ export class WasteRequestsService {
 
   async refreshQuoteTariffs(id: string, organizationId: string) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
+    if (!(await this.transitions.offers(wasteRequest, 'QUOTE_SEND'))) {
       return this.progressService.withProgress(wasteRequest);
     }
     const assignments: WasteRequestItemTariffAssignment[] = [];
@@ -2423,7 +2432,7 @@ export class WasteRequestsService {
       );
     }
     if (
-      !isWasteRequestInProgress(wasteRequest.status) ||
+      !isOrderInProgress(wasteRequest) ||
       !wasteRequest.pendienteDeProgramacion
     ) {
       throw new BadRequestException(
@@ -2519,7 +2528,7 @@ export class WasteRequestsService {
     reason: string,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (!isWasteRequestInProgress(wasteRequest.status)) {
+    if (!isOrderInProgress(wasteRequest)) {
       throw new BadRequestException(
         'Solo se pueden cancelar vehículos de una solicitud programada o en ejecución.',
       );
@@ -2549,7 +2558,7 @@ export class WasteRequestsService {
         'Las entregas en planta se programan con la flota del cliente.',
       );
     }
-    if (!isWasteRequestInProgress(wasteRequest.status)) {
+    if (!isOrderInProgress(wasteRequest)) {
       throw new BadRequestException(
         'Solo se pueden gestionar vehículos de una solicitud programada o en ejecución.',
       );
@@ -2841,7 +2850,7 @@ export class WasteRequestsService {
       );
     }
     const wasteRequest = await this.findOne(id, organizationId);
-    if (!isWasteRequestInProgress(wasteRequest.status)) {
+    if (!isOrderInProgress(wasteRequest)) {
       throw new BadRequestException(
         'Solo se pueden cerrar solicitudes programadas o en ejecución.',
       );
@@ -2923,6 +2932,15 @@ export class WasteRequestsService {
     }
   }
 
+  async statusHistory(id: string, organizationId: string) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    return this.transitions.history(organizationId, wasteRequest.id);
+  }
+
+  workflowStages(organizationId: string): Promise<OrderWorkflowStages> {
+    return this.transitions.stages(organizationId);
+  }
+
   async workflowView(
     id: string,
     organizationId: string,
@@ -2993,24 +3011,12 @@ export class WasteRequestsService {
     forcedAction?: string,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    const quotesEnabled = await isModuleEnabled(
-      this.prisma,
-      organizationId,
-      'QUOTES',
-    );
-    if (
-      !isManualWasteRequestStatusTarget(wasteRequest.status, dto.status, {
-        quotesEnabled,
-      })
-    ) {
-      throw new BadRequestException(
-        `Transición de estado no permitida: ${wasteRequest.status} → ${dto.status}.`,
-      );
-    }
-    if (
-      dto.status === 'CERRADA' &&
-      isWasteRequestInProgress(wasteRequest.status)
-    ) {
+    const option = await this.transitions.manualOption({
+      ...wasteRequest,
+      ...(forcedAction ? { action: forcedAction } : { to: dto.status }),
+      snapshot: wasteRequest,
+    });
+    if (option.action === 'CLOSE' && isOrderInProgress(wasteRequest)) {
       return this.closeManually(
         id,
         organizationId,
@@ -3020,58 +3026,11 @@ export class WasteRequestsService {
       );
     }
 
-    const reasonOptional =
-      wasteRequest.status === 'PENDIENTE' &&
-      dto.status === statusAfterReview({ quotesEnabled });
-    if (!reasonOptional && !dto.reason?.trim()) {
+    if (option.requiresReason && !dto.reason?.trim()) {
       throw new BadRequestException(
         'Debe indicar un motivo para cambiar el estado de la solicitud.',
       );
     }
-
-    const reopening = wasteRequest.status === 'CERRADA';
-    if (reopening) {
-      if (
-        !(await this.memberHasPermission(
-          organizationId,
-          actorUserId,
-          'wasteRequest:reopen',
-        ))
-      ) {
-        throw new ForbiddenException(
-          'No tienes permiso para reabrir solicitudes cerradas.',
-        );
-      }
-      if (!canReopenWasteRequest(wasteRequest.services)) {
-        throw new BadRequestException(
-          'La solicitud ya tuvo servicios programados o ejecutados; no se puede reabrir.',
-        );
-      }
-    }
-
-    const toScheduling = dto.status === 'PROGRAMADA';
-    if (toScheduling && !wasteRequest.clientSiesaVerified) {
-      throw new BadRequestException(
-        'Un cliente nuevo no puede pasar a pendiente de programación sin estar creado en Siesa.',
-      );
-    }
-
-    const backToQuote =
-      wasteRequest.status === 'PROGRAMADA' &&
-      dto.status === 'PENDIENTE_COTIZACION';
-    if (
-      backToQuote &&
-      (!wasteRequest.pendienteDeProgramacion ||
-        wasteRequest.services.some((service) => service.status !== 'CANCELADO'))
-    ) {
-      throw new BadRequestException(
-        'La solicitud ya tiene un servicio programado; no se puede devolver a cotización.',
-      );
-    }
-
-    const approvingOverdueCartera =
-      (dto.status === 'PENDIENTE_COTIZACION' || toScheduling) &&
-      wasteRequest.carteraHasOverdue === true;
 
     const next = await this.nextStatus(wasteRequest, {
       ...(forcedAction ? { action: forcedAction } : { to: dto.status }),
@@ -3083,6 +3042,9 @@ export class WasteRequestsService {
         `Transición de estado no permitida: ${wasteRequest.status} → ${dto.status}.`,
       );
     }
+    const approvingOverdueCartera =
+      (next.category === 'QUOTING' || next.category === 'SCHEDULED') &&
+      wasteRequest.carteraHasOverdue === true;
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: next.to,
       transition: next.record,
@@ -3092,8 +3054,12 @@ export class WasteRequestsService {
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
       ...(approvingOverdueCartera ? { carteraOverdueApproved: true } : {}),
-      ...(toScheduling ? { pendienteDeProgramacion: true } : {}),
-      ...(backToQuote || reopening ? { pendienteDeProgramacion: false } : {}),
+      ...(next.category === 'SCHEDULED'
+        ? { pendienteDeProgramacion: true }
+        : {}),
+      ...(next.action === 'BACK_TO_QUOTE' || next.action === 'REOPEN'
+        ? { pendienteDeProgramacion: false }
+        : {}),
     });
 
     return updated;
@@ -3228,7 +3194,7 @@ export class WasteRequestsService {
     actorUserId: string | null,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
+    if (!(await this.transitions.offers(wasteRequest, 'QUOTE_SEND'))) {
       throw new BadRequestException(
         'Solo aplica a solicitudes pendientes de cotización.',
       );
@@ -3694,7 +3660,7 @@ export class WasteRequestsService {
     actorUserId: string | null,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'BLOQUEADA') {
+    if (!(await this.transitions.offers(wasteRequest, 'CREDIT_APPROVE'))) {
       throw new BadRequestException('Solo aplica a solicitudes bloqueadas.');
     }
     if (wasteRequest.carteraHasOverdue !== true) {
@@ -3819,7 +3785,7 @@ export class WasteRequestsService {
     actorUserId: string | null,
     delivery: ClientDeliveryWindowPlan | null = null,
   ) {
-    if (wasteRequest.status !== 'COTIZADA') {
+    if (!(await this.transitions.offers(wasteRequest, 'CLIENT_ACCEPT'))) {
       throw new BadRequestException(
         'Solo se puede responder a una solicitud cotizada.',
       );
@@ -3967,7 +3933,7 @@ export class WasteRequestsService {
   ): Promise<WasteRequestReportsSummary> {
     const [byStatus, byMember] = await Promise.all([
       this.prisma.order.groupBy({
-        by: ['status'],
+        by: ['workflowVersionId', 'status'],
         where: { organizationId, deletedAt: null },
         _count: { _all: true },
       }),
@@ -3982,17 +3948,28 @@ export class WasteRequestsService {
       }),
     ]);
 
-    const statusCounts = Object.fromEntries(
-      byStatus.map((row) => [row.status, row._count._all]),
-    ) as Partial<Record<WasteRequestStatus, number>>;
+    const statusCounts: Partial<Record<WasteRequestStatus, number>> = {};
+    const categoryCounts: Partial<Record<WorkflowStateCategory, number>> = {};
+    for (const row of byStatus) {
+      const status = row.status as WasteRequestStatus;
+      statusCounts[status] = (statusCounts[status] ?? 0) + row._count._all;
+      const definition = await this.transitions.definitionFor(
+        organizationId,
+        row.workflowVersionId,
+      );
+      const category = findState(definition, row.status)?.category;
+      if (category) {
+        categoryCounts[category] =
+          (categoryCounts[category] ?? 0) + row._count._all;
+      }
+    }
     const total = byStatus.reduce((sum, row) => sum + row._count._all, 0);
-    const proposalsSent =
-      (statusCounts.COTIZADA ?? 0) +
-      (statusCounts.PROGRAMADA ?? 0) +
-      (statusCounts.CERRADA ?? 0) +
-      (statusCounts.RECHAZADA ?? 0);
+    const proposalsAccepted = categoryCounts.SCHEDULED ?? 0;
+    const proposalsRejected = categoryCounts.CANCELLED ?? 0;
     const convertedToContract =
-      (statusCounts.PROGRAMADA ?? 0) + (statusCounts.CERRADA ?? 0);
+      proposalsAccepted + (categoryCounts.COMPLETED ?? 0);
+    const proposalsSent =
+      (categoryCounts.QUOTED ?? 0) + convertedToContract + proposalsRejected;
 
     const memberIds = byMember
       .map((row) => row.assignedMemberId)
@@ -4009,8 +3986,8 @@ export class WasteRequestsService {
       total,
       byStatus: statusCounts,
       proposalsSent,
-      proposalsAccepted: statusCounts.PROGRAMADA ?? 0,
-      proposalsRejected: statusCounts.RECHAZADA ?? 0,
+      proposalsAccepted,
+      proposalsRejected,
       convertedToContract,
       conversionRate:
         proposalsSent > 0 ? convertedToContract / proposalsSent : 0,

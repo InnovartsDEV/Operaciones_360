@@ -5,12 +5,13 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
-import { CLIENT_STATUS_FILTER_OPTIONS, type ClientStatusFilterValue, FILTER_ALL, REQUIRES_TRANSPORT_FILTER_OPTIONS, type RequiresTransportFilterValue, STATUS_FILTER_OPTIONS, type StatusFilterValue } from '../lib/orders-list';
+import { CLIENT_STATUS_FILTER_OPTIONS, type ClientStatusFilterValue, FILTER_ALL, REQUIRES_TRANSPORT_FILTER_OPTIONS, type RequiresTransportFilterValue, type StatusFilterValue } from '../lib/orders-list';
 
 export function WasteRequestsListFilters({
     search,
     onSearchChange,
     statusFilter,
+    statusOptions,
     onStatusFilterChange,
     treatmentFilter,
     onTreatmentFilterChange,
@@ -32,6 +33,7 @@ export function WasteRequestsListFilters({
     search: string;
     onSearchChange: (value: string) => void;
     statusFilter: StatusFilterValue;
+    statusOptions: { label: string; value: StatusFilterValue }[];
     onStatusFilterChange: (value: StatusFilterValue) => void;
     treatmentFilter: string;
     onTreatmentFilterChange: (value: string) => void;
@@ -73,7 +75,7 @@ export function WasteRequestsListFilters({
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        {STATUS_FILTER_OPTIONS.map((option) => (
+                        {statusOptions.map((option) => (
                             <SelectItem key={option.value} value={option.value}>
                                 {option.label}
                             </SelectItem>

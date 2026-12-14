@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../../platform/prisma/prisma.service';
 import { OrderTransitions } from './application/order-transitions.service';
 import { OrderRequirements } from './application/order-requirements.service';
+import { OrderStages } from './application/order-stages.service';
 import { WorkflowDefinitionReader } from './infrastructure/workflow-definition.reader';
 import {
   assertOrderWorkflowTemplates,
@@ -40,9 +41,10 @@ export class OrderWorkflowBootstrap implements OnApplicationBootstrap {
   providers: [
     OrderWorkflowBootstrap,
     WorkflowDefinitionReader,
+    OrderStages,
     OrderTransitions,
     OrderRequirements,
   ],
-  exports: [OrderTransitions, OrderRequirements],
+  exports: [OrderStages, OrderTransitions, OrderRequirements],
 })
 export class OrderWorkflowModule {}

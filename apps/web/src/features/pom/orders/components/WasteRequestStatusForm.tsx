@@ -1,19 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-    WASTE_REQUEST_STATUS_LABEL,
-    canReopenWasteRequest,
-    WASTE_REQUEST_SYSTEM_ONLY_STATUSES,
-    statusAfterReview,
-    wasteRequestStatusTransitions,
-    type UpdateWasteRequestStatus,
-    type WasteRequest,
-    type WasteRequestStatus,
-} from '@repo/shared';
+import type { WasteRequest } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../../../lib/api-client';
-import { wasteRequestsQueryKey } from '../../../../lib/order-query-keys';
+import { ApiError } from '../../../../lib/api-client';
 import { Button } from '../../../../components/ui/button';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/textarea';
@@ -26,81 +15,43 @@ import {
     SelectTrigger,
     SelectValue,
 } from '../../../../components/ui/select';
+import { Skeleton } from '../../../../components/ui/skeleton';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
-import { useHasModule } from '../../../../lib/permissions';
 import { OnlineButton } from '@/components/OnlineButton';
-
-function isAllowedDestination(wasteRequest: WasteRequest, to: WasteRequestStatus, quotesEnabled: boolean): boolean {
-    if (WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to)) return false;
-    if (wasteRequest.status === 'CERRADA') return canReopenWasteRequest(wasteRequest.services);
-    if (to === 'PROGRAMADA') {
-        const fromReview = wasteRequest.status === 'BLOQUEADA' || (!quotesEnabled && wasteRequest.status === 'PENDIENTE');
-        return fromReview && wasteRequest.clientSiesaVerified === true;
-    }
-    if (wasteRequest.status === 'PROGRAMADA' && to === 'PENDIENTE_COTIZACION') {
-        return (
-            wasteRequest.pendienteDeProgramacion &&
-            wasteRequest.services.every((service) => service.status === 'CANCELADO')
-        );
-    }
-    return true;
-}
-
-function destinationLabel(wasteRequest: WasteRequest, to: WasteRequestStatus): string {
-    if (to === 'PROGRAMADA') return 'Pendiente de programación';
-    if (to === 'PENDIENTE_COTIZACION' && wasteRequest.status === 'PROGRAMADA') return 'Volver a cotización';
-    if (to === 'PENDIENTE_COTIZACION' && wasteRequest.status === 'RECHAZADA_CLIENTE') {
-        return 'Renegociar (pendiente de cotizar)';
-    }
-    return WASTE_REQUEST_STATUS_LABEL[to];
-}
+import { useApplyOrderAction, useOrderTransitions } from '../api/workflow';
 
 export function WasteRequestStatusForm({
     wasteRequest,
-    initialStatus,
+    initialAction,
     onDone,
 }: {
     wasteRequest: WasteRequest;
-    initialStatus?: WasteRequestStatus;
+    initialAction?: string;
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
-    const queryClient = useQueryClient();
-    const [status, setStatus] = useState<WasteRequestStatus | ''>(initialStatus ?? '');
+    const transitions = useOrderTransitions(wasteRequest.id);
+    const [action, setAction] = useState(initialAction ?? '');
     const [reason, setReason] = useState('');
 
-    const quotesEnabled = useHasModule('QUOTES');
-    const destinations = wasteRequestStatusTransitions(wasteRequest.status, { quotesEnabled }).filter((s) =>
-        isAllowedDestination(wasteRequest, s, quotesEnabled),
-    );
-    const reasonRequired = !(wasteRequest.status === 'PENDIENTE' && status === statusAfterReview({ quotesEnabled }));
-
-    const save = useMutation({
-        mutationFn: () => {
-            const body: UpdateWasteRequestStatus = {
-                status: status as WasteRequestStatus,
-                ...(reason.trim() ? { reason: reason.trim() } : {}),
-            };
-            return apiClient.patch<WasteRequest>(
-                `/api/orders/${wasteRequest.id}/status`,
-                body,
-            );
-        },
-        onSuccess: async () => {
-            toast.success('Estado actualizado.');
-            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
-            await queryClient.invalidateQueries({
-                queryKey: ['waste-request', wasteRequest.id],
-            });
-            onDone();
-        },
-    });
+    const options = (transitions.data?.actions ?? []).filter((option) => option.allowed);
+    const selected = options.find((option) => option.action === action);
+    const reasonRequired = selected?.requiresReason ?? true;
+    const save = useApplyOrderAction(wasteRequest.id);
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        if (!status) return;
+        if (!selected || selected.missing.length > 0) return;
         if (reasonRequired && !reason.trim()) return;
-        save.mutate();
+        save.mutate(
+            { action: selected.action, ...(reason.trim() ? { reason: reason.trim() } : {}) },
+            {
+                onSuccess: () => {
+                    toast.success('Estado actualizado.');
+                    onDone();
+                },
+            },
+        );
     }
 
     return (
@@ -108,7 +59,7 @@ export function WasteRequestStatusForm({
             <DialogHeader>
                 <DialogTitle>Cambiar estado</DialogTitle>
                 <DialogDescription>
-                    Folio {wasteRequest.folio} — actual: {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
+                    Folio {wasteRequest.folio} — actual: {wasteRequest.workflowState.name}
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -122,21 +73,28 @@ export function WasteRequestStatusForm({
                 )}
                 <div className="grid gap-2">
                     <Label htmlFor="wr-status">Nuevo estado</Label>
-                    <Select
-                        value={status || undefined}
-                        onValueChange={(value) => setStatus(value as WasteRequestStatus)}
-                    >
-                        <SelectTrigger id="wr-status" className="w-full">
-                            <SelectValue placeholder="Selecciona" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {destinations.map((s) => (
-                                <SelectItem key={s} value={s}>
-                                    {destinationLabel(wasteRequest, s)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    {transitions.isLoading ? (
+                        <Skeleton className="h-8 w-full" />
+                    ) : (
+                        <Select value={action || undefined} onValueChange={setAction}>
+                            <SelectTrigger id="wr-status" className="w-full">
+                                <SelectValue placeholder="Selecciona" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {options.map((option) => (
+                                    <SelectItem
+                                        key={option.action}
+                                        value={option.action}
+                                        disabled={option.missing.length > 0}
+                                    >
+                                        {option.label}
+                                        {option.missing.length > 0 &&
+                                            ` (falta ${option.missing.map((item) => item.label.toLowerCase()).join(', ')})`}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="wr-reason">
@@ -158,7 +116,8 @@ export function WasteRequestStatusForm({
                     <OnlineButton
                         type="submit"
                         disabled={
-                            !status ||
+                            !selected ||
+                            selected.missing.length > 0 ||
                             save.isPending ||
                             !isOnline ||
                             (reasonRequired && !reason.trim())

@@ -1,4 +1,8 @@
 import { WasteRequestProgressService } from './waste-request-progress.service';
+import {
+  templateOffers,
+  withTemplateStage,
+} from '../../order-workflow/testing/template-workflow';
 
 jest.mock('../../../../lib/role-permissions', () => ({
   getEffectiveRoles: jest.fn(),
@@ -30,7 +34,7 @@ function makeService(options: {
   const request =
     options.request === null
       ? null
-      : {
+      : withTemplateStage({
           id: REQUEST_ID,
           folio: 'SOL-0001',
           status: 'PROGRAMADA',
@@ -41,7 +45,7 @@ function makeService(options: {
           requesterName: 'Cliente Uno',
           clientId: 'client-1',
           ...options.request,
-        };
+        });
   const tx = {
     order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     orderLine: { update: jest.fn().mockResolvedValue({}) },
@@ -114,6 +118,7 @@ function makeService(options: {
     notifyProgress: jest.fn().mockResolvedValue(undefined),
   };
   const transitions = {
+    offers: jest.fn(templateOffers),
     resolve: jest.fn().mockResolvedValue({
       action: 'START_EXECUTION',
       to: 'EN_EJECUCION',

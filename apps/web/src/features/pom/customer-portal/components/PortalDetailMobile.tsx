@@ -53,7 +53,7 @@ export function PortalDetailMobile({
 
     const organizationName = useOrganizationName();
     const presentation = statusPresentation(wasteRequest, organizationName, terms);
-    const awaitingResponse = wasteRequest.status === 'COTIZADA';
+    const awaitingResponse = wasteRequest.workflowState.category === 'QUOTED';
     const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 
     return (
@@ -75,10 +75,7 @@ export function PortalDetailMobile({
                         </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        <WasteRequestStatusBadge
-                            status={wasteRequest.status}
-                            pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
-                        />
+                        <WasteRequestStatusBadge order={wasteRequest} audience="client" />
                         <WasteRequestOverdueBadge overdue={wasteRequest.overdue} requiresTransport={wasteRequest.requiresTransport} />
                     </div>
                 </div>

@@ -4,6 +4,7 @@ import type { WasteRequestDocumentsService } from '../../waste-requests/applicat
 import type { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
 import type { QuoteAuthorizationDocumentsService } from '../../waste-requests/application/quote-authorization-documents.service';
 import { ClientPortalService } from './client-portal.service';
+import { templateOffers } from '../../order-workflow/testing/template-workflow';
 
 jest.mock('../../waste-requests/application/waste-requests.service', () => ({
   WasteRequestsService: class {},
@@ -23,6 +24,7 @@ function build(status = 'COTIZADA') {
       quoteRespondedAt: null,
     }),
     respondAsClient: jest.fn().mockResolvedValue({ id: 'wr-1' }),
+    offersAction: templateOffers,
   };
   const quoteDocs = {
     assertRequiredUploaded: jest.fn().mockResolvedValue(undefined),

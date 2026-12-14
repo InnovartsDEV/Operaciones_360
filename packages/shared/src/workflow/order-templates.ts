@@ -1,4 +1,3 @@
-import { WASTE_REQUEST_STATUS_LABEL, WASTE_REQUEST_STATUS_VARIANT } from '../schemas/waste-request';
 import type { WasteRequestStatus } from '../entities/waste-request';
 import {
     MODULE_ENABLED_CHECK,
@@ -9,6 +8,33 @@ import {
     type WorkflowTransition,
 } from './definition';
 import type { OrderWorkflowAction, OrderWorkflowCheck } from './order-catalog';
+import type { OrderStageTone } from './order-stage';
+
+const STATE_NAMES: Record<WasteRequestStatus, string> = {
+    PENDIENTE: 'Pendiente',
+    BLOQUEADA: 'Bloqueada',
+    PENDIENTE_COTIZACION: 'Pendiente de cotizar',
+    COTIZADA: 'Cotizada',
+    PROGRAMADA: 'Programada',
+    EN_EJECUCION: 'En ejecución',
+    PENDIENTE_CREACION_SIESA: 'Pendiente de creación en Siesa',
+    RECHAZADA_CLIENTE: 'Rechazada por el cliente',
+    CERRADA: 'Cerrada',
+    RECHAZADA: 'Rechazada',
+};
+
+const STATE_TONES: Record<WasteRequestStatus, OrderStageTone> = {
+    PENDIENTE: 'yellow',
+    BLOQUEADA: 'red',
+    PENDIENTE_COTIZACION: 'amber',
+    COTIZADA: 'sky',
+    PROGRAMADA: 'emerald',
+    EN_EJECUCION: 'teal',
+    PENDIENTE_CREACION_SIESA: 'amber',
+    RECHAZADA_CLIENTE: 'yellow',
+    CERRADA: 'zinc',
+    RECHAZADA: 'rose',
+};
 
 const DECIDE_CARTERA = 'wasteRequest:decideCartera';
 const VALIDATE_CLIENT = 'wasteRequest:validateClient';
@@ -26,9 +52,9 @@ function state(
 ): WorkflowState {
     return {
         code,
-        name: WASTE_REQUEST_STATUS_LABEL[code],
+        name: STATE_NAMES[code],
         category,
-        color: WASTE_REQUEST_STATUS_VARIANT[code],
+        color: STATE_TONES[code],
         ...extra,
     };
 }
@@ -45,6 +71,7 @@ type Step = {
     readonly permission?: string;
     readonly reason?: boolean;
     readonly loop?: boolean;
+    readonly label?: string;
 };
 
 const LABELS: Record<OrderWorkflowAction, string> = {
@@ -79,7 +106,7 @@ function exits(from: WasteRequestStatus | null, action: OrderWorkflowAction, ste
         from,
         action,
         to: step.to,
-        label: LABELS[action],
+        label: step.label ?? LABELS[action],
         trigger: TRIGGERS[action] ?? 'MANUAL',
         priority: step.priority ?? index + 1,
         permission: step.permission ?? (TRIGGERS[action] === 'SYSTEM' || TRIGGERS[action] === 'CLIENT' ? null : UPDATE),
@@ -90,9 +117,12 @@ function exits(from: WasteRequestStatus | null, action: OrderWorkflowAction, ste
     }));
 }
 
+const TO_QUOTE_LABEL = 'Pendiente de cotizar';
+const TO_SCHEDULING_LABEL = 'Pendiente de programación';
+
 const close = (from: WasteRequestStatus, requires: string[] = []) =>
-    exits(from, 'CLOSE', [{ to: 'CERRADA', requires, reason: true }]);
-const reject = (from: WasteRequestStatus) => exits(from, 'REJECT', [{ to: 'RECHAZADA', reason: true }]);
+    exits(from, 'CLOSE', [{ to: 'CERRADA', requires, reason: true, label: 'Cerrada' }]);
+const reject = (from: WasteRequestStatus) => exits(from, 'REJECT', [{ to: 'RECHAZADA', reason: true, label: 'Rechazada' }]);
 
 const SERVICES_IDLE = 'SERVICIOS_QUIETOS';
 
@@ -146,12 +176,23 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
             ]),
 
             ...exits('PENDIENTE', 'REVIEW', [
-                { to: 'PENDIENTE_COTIZACION', when: [quotes, is('mora-confirmada')], permission: DECIDE_CARTERA },
-                { to: 'PENDIENTE_COTIZACION', when: [quotes] },
-                { to: 'PROGRAMADA', when: [is('mora-confirmada')], permission: DECIDE_CARTERA, requires: ['CLIENTE_VERIFICADO'] },
-                { to: 'PROGRAMADA', requires: ['CLIENTE_VERIFICADO'] },
+                {
+                    to: 'PENDIENTE_COTIZACION',
+                    when: [quotes, is('mora-confirmada')],
+                    permission: DECIDE_CARTERA,
+                    label: TO_QUOTE_LABEL,
+                },
+                { to: 'PENDIENTE_COTIZACION', when: [quotes], label: TO_QUOTE_LABEL },
+                {
+                    to: 'PROGRAMADA',
+                    when: [is('mora-confirmada')],
+                    permission: DECIDE_CARTERA,
+                    requires: ['CLIENTE_VERIFICADO'],
+                    label: TO_SCHEDULING_LABEL,
+                },
+                { to: 'PROGRAMADA', requires: ['CLIENTE_VERIFICADO'], label: TO_SCHEDULING_LABEL },
             ]),
-            ...exits('PENDIENTE', 'BLOCK', [{ to: 'BLOQUEADA', reason: true }]),
+            ...exits('PENDIENTE', 'BLOCK', [{ to: 'BLOQUEADA', reason: true, label: 'Bloqueada' }]),
             ...close('PENDIENTE'),
             ...reject('PENDIENTE'),
 
@@ -160,8 +201,14 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
                 { to: 'PROGRAMADA', when: [is('mora-confirmada')], permission: DECIDE_CARTERA, reason: true },
             ]),
             ...exits('BLOQUEADA', 'TO_QUOTE', [
-                { to: 'PENDIENTE_COTIZACION', when: [quotes, is('mora-confirmada')], permission: DECIDE_CARTERA, reason: true },
-                { to: 'PENDIENTE_COTIZACION', when: [quotes], reason: true },
+                {
+                    to: 'PENDIENTE_COTIZACION',
+                    when: [quotes, is('mora-confirmada')],
+                    permission: DECIDE_CARTERA,
+                    reason: true,
+                    label: TO_QUOTE_LABEL,
+                },
+                { to: 'PENDIENTE_COTIZACION', when: [quotes], reason: true, label: TO_QUOTE_LABEL },
             ]),
             ...exits('BLOQUEADA', 'TO_SCHEDULING', [
                 {
@@ -170,12 +217,19 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
                     permission: DECIDE_CARTERA,
                     requires: ['CLIENTE_VERIFICADO'],
                     reason: true,
+                    label: TO_SCHEDULING_LABEL,
                 },
-                { to: 'PROGRAMADA', requires: ['CLIENTE_VERIFICADO'], reason: true },
+                { to: 'PROGRAMADA', requires: ['CLIENTE_VERIFICADO'], reason: true, label: TO_SCHEDULING_LABEL },
             ]),
             ...exits('BLOQUEADA', 'REJECT', [
-                { to: 'RECHAZADA', when: [is('mora-confirmada')], permission: DECIDE_CARTERA, reason: true },
-                { to: 'RECHAZADA', reason: true },
+                {
+                    to: 'RECHAZADA',
+                    when: [is('mora-confirmada')],
+                    permission: DECIDE_CARTERA,
+                    reason: true,
+                    label: 'Rechazada',
+                },
+                { to: 'RECHAZADA', reason: true, label: 'Rechazada' },
             ]),
             ...close('BLOQUEADA'),
 
@@ -193,7 +247,15 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
             ...close('COTIZADA'),
             ...reject('COTIZADA'),
 
-            ...exits('RECHAZADA_CLIENTE', 'REQUOTE', [{ to: 'PENDIENTE_COTIZACION', when: [quotes], reason: true, loop: true }]),
+            ...exits('RECHAZADA_CLIENTE', 'REQUOTE', [
+                {
+                    to: 'PENDIENTE_COTIZACION',
+                    when: [quotes],
+                    reason: true,
+                    loop: true,
+                    label: 'Renegociar (pendiente de cotizar)',
+                },
+            ]),
             ...reject('RECHAZADA_CLIENTE'),
 
             ...exits('PENDIENTE_CREACION_SIESA', 'ERP_CLIENT_CREATED', [
@@ -217,6 +279,7 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
                     requires: ['PENDIENTE_PROGRAMACION', 'SIN_SERVICIOS'],
                     reason: true,
                     loop: true,
+                    label: 'Volver a cotización',
                 },
             ]),
             ...close('PROGRAMADA', [SERVICES_IDLE]),
@@ -232,6 +295,7 @@ export const ORDER_WORKFLOW_CURRENT_TEMPLATE = {
                     permission: REOPEN,
                     reason: true,
                     loop: true,
+                    label: TO_QUOTE_LABEL,
                 },
             ]),
         ],

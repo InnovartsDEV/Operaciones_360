@@ -14,6 +14,7 @@ import {
   orderStatusEffect,
   requirementsSnapshot,
 } from './order-transition';
+import { OrderStages } from '../application/order-stages.service';
 import { OrderTransitions } from '../application/order-transitions.service';
 import { invalidateOrganizationModules } from '../../../../lib/organization-modules';
 
@@ -244,7 +245,11 @@ describe('OrderTransitions', () => {
     };
     const reader = { forVersion: jest.fn().mockResolvedValue(flow) };
     return {
-      transitions: new OrderTransitions(prisma as never, reader as never),
+      transitions: new OrderTransitions(
+        prisma as never,
+        reader as never,
+        new OrderStages(prisma as never, reader as never),
+      ),
       prisma,
     };
   }

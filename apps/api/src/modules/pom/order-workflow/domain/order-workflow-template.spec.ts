@@ -5,9 +5,7 @@ import {
   ORDER_WORKFLOW_CURRENT_TEMPLATE,
   WorkflowCheckMissingError,
   availableActions,
-  isManualWasteRequestStatusTarget,
   resolveTransition,
-  statusAfterReview,
   validateWorkflow,
   wasteRequestStatusSchema,
   type OrderWorkflowCheck,
@@ -19,6 +17,43 @@ import {
 const definition: WorkflowDefinition =
   ORDER_WORKFLOW_CURRENT_TEMPLATE.definition;
 const STATUSES = wasteRequestStatusSchema.options as WasteRequestStatus[];
+
+const LEGACY_TRANSITIONS: Record<WasteRequestStatus, WasteRequestStatus[]> = {
+  PENDIENTE: ['BLOQUEADA', 'PENDIENTE_COTIZACION', 'CERRADA', 'RECHAZADA'],
+  BLOQUEADA: ['PENDIENTE_COTIZACION', 'PROGRAMADA', 'CERRADA', 'RECHAZADA'],
+  PENDIENTE_COTIZACION: ['COTIZADA', 'CERRADA', 'RECHAZADA'],
+  COTIZADA: ['CERRADA', 'RECHAZADA'],
+  PROGRAMADA: ['PENDIENTE_COTIZACION', 'EN_EJECUCION', 'CERRADA', 'RECHAZADA'],
+  EN_EJECUCION: ['CERRADA'],
+  PENDIENTE_CREACION_SIESA: ['CERRADA', 'RECHAZADA'],
+  RECHAZADA_CLIENTE: ['PENDIENTE_COTIZACION', 'RECHAZADA'],
+  CERRADA: ['PENDIENTE_COTIZACION'],
+  RECHAZADA: [],
+};
+
+const LEGACY_SYSTEM_ONLY: WasteRequestStatus[] = [
+  'COTIZADA',
+  'PENDIENTE_CREACION_SIESA',
+  'EN_EJECUCION',
+];
+
+function legacyManualTarget(
+  from: WasteRequestStatus,
+  to: WasteRequestStatus,
+  quotesEnabled: boolean,
+): boolean {
+  const base = LEGACY_TRANSITIONS[from];
+  const targets = quotesEnabled
+    ? base
+    : [
+        ...(from === 'PENDIENTE' ? (['PROGRAMADA'] as const) : []),
+        ...base.filter((status) => status !== 'PENDIENTE_COTIZACION'),
+      ];
+  return targets.includes(to) && !LEGACY_SYSTEM_ONLY.includes(to);
+}
+
+const legacyAfterReview = (quotesEnabled: boolean): WasteRequestStatus =>
+  quotesEnabled ? 'PENDIENTE_COTIZACION' : 'PROGRAMADA';
 
 function ctx(
   overrides: Partial<Record<OrderWorkflowCheck, boolean>> = {},
@@ -71,7 +106,7 @@ describe('plantilla de flujo de solicitudes (v1)', () => {
   describe.each([true, false])('cambios manuales (Cotización %s)', (quotes) => {
     it.each(STATUSES)('desde %s ofrece los mismos destinos que hoy', (from) => {
       const expected = STATUSES.filter((to) =>
-        isManualWasteRequestStatusTarget(from, to, { quotesEnabled: quotes }),
+        legacyManualTarget(from, to, quotes),
       ).sort();
       expect(manualTargets(from, ctx({}, quotes))).toEqual(expected);
     });
@@ -89,7 +124,7 @@ describe('plantilla de flujo de solicitudes (v1)', () => {
         }
         const optional =
           from === 'PENDIENTE' &&
-          entry.transition.to === statusAfterReview({ quotesEnabled: quotes });
+          entry.transition.to === legacyAfterReview(quotes);
         expect(entry.transition.requiresReason ?? false).toBe(!optional);
       }
     });

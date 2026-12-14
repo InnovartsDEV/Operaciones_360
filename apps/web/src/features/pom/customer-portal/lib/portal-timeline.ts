@@ -2,7 +2,7 @@ import {
     CLIENT_DELIVERY_PENDING_LABEL,
     deliveryWindowApprovedTimelineText,
     scheduledVehicleCount,
-    isWasteRequestInProgress,
+    isOrderInProgress,
     type WasteRequest,
     type WasteRequestDocument,
     type WasteRequestService,
@@ -96,8 +96,9 @@ export function buildPortalTimeline(
     const vehicleCount = scheduledVehicleCount(active);
     const vehiclesSuffix = vehicleCount > 1 ? ` (${vehicleCount} vehículos)` : '';
     const status = wasteRequest.status;
-    const closed = status === 'CERRADA';
-    const inProgress = isWasteRequestInProgress(status);
+    const category = wasteRequest.workflowState.category;
+    const closed = category === 'COMPLETED';
+    const inProgress = isOrderInProgress(wasteRequest);
     const transport = wasteRequest.requiresTransport;
     const windows = transport ? [] : (wasteRequest.deliveryWindows ?? []);
     const activeWindows = windows.filter((window) => window.status === 'ACTIVA');
@@ -105,13 +106,13 @@ export function buildPortalTimeline(
     const scheduled = scheduledLabel(active);
     const quoteDate = latestQuoteDate(documents);
     const accepted =
-        (!!wasteRequest.quoteRespondedAt && status !== 'RECHAZADA' && status !== 'RECHAZADA_CLIENTE') ||
+        (!!wasteRequest.quoteRespondedAt && category !== 'CANCELLED' && status !== 'RECHAZADA_CLIENTE') ||
         inProgress ||
         closed;
     const withoutQuote =
         !wasteRequest.quoteRespondedAt && !quoteDate && (inProgress || closed);
     const isScheduled =
-        (inProgress && active.length > 0 && (!wasteRequest.pendienteDeProgramacion || status === 'EN_EJECUCION')) ||
+        (inProgress && active.length > 0 && (!wasteRequest.pendienteDeProgramacion || category === 'IN_PROGRESS')) ||
         (inProgress && activeWindows.length > 0) ||
         closed;
     const onTheWay = active.some(
@@ -191,7 +192,7 @@ export function buildPortalTimeline(
         },
         {
             key: 'cotizada',
-            reached: !!quoteDate || accepted || status === 'COTIZADA',
+            reached: !!quoteDate || accepted || category === 'QUOTED',
             date: formatTimestamp(quoteDate),
             title: 'Cotizada',
             doneText: 'Te enviamos la cotización del servicio.',
@@ -294,7 +295,7 @@ export function buildPortalTimeline(
     if (current >= steps.length) return steps;
     const step = steps[current];
 
-    if (status === 'RECHAZADA') {
+    if (category === 'CANCELLED') {
         steps[current] = {
             ...step,
             title: 'Rechazada',

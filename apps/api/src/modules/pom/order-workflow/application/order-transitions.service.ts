@@ -6,10 +6,13 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  ORDER_WORKFLOW_ACTIONS,
+  type OrderWorkflowAction,
   WorkflowCheckMissingError,
   findState,
   isRequirementMet,
   type OrderWorkflowActionView,
+  type OrderWorkflowStages,
   type OrderWorkflowView,
   resolveGrantedPermissions,
   type WasteRequestStatus,
@@ -22,6 +25,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { getEnabledModules } from '../../../../lib/organization-modules';
 import { getEffectiveRoles } from '../../../../lib/role-permissions';
 import { WorkflowDefinitionReader } from '../infrastructure/workflow-definition.reader';
+import { OrderStages, type OrderStageRef } from './order-stages.service';
 import {
   activeRequirementChecks,
   currentStageEntryId,
@@ -41,6 +45,11 @@ import {
   type OrderTransitionOutcome,
   type OrderTransitionRecord,
 } from '../domain/order-transition';
+
+function actionVerb(transition: WorkflowTransition): string {
+  const spec = ORDER_WORKFLOW_ACTIONS[transition.action as OrderWorkflowAction];
+  return spec && !spec.dedicated ? spec.label : transition.label;
+}
 
 export type OrderTransitionInput = {
   readonly organizationId: string;
@@ -65,12 +74,36 @@ export type ResolvedOrderTransition = {
 
 export type { OrderTransitionRecord };
 
+export type OrderManualOptionInput = OrderStageRef & {
+  readonly id: string;
+  readonly to?: string;
+  readonly action?: string;
+  readonly snapshot: OrderSnapshot;
+};
+
 @Injectable()
 export class OrderTransitions {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reader: WorkflowDefinitionReader,
+    private readonly orderStages: OrderStages,
   ) {}
+
+  offers(order: OrderStageRef, action: string): Promise<boolean> {
+    return this.orderStages.offers(order, action);
+  }
+
+  stages(organizationId: string): Promise<OrderWorkflowStages> {
+    return this.orderStages.stages(organizationId);
+  }
+
+  history(organizationId: string, orderId: string) {
+    return this.orderStages.history(organizationId, orderId);
+  }
+
+  defaultVersionId(organizationId: string): Promise<string> {
+    return this.orderStages.defaultVersionId(organizationId);
+  }
 
   async definitionFor(
     organizationId: string,
@@ -79,21 +112,48 @@ export class OrderTransitions {
     return this.reader.forVersion(organizationId, workflowVersionId);
   }
 
-  async defaultVersionId(organizationId: string): Promise<string> {
-    const found = await this.prisma.workflowVersion.findFirst({
-      where: {
-        organizationId,
-        status: 'PUBLISHED',
-        workflow: { organizationId, entityType: 'ORDER', isDefault: true },
-      },
-      select: { id: true },
+  async manualOption(
+    input: OrderManualOptionInput,
+  ): Promise<WorkflowTransition> {
+    const definition = await this.definitionFor(
+      input.organizationId,
+      input.workflowVersionId,
+    );
+    const ctx = await this.context({
+      organizationId: input.organizationId,
+      orderId: input.id,
+      from: input.status,
+      snapshot: input.snapshot,
     });
-    if (!found) {
-      throw new InternalServerErrorException(
-        'La empresa no tiene un flujo de solicitudes publicado.',
+    const transitionInput: OrderTransitionInput = {
+      organizationId: input.organizationId,
+      orderId: input.id,
+      workflowVersionId: input.workflowVersionId,
+      from: input.status,
+      action: input.action,
+      to: input.to,
+      actorUserId: null,
+      endpointPermission: null,
+      snapshot: input.snapshot,
+    };
+    const outcome = this.decide(definition, transitionInput, ctx);
+    if (
+      outcome.kind === 'unavailable' ||
+      (input.to !== undefined && outcome.transition.to !== input.to)
+    ) {
+      throw new BadRequestException(
+        input.to !== undefined
+          ? `Transición de estado no permitida: ${input.status} → ${input.to}.`
+          : this.unavailableMessage(
+              definition,
+              transitionInput,
+              outcome.kind === 'unavailable'
+                ? outcome.action
+                : (input.action ?? null),
+            ),
       );
     }
-    return found.id;
+    return outcome.transition;
   }
 
   async context(
@@ -132,7 +192,7 @@ export class OrderTransitions {
     }
     if (outcome.kind === 'blocked') {
       throw new UnprocessableEntityException(
-        `No se puede ${outcome.transition.label.toLowerCase()}: falta ${outcome.missing
+        `No se puede ${actionVerb(outcome.transition).toLowerCase()}: falta ${outcome.missing
           .map((requirement) => requirement.label.toLowerCase())
           .join(', ')}.`,
       );
@@ -262,6 +322,9 @@ export class OrderTransitions {
         missing: outcome.kind === 'blocked' ? outcome.missing : [],
       });
     }
+    const position = (code: string) =>
+      definition.states.findIndex((candidate) => candidate.code === code);
+    actions.sort((a, b) => position(a.to) - position(b.to));
     return {
       status: state.code,
       name: state.name,
@@ -307,9 +370,10 @@ export class OrderTransitions {
       input.from === null
         ? 'registro'
         : (findState(definition, input.from)?.name ?? input.from);
-    const label =
-      definition.transitions.find((transition) => transition.action === action)
-        ?.label ?? action;
+    const found = definition.transitions.find(
+      (transition) => transition.action === action,
+    );
+    const label = found ? actionVerb(found) : action;
     return `La acción "${label}" no está disponible para una solicitud en ${from}.`;
   }
 
@@ -334,7 +398,7 @@ export class OrderTransitions {
       ))
     ) {
       throw new ForbiddenException(
-        `No tienes permiso para "${transition.label}" (${required}).`,
+        `No tienes permiso para "${actionVerb(transition)}" (${required}).`,
       );
     }
   }

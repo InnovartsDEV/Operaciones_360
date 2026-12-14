@@ -1,3 +1,4 @@
+import type { OrderWorkflowStateRef } from '../workflow/order-stage';
 import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa';
 import type { TreatmentWithDisposalSite } from './treatment';
 import type { ScheduledServiceStatus } from './fixed-route';
@@ -120,6 +121,7 @@ export type WasteRequest = {
     folio: string;
     channel: WasteRequestChannel;
     status: WasteRequestStatus;
+    workflowState: OrderWorkflowStateRef;
     requesterDocumentTypeId: string;
     requesterDocumentType?: { id: string; name: string; code: string } | null;
     requesterDocumentNumber: string;

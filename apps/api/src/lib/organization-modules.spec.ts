@@ -2,10 +2,10 @@ import {
   ORGANIZATION_MODULES,
   arePermissionsInEnabledModules,
   filterGrantedByModules,
-  isManualWasteRequestStatusTarget,
+  ORDER_WORKFLOW_CURRENT_TEMPLATE,
+  resolveTransition,
   moduleForPermission,
   modulesForPermission,
-  statusAfterReview,
   withCompanionModules,
 } from '@repo/shared';
 import {
@@ -186,25 +186,28 @@ describe('módulos por organización', () => {
   });
 
   describe('estados sin cotización', () => {
+    const review = (quotesEnabled: boolean) => {
+      const resolution = resolveTransition(
+        ORDER_WORKFLOW_CURRENT_TEMPLATE.definition,
+        'PENDIENTE',
+        'REVIEW',
+        {
+          checks: {
+            'cliente-verificado': true,
+            'mora-confirmada': false,
+          },
+          modules: new Set(quotesEnabled ? ['QUOTES'] : []),
+        },
+      );
+      return resolution.status === 'ok' ? resolution.transition.to : null;
+    };
+
     it('sin cotización, de pendiente se programa directo y no se va a cotización', () => {
-      const off = { quotesEnabled: false };
-      expect(
-        isManualWasteRequestStatusTarget('PENDIENTE', 'PROGRAMADA', off),
-      ).toBe(true);
-      expect(
-        isManualWasteRequestStatusTarget('PENDIENTE', 'PENDIENTE_COTIZACION', off),
-      ).toBe(false);
-      expect(statusAfterReview(off)).toBe('PROGRAMADA');
+      expect(review(false)).toBe('PROGRAMADA');
     });
 
     it('con cotización, todo sigue igual', () => {
-      expect(isManualWasteRequestStatusTarget('PENDIENTE', 'PROGRAMADA')).toBe(
-        false,
-      );
-      expect(
-        isManualWasteRequestStatusTarget('PENDIENTE', 'PENDIENTE_COTIZACION'),
-      ).toBe(true);
-      expect(statusAfterReview()).toBe('PENDIENTE_COTIZACION');
+      expect(review(true)).toBe('PENDIENTE_COTIZACION');
     });
   });
 });

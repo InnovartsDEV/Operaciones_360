@@ -1,9 +1,5 @@
 import { motion } from 'motion/react';
-import {
-    resolveWasteRequestDisplayStatus,
-    WASTE_REQUEST_DISPLAY_STATUS_LABEL,
-    type WasteRequest,
-} from '@repo/shared';
+import { isOrderInProgress, orderStageDisplay, type WasteRequest } from '@repo/shared';
 import { CheckCircle2, AlertTriangle, CalendarClock, FileText } from 'lucide-react';
 import { fadeUp } from '../../../../../lib/motion';
 import { Badge } from '../../../../../components/ui/badge';
@@ -16,10 +12,10 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 });
 
 export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
-    const blocked = wasteRequest.status === 'BLOQUEADA';
+    const blocked = wasteRequest.workflowState.category === 'BLOCKED';
     const retained = blocked && wasteRequest.carteraHasOverdue === true;
     const pendingValidation = blocked && !wasteRequest.clientSiesaVerified;
-    const readyToSchedule = wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion;
+    const readyToSchedule = isOrderInProgress(wasteRequest) && wasteRequest.pendienteDeProgramacion;
 
     return (
         <motion.div
@@ -65,7 +61,7 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                         Estado
                     </span>
                     <Badge variant="outline">
-                        {WASTE_REQUEST_DISPLAY_STATUS_LABEL[resolveWasteRequestDisplayStatus(wasteRequest)]}
+                        {orderStageDisplay(wasteRequest).label}
                     </Badge>
                 </div>
                 <div className="flex items-center justify-between gap-2">

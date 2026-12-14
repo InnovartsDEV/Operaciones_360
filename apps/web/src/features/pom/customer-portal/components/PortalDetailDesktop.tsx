@@ -56,7 +56,7 @@ export function PortalDetailDesktop({
 
     const organizationName = useOrganizationName();
     const presentation = statusPresentation(wasteRequest, organizationName, terms);
-    const awaitingResponse = wasteRequest.status === 'COTIZADA';
+    const awaitingResponse = wasteRequest.workflowState.category === 'QUOTED';
     const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 
     function openRejectDialog() {
@@ -96,10 +96,7 @@ export function PortalDetailDesktop({
                     <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                         {wasteRequest.folio}
                     </h1>
-                    <WasteRequestStatusBadge
-                        status={wasteRequest.status}
-                        pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
-                    />
+                    <WasteRequestStatusBadge order={wasteRequest} audience="client" />
                     <WasteRequestOverdueBadge overdue={wasteRequest.overdue} requiresTransport={wasteRequest.requiresTransport} />
                 </div>
                 <p className="text-sm text-muted-foreground">

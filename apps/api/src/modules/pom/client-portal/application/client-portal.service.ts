@@ -256,7 +256,12 @@ export class ClientPortalService {
     if (decision === 'ACEPTADA_CLIENTE') {
       const wasteRequest =
         await this.wasteRequestsService.findOneForClientPortal(id, accounts);
-      if (wasteRequest.status === 'COTIZADA') {
+      if (
+        await this.wasteRequestsService.offersAction(
+          wasteRequest,
+          'CLIENT_ACCEPT',
+        )
+      ) {
         await this.quoteAuthorizationDocuments.assertRequiredUploaded(
           wasteRequest,
         );

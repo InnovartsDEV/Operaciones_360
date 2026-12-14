@@ -1,3 +1,4 @@
+import type { OrderWorkflowStateRef } from '../workflow/order-stage';
 import type { WeekdayCode } from '../schemas/fixed-route';
 import type { WasteRequestStatus } from './waste-request';
 
@@ -44,6 +45,7 @@ export type ClientDeliveryReference = {
     wasteRequestId: string;
     folio: string;
     status: WasteRequestStatus;
+    workflowState: OrderWorkflowStateRef;
     contractStartDate: string | null;
     contractEndDate: string | null;
     wastes: ClientDeliveryReferenceWaste[];

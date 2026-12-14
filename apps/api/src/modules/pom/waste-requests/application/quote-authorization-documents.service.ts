@@ -19,6 +19,7 @@ import {
 } from '../domain/ports/waste-request-document.repository.port';
 import type { WasteRequestDocument } from '../domain/entities/waste-request-document.entity';
 import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
+import { OrderStages } from '../../order-workflow/application/order-stages.service';
 
 type WasteRequestRef = { id: string; organizationId: string };
 
@@ -30,6 +31,7 @@ export class QuoteAuthorizationDocumentsService {
     @Inject(WASTE_REQUEST_DOCUMENT_REPOSITORY)
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
     private readonly config: ConfigService,
+    private readonly orderStages: OrderStages,
   ) {}
 
   private generatedContract(
@@ -189,13 +191,14 @@ export class QuoteAuthorizationDocumentsService {
   async upload(
     wasteRequest: WasteRequestRef & {
       status: string;
+      workflowVersionId: string;
       quoteRespondedAt: Date | null;
     },
     documentKind: string | undefined,
     file: Express.Multer.File,
   ): Promise<WasteRequestDocument> {
     try {
-      if (wasteRequest.status !== 'COTIZADA') {
+      if (!(await this.orderStages.offers(wasteRequest, 'CLIENT_ACCEPT'))) {
         throw new BadRequestException(
           'Solo se pueden adjuntar documentos mientras la cotización está pendiente de respuesta.',
         );

@@ -11,6 +11,7 @@ import type { WasteRequestDocumentRepositoryPort } from '../domain/ports/waste-r
 import { deriveDocumentCatalogs } from './document-catalogs';
 import { QuoteAuthorizationDocumentsService } from './quote-authorization-documents.service';
 import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
+import type { OrderStages } from '../../order-workflow/application/order-stages.service';
 
 jest.mock('../../../../common/storage/file-signature', () => ({
   assertFileContentMatchesMimeType: jest.fn().mockResolvedValue(undefined),
@@ -66,6 +67,7 @@ const baseRequest = {
   id: 'wr-1',
   organizationId: 'org-1',
   status: 'COTIZADA',
+  workflowVersionId: 'wv-1',
   quoteRespondedAt: null as Date | null,
 };
 
@@ -117,6 +119,10 @@ function build(
     catalogsService,
     repo as unknown as WasteRequestDocumentRepositoryPort,
     { get: () => undefined } as unknown as ConfigService,
+    {
+      offers: ({ status }: { status: string }, action: string) =>
+        Promise.resolve(status === 'COTIZADA' && action === 'CLIENT_ACCEPT'),
+    } as unknown as OrderStages,
   );
   return { service, repo };
 }

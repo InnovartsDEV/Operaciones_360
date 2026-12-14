@@ -1,18 +1,16 @@
 import {
     CLIENT_DELIVERY_PENDING_LABEL,
-    WASTE_REQUEST_DISPLAY_STATUS_LABEL,
-    WASTE_REQUEST_STATUS_TONE,
-    resolveWasteRequestDisplayStatus,
-    type WasteRequestDisplayStatus,
-    type WasteRequestStatus,
-    type WasteRequestStatusTone,
+    orderStageDisplay,
+    type OrderStageDisplay,
+    type OrderStageTone,
+    type OrderWorkflowStateRef,
 } from '@repo/shared';
 import { AlarmClock } from 'lucide-react';
 import { Badge } from '../../../../components/ui/badge';
 import { formatDateOnly, todayInBogota } from '@/lib/date-only';
 import { cn } from '@/lib/utils';
 
-const TONE_BADGE_CLASS: Record<WasteRequestStatusTone, string> = {
+const TONE_BADGE_CLASS: Record<OrderStageTone, string> = {
     red: 'border-red-500/30 bg-red-500/12 text-red-700 dark:border-red-400/35 dark:bg-red-400/15 dark:text-red-300',
     rose: 'border-rose-500/25 bg-rose-500/8 text-rose-600 dark:border-rose-400/30 dark:bg-rose-400/12 dark:text-rose-300',
     yellow: 'border-yellow-500/30 bg-yellow-500/12 text-yellow-700 dark:border-yellow-400/35 dark:bg-yellow-400/15 dark:text-yellow-300',
@@ -24,7 +22,7 @@ const TONE_BADGE_CLASS: Record<WasteRequestStatusTone, string> = {
     zinc: 'border-zinc-400/30 bg-zinc-500/10 text-zinc-600 dark:border-zinc-500/35 dark:bg-zinc-400/10 dark:text-zinc-400',
 }
 
-const TONE_DOT_CLASS: Record<WasteRequestStatusTone, string> = {
+const TONE_DOT_CLASS: Record<OrderStageTone, string> = {
     red: 'bg-red-500',
     rose: 'bg-rose-500',
     yellow: 'bg-yellow-500',
@@ -38,36 +36,29 @@ const TONE_DOT_CLASS: Record<WasteRequestStatusTone, string> = {
 
 
 
-export function WasteRequestStatusBadge({
-    status,
-    pendienteDeProgramacion,
-    clientSiesaVerified,
-    carteraCheckFailed,
-    className,
-}: {
-    status: WasteRequestStatus | WasteRequestDisplayStatus;
-    pendienteDeProgramacion?: boolean | null;
-    clientSiesaVerified?: boolean | null;
-    carteraCheckFailed?: boolean | null;
-    className?: string;
-}) {
-    const display: WasteRequestDisplayStatus =
-        status === 'PENDIENTE_PROGRAMACION'
-            ? status
-            : resolveWasteRequestDisplayStatus({
-                  status,
-                  pendienteDeProgramacion,
-                  clientSiesaVerified,
-                  carteraCheckFailed,
-              });
-    const tone = WASTE_REQUEST_STATUS_TONE[display];
-
+export function OrderStageBadge({ display, className }: { display: OrderStageDisplay; className?: string }) {
     return (
-        <Badge variant="outline" className={cn(TONE_BADGE_CLASS[tone], className)}>
-            <span className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT_CLASS[tone])} />
-            {WASTE_REQUEST_DISPLAY_STATUS_LABEL[display]}
+        <Badge variant="outline" className={cn(TONE_BADGE_CLASS[display.tone], className)}>
+            <span className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT_CLASS[display.tone])} />
+            {display.label}
         </Badge>
     );
+}
+
+export function WasteRequestStatusBadge({
+    order,
+    audience = 'staff',
+    className,
+}: {
+    order: { workflowState: OrderWorkflowStateRef; pendienteDeProgramacion?: boolean | null };
+    audience?: 'staff' | 'client';
+    className?: string;
+}) {
+    return <OrderStageBadge display={orderStageDisplay(order, { audience })} className={className} />;
+}
+
+export function orderStageToneClasses(tone: OrderStageTone) {
+    return { badge: TONE_BADGE_CLASS[tone], dot: TONE_DOT_CLASS[tone] };
 }
 
 const DAY_MS = 86_400_000;
@@ -81,7 +72,7 @@ function daysUntil(isoDate: string): number {
 export function ContractValidityBadge({ endDate, className }: { endDate: string | null; className?: string }) {
     if (!endDate) return null;
     const days = daysUntil(endDate);
-    const tone: WasteRequestStatusTone = days <= 7 ? 'red' : days <= 30 ? 'yellow' : 'emerald';
+    const tone: OrderStageTone = days <= 7 ? 'red' : days <= 30 ? 'yellow' : 'emerald';
     const label = days <= 7 ? 'Por vencer' : days <= 30 ? 'Vence pronto' : 'Vigente';
     return (
         <Badge variant="outline" className={cn(TONE_BADGE_CLASS[tone], className)}>

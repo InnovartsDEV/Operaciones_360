@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     DELIVERY_WINDOW_OUTSIDE_LABEL,
     DELIVERY_WINDOW_STATUS_LABELS,
-    isWasteRequestInProgress,
+    isOrderInProgress,
     type ClientDeliveryWindow,
     type WasteRequest,
     type WasteRequestService,
@@ -45,7 +45,7 @@ export function WasteRequestVehiclesSection({
     const [cancelTarget, setCancelTarget] = useState<WasteRequestService | null>(null);
     const [windowEditTarget, setWindowEditTarget] = useState<ClientDeliveryWindow | null>(null);
     const [windowCancelTarget, setWindowCancelTarget] = useState<ClientDeliveryWindow | null>(null);
-    const editable = canManage && isWasteRequestInProgress(wasteRequest.status);
+    const editable = canManage && isOrderInProgress(wasteRequest);
     const canAdd = editable && wasteRequest.requiresTransport;
     const windows = wasteRequest.deliveryWindows ?? [];
     const windowServiceIds = new Set(

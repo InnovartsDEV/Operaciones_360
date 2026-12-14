@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isWasteRequestInProgress, type WasteRequest, type WasteRequestProgress } from '@repo/shared';
+import { isOrderInProgress, type WasteRequest, type WasteRequestProgress } from '@repo/shared';
 import { AlertTriangle, CheckCircle2, Lock, Scale } from 'lucide-react';
 import { formatDateOnly } from '../../../../lib/date-only';
 import { formatWeightKg } from '../../../../lib/weighing';
@@ -67,7 +67,7 @@ export function WasteRequestProgressSection({
     const progress = wasteRequest.progress;
     if (!progress || !shouldShowWasteRequestProgress(wasteRequest)) return null;
 
-    const inProgress = isWasteRequestInProgress(wasteRequest.status);
+    const inProgress = isOrderInProgress(wasteRequest);
     const known = progress.requestedKg !== null;
     const shortfallWithoutVehicles =
         inProgress && wasteRequest.pendienteDeProgramacion && progress.deliveredKg > 0 && known && !progress.closeSuggested;
@@ -205,7 +205,7 @@ export function WasteRequestProgressInline({ wasteRequest }: { wasteRequest: Was
         progress.percent !== null
             ? `${percentFormatter.format(progress.percent)} % llevado${(progress.overageKg ?? 0) > 0 ? ` · +${formatWeightKg(progress.overageKg ?? 0)}` : ''}`
             : `${formatWeightKg(progress.deliveredKg)} llevados`;
-    const readyToClose = isWasteRequestInProgress(wasteRequest.status) && progress.closeSuggested;
+    const readyToClose = isOrderInProgress(wasteRequest) && progress.closeSuggested;
     return (
         <span className="flex w-full max-w-36 flex-col gap-1">
             {readyToClose && (

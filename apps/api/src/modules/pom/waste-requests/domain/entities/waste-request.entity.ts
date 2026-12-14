@@ -1,4 +1,8 @@
-import type { GeneratorRef, WasteRequestStatus } from '@repo/shared';
+import type {
+  GeneratorRef,
+  OrderWorkflowStateRef,
+  WasteRequestStatus,
+} from '@repo/shared';
 import type {
   WasteRequestChannel,
   WasteRequestPaymentTerms,
@@ -66,6 +70,7 @@ export interface WasteRequest {
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   workflowVersionId: string;
+  workflowState: OrderWorkflowStateRef;
   requesterDocumentTypeId: string;
   requesterDocumentNumber: string;
   requesterRut: string | null;

@@ -1,9 +1,8 @@
-import { formatDateTime } from '@/lib/date-time';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatGeneratorList } from '@/components/waste/generators/generators-api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { NIT_DOCUMENT_TYPE_CODE, CLIENT_CREDIT_STUDY_STATUS_LABEL, type Client, canChangeWasteRequestStatus, canReopenWasteRequest, isWasteRequestInProgress, type CarteraDecision, type Member, type WasteRequest, type WasteRequestStatus, type WasteRequestDocument, quoteTotalWithVat, formatVatRate } from '@repo/shared';
+import { NIT_DOCUMENT_TYPE_CODE, CLIENT_CREDIT_STUDY_STATUS_LABEL, type Client, isOrderClosedCategory, isOrderInProgress, type CarteraDecision, type Member, type WasteRequest, type WasteRequestDocument, quoteTotalWithVat, formatVatRate } from '@repo/shared';
 import { Truck, CheckCircle2, Trash2, CalendarCheck, Eye, Pencil, UserRound, User, Package, Wallet, CalendarClock, MessageSquare, AlertTriangle, History, FileText, type LucideIcon, RefreshCw, Settings2, MoreHorizontal, ShieldCheck, XCircle, DollarSign } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
@@ -35,7 +34,12 @@ import { PagedTabsList } from '../../../../components/PagedTabsList';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../../../components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../../../components/ui/alert-dialog';
 import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
-import { CARTERA_FROZEN_STATUSES, carteraDateTimeFormatter, currencyFormatter } from '../lib/orders-list';
+import { carteraDateTimeFormatter, currencyFormatter } from '../lib/orders-list';
+import { useStageOffers } from '../lib/order-stage';
+import { useOrderTransitions } from '../api/workflow';
+import { OrderStageRail } from './OrderStageRail';
+import { OrderNextStepPanel } from './OrderNextStepPanel';
+import { OrderStageHistory } from './OrderStageHistory';
 import { WasteRequestFlags } from './WasteRequestsTable';
 
 export function WasteRequestDetail({
@@ -51,7 +55,7 @@ export function WasteRequestDetail({
     const quotesEnabled = useHasModule('QUOTES');
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
-    const [statusPreset, setStatusPreset] = useState<WasteRequestStatus | undefined>(undefined);
+    const [statusPreset, setStatusPreset] = useState<string | undefined>(undefined);
     const [showQuoteForm, setShowQuoteForm] = useState(openQuoteOnMount);
     const [quoteReviewing, setQuoteReviewing] = useState(false);
     const [showScheduleForm, setShowScheduleForm] = useState(false);
@@ -63,6 +67,8 @@ export function WasteRequestDetail({
     const [showAssigneeForm, setShowAssigneeForm] = useState(false);
     const [activeDetailTab, setActiveDetailTab] = useState('solicitante');
 
+    const stageOffers = useStageOffers();
+    const transitions = useOrderTransitions(wasteRequestId);
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
         queryFn: () => apiClient.get<WasteRequest>(`/api/orders/${wasteRequestId}`),
@@ -133,7 +139,7 @@ export function WasteRequestDetail({
     const canRefreshCartera =
         !!wasteRequest &&
         wasteRequest.clientSiesaVerified &&
-        !CARTERA_FROZEN_STATUSES.includes(wasteRequest.status) &&
+        !isOrderClosedCategory(wasteRequest.workflowState.category) &&
         can('wasteRequest', 'update');
     const { mutate: refreshCarteraMutate } = refreshCartera;
     useEffect(() => {
@@ -183,22 +189,23 @@ export function WasteRequestDetail({
     }
 
     const isCarteraPending =
-        wasteRequest.status === 'BLOQUEADA' && wasteRequest.carteraHasOverdue === true;
+        stageOffers(wasteRequest, 'CREDIT_APPROVE') && wasteRequest.carteraHasOverdue === true;
     const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
+    const workflowActions = transitions.data?.actions ?? [];
     const canChangeStatus =
         can('wasteRequest', 'update') &&
-        canChangeWasteRequestStatus(wasteRequest.status, { quotesEnabled }) &&
-        (wasteRequest.status !== 'CERRADA' ||
-            (can('wasteRequest', 'reopen') && canReopenWasteRequest(wasteRequest.services)));
+        workflowActions.some((action) => action.allowed && action.missing.length === 0);
     const canRevalidateClient =
-        wasteRequest.status === 'PENDIENTE_CREACION_SIESA' && can('wasteRequest', 'validateClient');
-    const isClientRejected = wasteRequest.status === 'RECHAZADA_CLIENTE';
+        stageOffers(wasteRequest, 'ERP_CLIENT_CREATED') && can('wasteRequest', 'validateClient');
+    const requoteAction = workflowActions.find((action) => action.action === 'REQUOTE');
+    const rejectAction = workflowActions.find((action) => action.action === 'REJECT');
+    const isClientRejected = !!requoteAction;
     const canGenerateQuote =
         quotesEnabled &&
-        wasteRequest.status === 'PENDIENTE_COTIZACION' &&
+        stageOffers(wasteRequest, 'QUOTE_SEND') &&
         can('wasteRequest', 'update');
     const canConfirmScheduling =
-        isWasteRequestInProgress(wasteRequest.status) &&
+        isOrderInProgress(wasteRequest) &&
         wasteRequest.requiresTransport &&
         wasteRequest.pendienteDeProgramacion &&
         can('wasteRequest', 'update');
@@ -220,12 +227,7 @@ export function WasteRequestDetail({
                 <DialogTitle>{wasteRequest.folio}</DialogTitle>
                 <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
                     <div className="flex min-w-0 flex-col items-start gap-1">
-                        <WasteRequestStatusBadge
-                            status={wasteRequest.status}
-                            pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
-                            clientSiesaVerified={wasteRequest.clientSiesaVerified}
-                            carteraCheckFailed={wasteRequest.carteraCheckFailed}
-                        />
+                        <WasteRequestStatusBadge order={wasteRequest} />
                         <WasteRequestFlags
                             wasteRequest={wasteRequest}
                             className="flex flex-col items-start gap-1"
@@ -350,7 +352,7 @@ export function WasteRequestDetail({
                     <WasteRequestStatusForm
                         key={statusPreset ?? 'manual'}
                         wasteRequest={wasteRequest}
-                        initialStatus={statusPreset}
+                        initialAction={statusPreset}
                         onDone={() => setShowStatusForm(false)}
                     />
                 </ResponsiveDialogContent>
@@ -428,6 +430,20 @@ export function WasteRequestDetail({
                 }
             />
 
+            {!editMode && (
+                <div className="flex flex-col gap-3">
+                    <OrderStageRail stage={wasteRequest.workflowState} />
+                    <OrderNextStepPanel
+                        orderId={wasteRequest.id}
+                        canAct={can('wasteRequest', 'update')}
+                        onAction={(action) => {
+                            setStatusPreset(action.action);
+                            setShowStatusForm(true);
+                        }}
+                    />
+                </div>
+            )}
+
             {isClientRejected && (
                 <Alert>
                     <AlertTriangle />
@@ -441,7 +457,7 @@ export function WasteRequestDetail({
                                 <Button
                                     size="sm"
                                     onClick={() => {
-                                        setStatusPreset('PENDIENTE_COTIZACION');
+                                        setStatusPreset(requoteAction?.action);
                                         setShowStatusForm(true);
                                     }}
                                 >
@@ -451,7 +467,7 @@ export function WasteRequestDetail({
                                     size="sm"
                                     variant="outline"
                                     onClick={() => {
-                                        setStatusPreset('RECHAZADA');
+                                        setStatusPreset(rejectAction?.action);
                                         setShowStatusForm(true);
                                     }}
                                 >
@@ -481,8 +497,7 @@ export function WasteRequestDetail({
                         wasteRequest.carteraCheckFailed === true ||
                         !!wasteRequest.carteraCheckedAt;
                     const carteraFailed = wasteRequest.carteraCheckFailed === true;
-                    const showHistorial =
-                        !!wasteRequest.observations || showCartera || !!wasteRequest.statusReason;
+                    const showHistorial = true;
 
                     const detailTabs: { id: string; label: string; icon: LucideIcon; content: ReactNode }[] = [
                         {
@@ -883,7 +898,7 @@ export function WasteRequestDetail({
                                                       )}
                                                       {!carteraFailed &&
                                                           wasteRequest.carteraHasOverdue === true &&
-                                                          wasteRequest.status !== 'BLOQUEADA' && (
+                                                          wasteRequest.workflowState.category !== 'BLOCKED' && (
                                                               <Alert variant="destructive">
                                                                   <AlertTriangle />
                                                                   <AlertDescription>
@@ -909,26 +924,9 @@ export function WasteRequestDetail({
                                                   </DetailSection>
                                               )}
 
-                                              {wasteRequest.statusReason && (
-                                                  <DetailSection title="Último cambio de estado" icon={History}>
-                                                      <DetailRow label="Motivo" value={wasteRequest.statusReason} />
-                                                      <DetailRow
-                                                          label="Usuario"
-                                                          value={wasteRequest.statusChangedByName ?? '—'}
-                                                      />
-                                                      <DetailRow
-                                                          label="Fecha"
-                                                          value={
-                                                              wasteRequest.statusChangedAt
-                                                                  ? formatDateTime(wasteRequest.statusChangedAt, {
-                                                                        dateStyle: 'medium',
-                                                                        timeStyle: 'short',
-                                                                    })
-                                                                  : '—'
-                                                          }
-                                                      />
-                                                  </DetailSection>
-                                              )}
+                                              <DetailSection title="Etapas" icon={History}>
+                                                  <OrderStageHistory orderId={wasteRequest.id} />
+                                              </DetailSection>
                                           </>
                                       ),
                                   },

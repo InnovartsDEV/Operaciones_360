@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { WASTE_REQUEST_DISPLAY_STATUSES, WASTE_REQUEST_STATUS_LABEL, type WasteRequestReportsSummary, type WasteRequestStatus } from '@repo/shared';
+import type { WasteRequestReportsSummary } from '@repo/shared';
+import { useOrderWorkflowStages } from '../api/workflow';
 import { AlertCircle, CheckCircle2, FileText, TrendingUp, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { AppLayout } from '../../../../components/AppLayout';
@@ -8,10 +9,6 @@ import { Skeleton } from '../../../../components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../../../../components/ui/table';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
-
-const STATUS_ORDER = WASTE_REQUEST_DISPLAY_STATUSES.filter(
-    (status): status is WasteRequestStatus => status !== 'PENDIENTE_PROGRAMACION',
-);
 
 function StatCard({
     icon: Icon,
@@ -41,6 +38,8 @@ export function ReportsPage() {
         queryFn: () =>
             apiClient.get<WasteRequestReportsSummary>('/api/orders/reports/summary'),
     });
+    const stages = useOrderWorkflowStages();
+    const byStatus: Record<string, number | undefined> = data?.byStatus ?? {};
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Reportes' }]}>
@@ -104,14 +103,14 @@ export function ReportsPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {STATUS_ORDER.filter((status) => (data.byStatus[status] ?? 0) > 0).map(
-                                            (status) => (
-                                                <TableRow key={status}>
-                                                    <TableCell>{WASTE_REQUEST_STATUS_LABEL[status]}</TableCell>
-                                                    <TableCell className="text-right">{data.byStatus[status]}</TableCell>
+                                        {(stages.data?.states ?? [])
+                                            .filter((stage) => (byStatus[stage.code] ?? 0) > 0)
+                                            .map((stage) => (
+                                                <TableRow key={stage.code}>
+                                                    <TableCell>{stage.name}</TableCell>
+                                                    <TableCell className="text-right">{byStatus[stage.code]}</TableCell>
                                                 </TableRow>
-                                            ),
-                                        )}
+                                            ))}
                                     </TableBody>
                                 </Table>
                             </CardContent>

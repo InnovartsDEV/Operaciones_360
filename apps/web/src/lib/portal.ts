@@ -1,4 +1,4 @@
-import type { OrganizationBranding, WasteRequest } from '@repo/shared';
+import { isOrderClosedCategory, type OrganizationBranding, type WasteRequest } from '@repo/shared';
 
 export const portalCurrency = new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -51,11 +51,11 @@ export function wasteSummary(
 }
 
 export function needsClientResponse(wasteRequest: WasteRequest): boolean {
-    return wasteRequest.status === 'COTIZADA';
+    return wasteRequest.workflowState.category === 'QUOTED';
 }
 
 export function isOpenRequest(wasteRequest: WasteRequest): boolean {
-    return wasteRequest.status !== 'CERRADA' && wasteRequest.status !== 'RECHAZADA';
+    return !isOrderClosedCategory(wasteRequest.workflowState.category);
 }
 
 export function requestsSummaryLine(requests: WasteRequest[]): string {

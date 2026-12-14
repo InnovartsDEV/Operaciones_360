@@ -4,6 +4,11 @@ import type { TarifasResiduoService } from '../../../tms/tariffs/application/tar
 import type { TarifasVehiculoService } from '../../../tms/tariffs/application/tarifas-vehiculo.service';
 import type { CarteraCheckPort } from '../domain/ports/cartera-check.port';
 import { WasteRequestsService } from './waste-requests.service';
+import {
+  templateManualOption,
+  templateOffers,
+  withTemplateStage,
+} from '../../order-workflow/testing/template-workflow';
 
 jest.mock('../../../../lib/role-permissions', () => ({
   getEffectiveRoles: jest.fn(),
@@ -115,7 +120,7 @@ function buildCartera(
     checkFailed: false,
   },
 ) {
-  const base = {
+  const base = withTemplateStage({
     id: 'wr-1',
     organizationId: 'org-1',
     clientId: 'client-1',
@@ -129,7 +134,7 @@ function buildCartera(
     carteraCheckedAt: CHECKED_AT,
     updatedAt: UPDATED_AT,
     ...overrides,
-  };
+  });
   const wasteRequestRepository = {
     findById: jest.fn().mockResolvedValue(base),
     updateCartera: jest.fn().mockResolvedValue(base),
@@ -171,7 +176,7 @@ function buildCartera(
     } as never,
     {} as never,
     {} as never,
-    {} as never,
+    TRANSITIONS as never,
   );
   return {
     service,
@@ -301,7 +306,7 @@ function buildClosing(
   status = 'EN_EJECUCION',
   overrides: Record<string, unknown> = {},
 ) {
-  const base = {
+  const base = withTemplateStage({
     id: 'wr-1',
     organizationId: 'org-1',
     folio: 'SOL-0001',
@@ -313,7 +318,7 @@ function buildClosing(
     pendienteDeProgramacion: false,
     services,
     ...overrides,
-  };
+  });
   const wasteRequestRepository = {
     findById: jest.fn().mockResolvedValue(base),
     updateStatus: jest
@@ -362,6 +367,8 @@ function buildClosing(
 }
 
 const TRANSITIONS = {
+  offers: templateOffers,
+  manualOption: templateManualOption,
   resolve: jest.fn((input: { action?: string }) =>
     Promise.resolve({
       action: input.action ?? 'CLOSE',

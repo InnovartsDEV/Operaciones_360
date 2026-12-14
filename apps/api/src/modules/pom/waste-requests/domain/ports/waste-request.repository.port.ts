@@ -6,7 +6,6 @@ import type {
   CreateWasteRequest,
   UpdateWasteRequest,
   WasteRequestDeliveryInput,
-  WasteRequestDisplayStatus,
 } from '@repo/shared';
 import type { WasteRequest } from '../entities/waste-request.entity';
 
@@ -15,7 +14,7 @@ export const WASTE_REQUEST_REPOSITORY = Symbol('WASTE_REQUEST_REPOSITORY');
 export type WasteRequestClientStatus = 'NEW' | 'EXISTING';
 
 export type WasteRequestListQuery = {
-  status?: WasteRequestDisplayStatus;
+  status?: string;
   search?: string;
   clientId?: string;
   treatmentId?: string;

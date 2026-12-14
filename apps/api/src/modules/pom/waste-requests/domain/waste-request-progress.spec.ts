@@ -45,7 +45,8 @@ function decision(
   overrides: Partial<ProgressDecisionInput> = {},
 ): ProgressDecisionInput {
   return {
-    status: 'PROGRAMADA',
+    category: 'SCHEDULED',
+    offersStartExecution: true,
     pendienteDeProgramacion: false,
     progress: { requestedKg: 10000, overageKg: 0, closeSuggested: false },
     hasFinalizedTrip: true,
@@ -179,30 +180,34 @@ describe('computeProgress', () => {
 
 describe('decideProgressActions', () => {
   it('moves PROGRAMADA to EN_EJECUCION after the first finalized trip', () => {
-    expect(decideProgressActions(decision()).nextStatus).toBe('EN_EJECUCION');
+    expect(decideProgressActions(decision()).startExecution).toBe(true);
   });
 
   it('keeps PROGRAMADA while no trip is finalized', () => {
     expect(
-      decideProgressActions(decision({ hasFinalizedTrip: false })).nextStatus,
-    ).toBeNull();
+      decideProgressActions(decision({ hasFinalizedTrip: false }))
+        .startExecution,
+    ).toBe(false);
   });
 
   it('does not change status when already EN_EJECUCION', () => {
     expect(
-      decideProgressActions(decision({ status: 'EN_EJECUCION' })).nextStatus,
-    ).toBeNull();
+      decideProgressActions(
+        decision({ category: 'IN_PROGRESS', offersStartExecution: false }),
+      ).startExecution,
+    ).toBe(false);
   });
 
   it('never closes the request', () => {
     const result = decideProgressActions(
       decision({
-        status: 'EN_EJECUCION',
+        category: 'IN_PROGRESS',
+        offersStartExecution: false,
         pendingServices: 0,
         progress: { requestedKg: 10000, overageKg: 0, closeSuggested: true },
       }),
     );
-    expect(result.nextStatus).toBeNull();
+    expect(result.startExecution).toBe(false);
     expect(result.pendienteDeProgramacion).toBe(false);
     expect(result.notify).toEqual(['CLOSE_SUGGESTED']);
   });
@@ -229,7 +234,11 @@ describe('decideProgressActions', () => {
 
   it('flags shortfall when every vehicle was weighed below the threshold', () => {
     const result = decideProgressActions(
-      decision({ status: 'EN_EJECUCION', pendingServices: 0 }),
+      decision({
+        category: 'IN_PROGRESS',
+        offersStartExecution: false,
+        pendingServices: 0,
+      }),
     );
     expect(result.pendienteDeProgramacion).toBe(true);
     expect(result.notify).toEqual(['SHORTFALL']);
@@ -238,7 +247,8 @@ describe('decideProgressActions', () => {
   it('keeps shortfall pending without notifying twice', () => {
     const result = decideProgressActions(
       decision({
-        status: 'EN_EJECUCION',
+        category: 'IN_PROGRESS',
+        offersStartExecution: false,
         pendingServices: 0,
         notified: { closeSuggested: false, overage: false, shortfall: true },
       }),
@@ -249,7 +259,11 @@ describe('decideProgressActions', () => {
 
   it('does not flag shortfall while vehicles are still pending', () => {
     const result = decideProgressActions(
-      decision({ status: 'EN_EJECUCION', pendingServices: 1 }),
+      decision({
+        category: 'IN_PROGRESS',
+        offersStartExecution: false,
+        pendingServices: 1,
+      }),
     );
     expect(result.pendienteDeProgramacion).toBe(false);
     expect(result.notify).toEqual([]);
@@ -270,7 +284,8 @@ describe('decideProgressActions', () => {
   it('notifies ALL_WEIGHED when requested kg is unknown', () => {
     const result = decideProgressActions(
       decision({
-        status: 'EN_EJECUCION',
+        category: 'IN_PROGRESS',
+        offersStartExecution: false,
         pendingServices: 0,
         progress: { requestedKg: null, overageKg: null, closeSuggested: false },
       }),
@@ -282,14 +297,15 @@ describe('decideProgressActions', () => {
   it('does nothing for requests that are not in progress', () => {
     const result = decideProgressActions(
       decision({
-        status: 'CERRADA',
+        category: 'COMPLETED',
+        offersStartExecution: false,
         pendienteDeProgramacion: false,
         pendingServices: 0,
         progress: { requestedKg: 10000, overageKg: 500, closeSuggested: true },
       }),
     );
     expect(result).toEqual({
-      nextStatus: null,
+      startExecution: false,
       pendienteDeProgramacion: false,
       notify: [],
     });

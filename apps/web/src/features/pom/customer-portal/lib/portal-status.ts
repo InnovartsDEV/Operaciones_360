@@ -4,8 +4,8 @@ import type {
     QuoteAuthorizationDocuments,
     WasteRequest,
     WasteRequestDocument,
-    WasteRequestStatus,
 } from '@repo/shared';
+import { isOrderInProgress } from '@repo/shared';
 import { AlarmClock, AlertTriangle, CheckCircle2, Clock, FileText, Truck, XCircle } from 'lucide-react';
 import { formatWeightKg } from '../../../../lib/weighing';
 import { WASTE_PORTAL_TERMS, type PortalTerms } from './portal-terms';
@@ -62,7 +62,7 @@ export function statusPresentation(
     if (
         !wasteRequest.requiresTransport &&
         (wasteRequest.deliveryWindows?.length ?? 0) > 0 &&
-        (wasteRequest.status === 'PROGRAMADA' || wasteRequest.status === 'EN_EJECUCION') &&
+        isOrderInProgress(wasteRequest) &&
         wasteRequest.pendienteDeProgramacion
     ) {
         const progress = wasteRequest.progress;
@@ -77,7 +77,7 @@ export function statusPresentation(
         };
     }
 
-    if (wasteRequest.status === 'EN_EJECUCION' && wasteRequest.pendienteDeProgramacion) {
+    if (wasteRequest.workflowState.category === 'IN_PROGRESS' && wasteRequest.pendienteDeProgramacion) {
         return {
             icon: Clock,
             heading: 'Estamos programando la siguiente recolección',
@@ -86,7 +86,7 @@ export function statusPresentation(
         };
     }
 
-    if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
+    if (wasteRequest.workflowState.category === 'SCHEDULED' && wasteRequest.pendienteDeProgramacion) {
         return {
             icon: Clock,
             heading: 'Estamos programando tu recolección',
@@ -97,7 +97,7 @@ export function statusPresentation(
         };
     }
 
-    const map: Record<WasteRequestStatus, StatusPresentation> = {
+    const map: Partial<Record<string, StatusPresentation>> = {
         PENDIENTE: {
             icon: Clock,
             heading: 'Solicitud recibida',
@@ -169,5 +169,13 @@ export function statusPresentation(
             tone: 'destructive',
         },
     };
-    return map[wasteRequest.status];
+    const stage = wasteRequest.workflowState;
+    return (
+        map[stage.code] ?? {
+            icon: stage.category === 'CANCELLED' ? XCircle : Clock,
+            heading: stage.clientName ?? stage.name,
+            description: wasteRequest.statusReason ?? 'Te avisaremos cuando tu solicitud avance.',
+            tone: stage.category === 'CANCELLED' ? 'destructive' : 'neutral',
+        }
+    );
 }

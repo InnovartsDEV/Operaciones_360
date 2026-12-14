@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { WasteRequestStatus } from '@repo/shared';
+import {
+  wasteRequestStatusSchema,
+  type WasteRequestStatus,
+} from '@repo/shared';
 import type {
   AiTool,
   AiToolCollection,
@@ -10,18 +13,7 @@ import { WasteRequestCatalogsService } from '../../../../pom/waste-requests/appl
 import { WasteTypesService } from '../../../../tms/waste-types/application/waste-types.service';
 import { PermissionGate } from './permission-gate';
 
-const WASTE_REQUEST_STATUSES = [
-  'PENDIENTE',
-  'BLOQUEADA',
-  'PENDIENTE_COTIZACION',
-  'COTIZADA',
-  'PROGRAMADA',
-  'EN_EJECUCION',
-  'PENDIENTE_CREACION_SIESA',
-  'RECHAZADA_CLIENTE',
-  'CERRADA',
-  'RECHAZADA',
-];
+const WASTE_REQUEST_STATUSES = [...wasteRequestStatusSchema.options];
 
 const CSV_PREVIEW_LIMIT = 8000;
 

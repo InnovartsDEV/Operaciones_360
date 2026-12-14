@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-    WASTE_REQUEST_DISPLAY_STATUSES,
-    WASTE_REQUEST_DISPLAY_STATUS_LABEL,
-    resolveWasteRequestDisplayStatus,
+    ORDER_STAGE_CATEGORY_ORDER,
+    orderStageDisplay,
+    type OrderStageDisplay,
     type WasteRequest,
     type WasteRequestContractType,
-    type WasteRequestDisplayStatus,
 } from '@repo/shared';
 import { Eye, FileText, Search } from 'lucide-react';
 import { portalShortDate } from '../../../../lib/portal';
@@ -31,9 +30,7 @@ import {
 import { PortalRequestDocumentsDialog } from './PortalRequestDocumentsDialog';
 import { usePortalTerms } from '../lib/portal-terms';
 
-type PortalStatusFilter = WasteRequestDisplayStatus | 'TODAS';
-
-const PORTAL_FILTER_STATUSES = WASTE_REQUEST_DISPLAY_STATUSES;
+type PortalStatusFilter = string;
 
 const CONTRACT_TYPE_LABEL: Record<WasteRequestContractType, string> = {
     PUBLIC: 'Público',
@@ -41,11 +38,12 @@ const CONTRACT_TYPE_LABEL: Record<WasteRequestContractType, string> = {
     MIXTO: 'Mixto',
 };
 
-function portalDisplayStatus(wasteRequest: WasteRequest): WasteRequestDisplayStatus {
-    return resolveWasteRequestDisplayStatus({
-        status: wasteRequest.status,
-        pendienteDeProgramacion: wasteRequest.pendienteDeProgramacion,
-    });
+function portalDisplay(wasteRequest: WasteRequest): OrderStageDisplay {
+    return orderStageDisplay(wasteRequest, { audience: 'client' });
+}
+
+function portalDisplayStatus(wasteRequest: WasteRequest): string {
+    return portalDisplay(wasteRequest).key;
 }
 
 function normalize(value: string) {
@@ -64,7 +62,7 @@ function searchableText(wasteRequest: WasteRequest): string {
             wasteRequest.requesterDocumentNumber,
             wasteRequest.requesterDocumentType?.name ?? '',
             wasteRequest.requesterRut ?? '',
-            WASTE_REQUEST_DISPLAY_STATUS_LABEL[portalDisplayStatus(wasteRequest)],
+            portalDisplay(wasteRequest).label,
             wasteRequest.contractType ? CONTRACT_TYPE_LABEL[wasteRequest.contractType] : '',
             ...items,
         ].join(' '),
@@ -101,12 +99,24 @@ export function PortalRequestsTable({ requests }: { requests: WasteRequest[] }) 
     const [documentsRequest, setDocumentsRequest] = useState<WasteRequest | null>(null);
 
     const countByStatus = useMemo(() => {
-        const counts = new Map<WasteRequestDisplayStatus, number>();
+        const counts = new Map<string, number>();
         for (const wasteRequest of requests) {
             const status = portalDisplayStatus(wasteRequest);
             counts.set(status, (counts.get(status) ?? 0) + 1);
         }
         return counts;
+    }, [requests]);
+
+    const filterOptions = useMemo(() => {
+        const options = new Map<string, { display: OrderStageDisplay; rank: number }>();
+        for (const wasteRequest of requests) {
+            const display = portalDisplay(wasteRequest);
+            const rank =
+                ORDER_STAGE_CATEGORY_ORDER.indexOf(wasteRequest.workflowState.category) * 2 +
+                (display.key === wasteRequest.workflowState.code ? 1 : 0);
+            if (!options.has(display.key)) options.set(display.key, { display, rank });
+        }
+        return [...options.values()].sort((a, b) => a.rank - b.rank).map((option) => option.display);
     }, [requests]);
 
     const visibleRequests = useMemo(() => {
@@ -168,15 +178,11 @@ export function PortalRequestsTable({ requests }: { requests: WasteRequest[] }) 
             {
                 id: 'status',
                 header: 'Estado',
-                accessorFn: (wasteRequest) =>
-                    WASTE_REQUEST_DISPLAY_STATUS_LABEL[portalDisplayStatus(wasteRequest)],
+                accessorFn: (wasteRequest) => portalDisplay(wasteRequest).label,
                 meta: { mobileLabel: 'Estado' },
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-1">
-                        <WasteRequestStatusBadge
-                            status={row.original.status}
-                            pendienteDeProgramacion={row.original.pendienteDeProgramacion}
-                        />
+                        <WasteRequestStatusBadge order={row.original} audience="client" />
                         <WasteRequestOverdueBadge overdue={row.original.overdue} requiresTransport={row.original.requiresTransport} />
                     </div>
                 ),
@@ -295,10 +301,9 @@ export function PortalRequestsTable({ requests }: { requests: WasteRequest[] }) 
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="TODAS">Todas · {requests.length}</SelectItem>
-                                {PORTAL_FILTER_STATUSES.map((status) => (
-                                    <SelectItem key={status} value={status}>
-                                        {WASTE_REQUEST_DISPLAY_STATUS_LABEL[status]} ·{' '}
-                                        {countByStatus.get(status) ?? 0}
+                                {filterOptions.map((option) => (
+                                    <SelectItem key={option.key} value={option.key}>
+                                        {option.label} · {countByStatus.get(option.key) ?? 0}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

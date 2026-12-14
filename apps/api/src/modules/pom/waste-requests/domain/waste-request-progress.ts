@@ -1,8 +1,8 @@
 import {
-  isWasteRequestInProgress,
+  isOrderInProgressCategory,
   type WasteRequestProgress,
   type WasteRequestProgressNotice,
-  type WasteRequestStatus,
+  type WorkflowStateCategory,
 } from '@repo/shared';
 
 export type ProgressItemInput = {
@@ -24,7 +24,8 @@ export type ProgressEntryInput = {
 export type ComputedProgress = Omit<WasteRequestProgress, 'updatedAt'>;
 
 export type ProgressDecisionInput = {
-  status: WasteRequestStatus;
+  category: WorkflowStateCategory;
+  offersStartExecution: boolean;
   pendienteDeProgramacion: boolean;
   progress: Pick<
     ComputedProgress,
@@ -42,7 +43,7 @@ export type ProgressDecisionInput = {
 };
 
 export type ProgressDecision = {
-  nextStatus: 'EN_EJECUCION' | null;
+  startExecution: boolean;
   pendienteDeProgramacion: boolean;
   notify: WasteRequestProgressNotice[];
 };
@@ -193,9 +194,9 @@ export function progressFromTotals(input: {
 export function decideProgressActions(
   input: ProgressDecisionInput,
 ): ProgressDecision {
-  if (!isWasteRequestInProgress(input.status)) {
+  if (!isOrderInProgressCategory(input.category)) {
     return {
-      nextStatus: null,
+      startExecution: false,
       pendienteDeProgramacion: input.pendienteDeProgramacion,
       notify: [],
     };
@@ -225,10 +226,7 @@ export function decideProgressActions(
   }
 
   return {
-    nextStatus:
-      input.status === 'PROGRAMADA' && input.hasFinalizedTrip
-        ? 'EN_EJECUCION'
-        : null,
+    startExecution: input.offersStartExecution && input.hasFinalizedTrip,
     pendienteDeProgramacion,
     notify,
   };

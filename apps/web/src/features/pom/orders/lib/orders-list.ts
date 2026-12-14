@@ -1,23 +1,25 @@
 import type { VisibilityState } from '@tanstack/react-table';
-import { WASTE_REQUEST_DISPLAY_STATUSES, WASTE_REQUEST_DISPLAY_STATUS_LABEL, type WasteRequestDisplayStatus, type WasteRequest } from '@repo/shared';
+import { orderDisplayStages, type OrderStageDisplay, type OrderWorkflowStages, type WasteRequest } from '@repo/shared';
 
 export type WasteRequestsSearch = {
     solicitud?: string;
     cotizar?: boolean;
 };
 
-export const STATUS_COLUMNS: WasteRequestDisplayStatus[] = WASTE_REQUEST_DISPLAY_STATUSES;
+export function statusColumns(stages: OrderWorkflowStages | undefined): OrderStageDisplay[] {
+    return stages ? orderDisplayStages(stages.states) : [];
+}
 
-const DEFAULT_HIDDEN_STATUSES: WasteRequestDisplayStatus[] = ['BLOQUEADA', 'CERRADA', 'RECHAZADA'];
+const DEFAULT_HIDDEN_STATUSES = ['BLOQUEADA', 'CERRADA', 'RECHAZADA'];
 
 export const HIDDEN_COLUMNS_STORAGE_KEY = 'waste-requests-kanban-hidden-columns';
 
-export function loadHiddenColumns(): Set<WasteRequestDisplayStatus> {
+export function loadHiddenColumns(): Set<string> {
     try {
         const raw = localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
         if (!raw) return new Set(DEFAULT_HIDDEN_STATUSES);
-        const parsed = JSON.parse(raw) as WasteRequestDisplayStatus[];
-        return new Set(parsed.filter((s) => STATUS_COLUMNS.includes(s)));
+        const parsed = JSON.parse(raw) as unknown;
+        return new Set(Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []);
     } catch {
         return new Set(DEFAULT_HIDDEN_STATUSES);
     }
@@ -38,19 +40,16 @@ const BOARD_LIMIT = 500;
 
 export const STATUS_FILTER_ALL = '__ALL__';
 
-export type StatusFilterValue = WasteRequestDisplayStatus | typeof STATUS_FILTER_ALL;
+export type StatusFilterValue = string;
 
-export const STATUS_FILTER_OPTIONS: { label: string; value: StatusFilterValue }[] = [
-    { label: 'Todos los estados', value: STATUS_FILTER_ALL },
-    ...STATUS_COLUMNS.map((status) => ({
-        label: WASTE_REQUEST_DISPLAY_STATUS_LABEL[status],
-        value: status as StatusFilterValue,
-    })),
-];
+export function statusFilterOptions(columns: OrderStageDisplay[]): { label: string; value: StatusFilterValue }[] {
+    return [
+        { label: 'Todos los estados', value: STATUS_FILTER_ALL },
+        ...columns.map((column) => ({ label: column.label, value: column.key })),
+    ];
+}
 
 export const FILTER_ALL = '__ALL__';
-
-export const CARTERA_FROZEN_STATUSES: WasteRequest['status'][] = ['CERRADA', 'RECHAZADA'];
 
 export const carteraDateTimeFormatter = new Intl.DateTimeFormat('es-CO', {
     timeZone: 'America/Bogota',

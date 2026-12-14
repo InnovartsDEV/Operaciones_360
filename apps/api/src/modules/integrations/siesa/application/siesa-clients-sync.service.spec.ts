@@ -291,7 +291,9 @@ describe('SiesaClientsSyncService', () => {
     expect(where).toEqual(
       expect.objectContaining({
         organizationId: 'org-1',
-        status: 'PENDIENTE_CREACION_SIESA',
+        workflowState: {
+          outgoing: { some: { action: 'ERP_CLIENT_CREATED' } },
+        },
         clientId: { in: ['client-1'] },
       }),
     );

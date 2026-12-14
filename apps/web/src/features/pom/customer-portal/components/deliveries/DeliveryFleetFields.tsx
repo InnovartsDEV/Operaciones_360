@@ -77,7 +77,7 @@ export function ReferenceSelect({
     idPrefix,
     error,
 }: {
-    references: Pick<ClientDeliveryReference, 'wasteRequestId' | 'folio' | 'status' | 'contractStartDate' | 'contractEndDate'>[];
+    references: Pick<ClientDeliveryReference, 'wasteRequestId' | 'folio' | 'status' | 'workflowState' | 'contractStartDate' | 'contractEndDate'>[];
     value: string;
     onChange: (value: string) => void;
     idPrefix: string;
@@ -97,7 +97,7 @@ export function ReferenceSelect({
                     {references.map((reference) => (
                         <SelectItem key={reference.wasteRequestId} value={reference.wasteRequestId}>
                             <span className="font-medium">{reference.folio}</span>
-                            <WasteRequestStatusBadge status={reference.status} />
+                            <WasteRequestStatusBadge order={reference} audience="client" />
                             <ContractValidityBadge endDate={reference.contractEndDate} />
                         </SelectItem>
                     ))}

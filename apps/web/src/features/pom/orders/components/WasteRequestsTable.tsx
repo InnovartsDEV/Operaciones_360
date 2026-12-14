@@ -2,9 +2,11 @@ import { formatDate } from '@/lib/date-time';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ColumnDef, RowSelectionState, VisibilityState } from '@tanstack/react-table';
-import { scheduledVehicleCount, canChangeWasteRequestStatus, canReopenWasteRequest, isWasteRequestInProgress, type WasteRequest } from '@repo/shared';
+import { scheduledVehicleCount, isOrderInProgress, type WasteRequest } from '@repo/shared';
+import { useOrderWorkflowStages } from '../api/workflow';
+import { usePermissionString } from './OrderNextStepPanel';
 import { CheckCircle2, Columns3, CalendarCheck, Eye, Pencil, UserRound, ListChecks } from 'lucide-react';
-import { useHasModule, usePermissions } from '../../../../lib/permissions';
+import { usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { DataTable } from '../../../../components/data-table';
 import { TruncatedText } from '../../../../components/truncated-text';
@@ -45,7 +47,8 @@ export function WasteRequestsTable({
     emptyMessage: string;
 }) {
     const { can, role, memberId } = usePermissions();
-    const quotesEnabled = useHasModule('QUOTES');
+    const { data: workflowStages } = useOrderWorkflowStages();
+    const hasPermission = usePermissionString();
     const terms = useBusinessTerms();
     const navigate = useNavigate();
     const [selectionMode, setSelectionMode] = useState(false);
@@ -72,11 +75,12 @@ export function WasteRequestsTable({
 
     const canChangeStatus = (wr: WasteRequest) =>
         can('wasteRequest', 'update') &&
-        canChangeWasteRequestStatus(wr.status, { quotesEnabled }) &&
-        (wr.status !== 'CERRADA' || (can('wasteRequest', 'reopen') && canReopenWasteRequest(wr.services)));
+        (workflowStages?.states.find((state) => state.code === wr.workflowState.code)?.manualExits ?? []).some(
+            (exit) => hasPermission(exit.permission),
+        );
 
     const canConfirmScheduling = (wr: WasteRequest) =>
-        isWasteRequestInProgress(wr.status) &&
+        isOrderInProgress(wr) &&
         wr.requiresTransport &&
         wr.pendienteDeProgramacion &&
         can('wasteRequest', 'update');
@@ -160,12 +164,7 @@ export function WasteRequestsTable({
                 header: 'Estado',
                 cell: ({ row }) => (
                     <div className="flex flex-wrap items-center gap-1">
-                        <WasteRequestStatusBadge
-                            status={row.original.status}
-                            pendienteDeProgramacion={row.original.pendienteDeProgramacion}
-                            clientSiesaVerified={row.original.clientSiesaVerified}
-                            carteraCheckFailed={row.original.carteraCheckFailed}
-                        />
+                        <WasteRequestStatusBadge order={row.original} />
                         <WasteRequestOverdueBadge overdue={row.original.overdue} requiresTransport={row.original.requiresTransport} />
                         <WasteRequestProgressInline wasteRequest={row.original} />
                     </div>
@@ -299,6 +298,7 @@ export function WasteRequestsTable({
         onChangeStatus,
         onSchedule,
         navigate,
+        workflowStages,
     ]);
 
     const canBulkAssign = can('wasteRequest', 'assignMember');

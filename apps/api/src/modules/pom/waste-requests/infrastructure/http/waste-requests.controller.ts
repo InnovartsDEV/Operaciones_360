@@ -20,7 +20,6 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import type { WasteRequestDisplayStatus } from '@repo/shared';
 import type { Response } from 'express';
 import { Audited } from '../../../../core/audit/infrastructure/http/audited.decorator';
 import { ApiResponseDto } from '../../../../../common/res/response';
@@ -185,7 +184,7 @@ export class WasteRequestsController {
   @Get()
   findAll(
     @Session() session: UserSession,
-    @Query('status') status?: WasteRequestDisplayStatus,
+    @Query('status') status?: string,
     @Query('search') search?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
@@ -262,7 +261,7 @@ export class WasteRequestsController {
   async exportCsv(
     @Session() session: UserSession,
     @Res({ passthrough: true }) res: Response,
-    @Query('status') status?: WasteRequestDisplayStatus,
+    @Query('status') status?: string,
     @Query('search') search?: string,
   ) {
     const csv = await this.wasteRequestsService.exportCsv(
@@ -275,6 +274,14 @@ export class WasteRequestsController {
       'Content-Disposition': `attachment; filename="solicitudes-${Date.now()}.csv"`,
     });
     return csv;
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
+  @Get('workflow')
+  workflowStages(@Session() session: UserSession) {
+    return this.wasteRequestsService.workflowStages(
+      session.session.activeOrganizationId!,
+    );
   }
 
   @MemberHasPermission({ permissions: { reports: ['read'] } })
@@ -611,6 +618,15 @@ export class WasteRequestsController {
       session.session.activeOrganizationId!,
       dto.reason,
       session.user.id,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
+  @Get(':id/history')
+  statusHistory(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.statusHistory(
+      id,
+      session.session.activeOrganizationId!,
     );
   }
 

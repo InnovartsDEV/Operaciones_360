@@ -4,18 +4,18 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import {
   CLIENT_DELIVERY_NO_CONTRACT_MESSAGE,
+  ORDER_CONTRACTED_CATEGORIES,
   WASTE_REQUEST_CATALOG_CODES,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 
-export const ELIGIBLE_REFERENCE_STATUSES = [
-  'PROGRAMADA',
-  'EN_EJECUCION',
-  'CERRADA',
-] as const;
+export const ELIGIBLE_REFERENCE_ORDERS: Prisma.OrderWhereInput = {
+  workflowState: { category: { in: [...ORDER_CONTRACTED_CATEGORIES] } },
+};
 
 export type EligibleRequest = {
   id: string;
@@ -79,7 +79,7 @@ export class DeliveryEligibilityService {
         clientId,
         deletedAt: null,
         requiresTransport: false,
-        status: { in: [...ELIGIBLE_REFERENCE_STATUSES] },
+        ...ELIGIBLE_REFERENCE_ORDERS,
       },
       select: {
         id: true,

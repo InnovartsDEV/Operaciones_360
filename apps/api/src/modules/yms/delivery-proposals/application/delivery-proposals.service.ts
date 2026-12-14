@@ -104,7 +104,16 @@ export class DeliveryProposalsService {
     return {
       ...dto,
       current: await this.currentOf(row),
-      awaitingSiesa: row.wasteRequest.status === 'PENDIENTE_CREACION_SIESA',
+      awaitingSiesa:
+        (await this.prisma.order.count({
+          where: {
+            id: row.wasteRequestId,
+            organizationId,
+            workflowState: {
+              outgoing: { some: { action: 'ERP_CLIENT_CREATED' } },
+            },
+          },
+        })) > 0,
     };
   }
 

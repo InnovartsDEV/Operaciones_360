@@ -1,5 +1,6 @@
 import type { ScheduledServiceStatus } from '../entities/fixed-route';
-import type { WasteRequestStatus } from '../entities/waste-request';
+import type { WorkflowStateCategory } from '../workflow/definition';
+import { isOrderInProgressCategory } from '../workflow/order-stage';
 
 const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,7 +15,7 @@ export type WasteRequestOverdueService = {
 };
 
 export type WasteRequestOverdueCandidate = {
-    status: WasteRequestStatus;
+    category: WorkflowStateCategory;
     services: readonly WasteRequestOverdueService[];
 };
 
@@ -54,7 +55,7 @@ export function isWasteRequestServiceOverdue(service: WasteRequestOverdueService
 }
 
 export function isWasteRequestOverdue(candidate: WasteRequestOverdueCandidate, now: Date): boolean {
-    if (candidate.status !== 'PROGRAMADA' && candidate.status !== 'EN_EJECUCION') return false;
+    if (!isOrderInProgressCategory(candidate.category)) return false;
     return candidate.services.some((service) => isWasteRequestServiceOverdue(service, now));
 }
 

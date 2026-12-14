@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { ORDER_CONTRACTED_CATEGORIES } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import type {
   ClientContractCoveragePort,
   ContractWindow,
 } from '../../../tms/domain/ports/client-contract-coverage.port';
-
-const CONTRACT_STATUSES = ['PROGRAMADA', 'EN_EJECUCION', 'CERRADA'] as const;
 
 @Injectable()
 export class ClientContractCoverageAdapter implements ClientContractCoveragePort {
@@ -23,7 +22,9 @@ export class ClientContractCoverageAdapter implements ClientContractCoveragePort
         organizationId,
         clientId: { in: ids },
         deletedAt: null,
-        status: { in: [...CONTRACT_STATUSES] },
+        workflowState: {
+          category: { in: [...ORDER_CONTRACTED_CATEGORIES] },
+        },
         contract: {
           is: {
             contractStartDate: { not: null },
