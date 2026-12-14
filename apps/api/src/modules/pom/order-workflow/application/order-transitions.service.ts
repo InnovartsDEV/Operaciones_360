@@ -208,6 +208,7 @@ export class OrderTransitions {
         trigger: outcome.transition.trigger,
         requirementsSnapshot: requirementsSnapshot(definition, input.from, ctx),
         effect: orderStatusEffect(outcome.target.category, outcome.action),
+        effects: outcome.transition.effects ?? [],
       },
     };
   }

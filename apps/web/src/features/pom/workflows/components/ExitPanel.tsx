@@ -14,6 +14,7 @@ import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { TRIGGER_LABEL } from '../lib/labels';
+import { EmailEffectEditor } from './EmailEffectEditor';
 
 const CUSTOM = '__propia__';
 const NONE = '__ninguno__';
@@ -39,6 +40,7 @@ export function ExitPanel({
     const origin = definition.states.find((state) => state.code === transition.from);
     const conditions = transition.when ?? [];
     const triggers: readonly WorkflowTrigger[] = spec ? spec.triggers : ['MANUAL'];
+    const canMail = transition.trigger === 'MANUAL' && transition.from !== null && !spec?.dedicated;
 
     function pickAction(value: string) {
         if (value === CUSTOM) {
@@ -283,6 +285,22 @@ export function ExitPanel({
                     </Button>
                 )}
             </div>
+            {(canMail || (transition.effects?.length ?? 0) > 0) && (
+                <EmailEffectEditor
+                    effects={transition.effects ?? []}
+                    roles={catalog.roles}
+                    readOnly={readOnly}
+                    exitLabel={transition.label}
+                    fromName={origin?.name ?? ''}
+                    toName={definition.states.find((state) => state.code === transition.to)?.name ?? transition.to}
+                    onChange={(effects) => set({ effects })}
+                />
+            )}
+            {!canMail && spec?.dedicated && (
+                <p className="text-xs text-muted-foreground">
+                    Esta acción tiene su propia pantalla y sus correos ya los manda el sistema.
+                </p>
+            )}
             {!readOnly && (
                 <Button type="button" variant="outline" className="self-start text-destructive" onClick={onDelete}>
                     <Trash2 />

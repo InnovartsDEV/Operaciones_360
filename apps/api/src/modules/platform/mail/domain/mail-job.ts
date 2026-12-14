@@ -15,6 +15,7 @@ import type {
   WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
   WasteRequestProgressNoticeDetails,
+  WorkflowNoticeDetails,
 } from './ports/mail.port';
 
 export type { MailJobContext } from './ports/mail.port';
@@ -105,6 +106,11 @@ export type MailJobPayload =
       type: 'sendCollectionRecordedEmail';
       to: string;
       details: CollectionRecordedDetails;
+    }
+  | {
+      type: 'sendWorkflowNotice';
+      to: string[];
+      details: WorkflowNoticeDetails;
     };
 
 export const MAIL_QUEUE = 'mail';

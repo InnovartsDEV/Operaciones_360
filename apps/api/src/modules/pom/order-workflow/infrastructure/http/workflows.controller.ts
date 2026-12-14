@@ -53,7 +53,9 @@ export class WorkflowsController {
   @Get('catalog')
   async catalog(@Session() session: UserSession) {
     await this.canRead(session);
-    return this.editor.catalog();
+    return this.editor.catalog(
+      await this.editor.roles(session.session.activeOrganizationId!),
+    );
   }
 
   @Get('versions/:versionId')

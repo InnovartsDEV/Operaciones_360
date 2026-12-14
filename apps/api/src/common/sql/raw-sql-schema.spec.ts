@@ -10,6 +10,7 @@ const RAW_CALLS = ['Prisma.raw', '$queryRawUnsafe', '$executeRawUnsafe'];
 
 const SQL_WORDS = new Set([
   'select',
+  'skip',
   'lateral',
   'only',
   'unnest',

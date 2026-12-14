@@ -134,6 +134,9 @@ export class MailProcessor extends WorkerHost {
           data.details,
         );
         break;
+      case 'sendWorkflowNotice':
+        info = await this.mailer.sendWorkflowNotice(data.to, data.details);
+        break;
     }
 
     await this.markSent(data, info);

@@ -7,6 +7,7 @@ import {
   type OrderWorkflowAction,
   type WorkflowContext,
   type WorkflowDefinition,
+  type WorkflowEffect,
   type WorkflowState,
   type WorkflowStateCategory,
   type WorkflowTransition,
@@ -194,4 +195,5 @@ export type OrderTransitionRecord = {
   readonly trigger: WorkflowTrigger;
   readonly requirementsSnapshot: Record<string, boolean | null>;
   readonly effect: OrderStatusEffect;
+  readonly effects?: readonly WorkflowEffect[];
 };

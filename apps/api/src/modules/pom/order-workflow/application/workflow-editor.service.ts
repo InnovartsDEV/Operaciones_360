@@ -33,6 +33,7 @@ import {
   writeWorkflowDefinition,
 } from '../infrastructure/order-workflow-provisioning';
 import { OrderTransitions } from './order-transitions.service';
+import { BUILT_IN_ROLE_NAMES } from '../../../../lib/role-permissions';
 
 export type WorkflowActor = {
   readonly userId: string;
@@ -70,8 +71,19 @@ export class WorkflowEditor {
     private readonly transitions: OrderTransitions,
   ) {}
 
-  catalog(): WorkflowEditorCatalog {
+  async roles(organizationId: string): Promise<string[]> {
+    const custom = await this.prisma.organizationRole.findMany({
+      where: { organizationId, active: true },
+      select: { role: true },
+    });
+    return [
+      ...new Set([...BUILT_IN_ROLE_NAMES, ...custom.map((row) => row.role)]),
+    ];
+  }
+
+  catalog(roles: readonly string[] = []): WorkflowEditorCatalog {
     return {
+      roles,
       actions: Object.entries(ORDER_WORKFLOW_ACTIONS).map(([code, spec]) => ({
         code,
         label: spec.label,

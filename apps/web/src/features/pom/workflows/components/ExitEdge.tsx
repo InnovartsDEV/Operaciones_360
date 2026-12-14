@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { Mail } from 'lucide-react';
 import { BaseEdge, EdgeLabelRenderer, useInternalNode, type EdgeProps, type InternalNode } from '@xyflow/react';
 import { cn } from '@/lib/utils';
 import { EDGE_COLOR } from '../lib/labels';
@@ -63,6 +64,9 @@ export const ExitEdge = memo(function ExitEdge({ id, source, target, markerEnd, 
                         title={data.note ?? data.transitions.map((transition) => transition.label).join('\n')}
                     >
                         {trigger === 'CLIENT' && <span aria-hidden className="text-sky-700">●</span>}
+                        {data.transitions.some((transition) => (transition.effects?.length ?? 0) > 0) && (
+                            <Mail aria-label="Manda correo" className="size-3 shrink-0 text-foreground/70" />
+                        )}
                         <span className="truncate">{data.note ? `${label} · ${data.note}` : label}</span>
                         {count > 1 && (
                             <span className="shrink-0 rounded bg-muted px-1 text-[10px] font-medium text-foreground/70">

@@ -91,5 +91,7 @@ export function getMailSubject(job: MailJobPayload): string {
       return `Recolección realizada – Servicio ${job.details.serviceNumber ?? job.details.folio ?? 'programado'}`;
     case 'sendAssignmentNotice':
       return `${ASSIGNMENT_CHANGE_LABELS[job.details.change]} — ${ASSIGNMENT_KIND_LABELS[job.details.kind]}`;
+    case 'sendWorkflowNotice':
+      return job.details.subject;
   }
 }

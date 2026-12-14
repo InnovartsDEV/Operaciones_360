@@ -67,7 +67,50 @@ export type WorkflowTransition = {
     readonly when?: readonly WorkflowCondition[];
     readonly requiresReason?: boolean;
     readonly allowsLoop?: boolean;
+    readonly effects?: readonly WorkflowEffect[];
 };
+
+export const WORKFLOW_EFFECT_KINDS = ['send-email'] as const;
+export type WorkflowEffectKind = (typeof WORKFLOW_EFFECT_KINDS)[number];
+
+export const WORKFLOW_EMAIL_VARIABLES = {
+    folio: 'Folio de la solicitud',
+    cliente: 'Nombre del cliente',
+    etapa: 'Etapa a la que pasa',
+    etapa_anterior: 'Etapa de la que sale',
+    accion: 'Nombre de la salida',
+    motivo: 'Motivo escrito al tomar la salida',
+    responsable: 'Responsable asignado',
+    empresa: 'Nombre de la empresa',
+} as const;
+export type WorkflowEmailVariable = keyof typeof WORKFLOW_EMAIL_VARIABLES;
+
+export type WorkflowEmailRecipients = {
+    readonly client?: boolean;
+    readonly assignee?: boolean;
+    readonly roles?: readonly string[];
+    readonly emails?: readonly string[];
+};
+
+export type WorkflowEffect = {
+    readonly kind: WorkflowEffectKind;
+    readonly to: WorkflowEmailRecipients;
+    readonly subject: string;
+    readonly body: string;
+};
+
+export function renderWorkflowText(
+    template: string,
+    values: Readonly<Partial<Record<WorkflowEmailVariable, string | null | undefined>>>,
+): string {
+    return template.replace(/\{([a-z_]+)\}/g, (match, key: string) =>
+        key in WORKFLOW_EMAIL_VARIABLES ? (values[key as WorkflowEmailVariable] ?? '') : match,
+    );
+}
+
+export function hasRecipients(to: WorkflowEmailRecipients): boolean {
+    return !!to.client || !!to.assignee || (to.roles?.length ?? 0) > 0 || (to.emails?.length ?? 0) > 0;
+}
 
 export type WorkflowDefinition = {
     readonly entityType: WorkflowEntityType;

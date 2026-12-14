@@ -1,6 +1,7 @@
 import {
     MODULE_ENABLED_CHECK,
     WORKFLOW_CODE_PATTERN,
+    hasRecipients,
     type WorkflowCatalog,
     type WorkflowCondition,
     type WorkflowDefinition,
@@ -163,6 +164,21 @@ export function validateWorkflow(definition: WorkflowDefinition, catalog: Workfl
         (transition.when ?? []).forEach((condition: WorkflowCondition) =>
             checkParams(catalog, condition.check, condition.params, where, issues),
         );
+        const effects = transition.effects ?? [];
+        if (effects.length > 0 && (transition.trigger !== 'MANUAL' || transition.from === null || action?.dedicated)) {
+            issues.push({
+                code: 'effect-not-allowed',
+                message: `${where}: solo una salida manual que no tiene pantalla propia puede mandar correo`,
+            });
+        }
+        effects.forEach((effect) => {
+            if (!hasRecipients(effect.to)) {
+                issues.push({ code: 'effect-no-recipients', message: `${where}: el correo no tiene a quién enviarse` });
+            }
+            if (!effect.subject.trim() || !effect.body.trim()) {
+                issues.push({ code: 'effect-empty', message: `${where}: el correo necesita asunto y texto` });
+            }
+        });
     }
 
     const starts = new Set<string>([

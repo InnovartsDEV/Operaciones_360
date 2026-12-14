@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
     WORKFLOW_CODE_PATTERN,
+    WORKFLOW_EFFECT_KINDS,
     WORKFLOW_REQUIREMENT_KINDS,
     WORKFLOW_STATE_CATEGORIES,
     WORKFLOW_TRIGGERS,
@@ -45,6 +46,18 @@ export const workflowConditionSchema = z.object({
     negate: z.boolean().optional(),
 });
 
+export const workflowEffectSchema = z.object({
+    kind: z.enum(WORKFLOW_EFFECT_KINDS),
+    to: z.object({
+        client: z.boolean().optional(),
+        assignee: z.boolean().optional(),
+        roles: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+        emails: z.array(z.string().trim().pipe(z.email('Correo no válido'))).max(20).optional(),
+    }),
+    subject: z.string().trim().min(1, 'El correo necesita asunto').max(200),
+    body: z.string().trim().min(1, 'El correo necesita texto').max(5000),
+});
+
 export const workflowTransitionSchema = z.object({
     from: code.nullable(),
     action: code,
@@ -57,6 +70,7 @@ export const workflowTransitionSchema = z.object({
     when: z.array(workflowConditionSchema).max(10).optional(),
     requiresReason: z.boolean().optional(),
     allowsLoop: z.boolean().optional(),
+    effects: z.array(workflowEffectSchema).max(5).optional(),
 });
 
 export const workflowDefinitionSchema = z.object({
@@ -120,6 +134,7 @@ export type WorkflowEditorCatalog = {
     readonly checks: readonly { readonly key: string; readonly label: string }[];
     readonly modules: readonly string[];
     readonly permissions: readonly string[];
+    readonly roles: readonly string[];
     readonly templates: readonly { readonly code: string; readonly name: string; readonly version: number }[];
 };
 

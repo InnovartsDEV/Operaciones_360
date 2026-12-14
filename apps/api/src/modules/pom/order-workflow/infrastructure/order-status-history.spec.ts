@@ -86,6 +86,52 @@ describe('historial de estados de solicitudes', () => {
         idempotencyKey: 'llave-1',
         requirementsSnapshot: Prisma.DbNull,
       },
+      select: { id: true },
+    });
+  });
+
+  it('una salida con correo lo deja en la bandeja de salida en la misma transacción', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'change-1' });
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      orderStatusChange: { create },
+      workflowEffectOutbox: { createMany },
+    } as unknown as Prisma.TransactionClient;
+
+    await recordOrderStatusChange(tx, {
+      organizationId: 'org-1',
+      orderId: 'order-1',
+      workflowVersionId: 'version-1',
+      from: 'PROGRAMADA',
+      to: 'PENDIENTE_COTIZACION',
+      reason: null,
+      changedByUserId: 'user-1',
+      changedAt: new Date('2026-12-03T10:00:00.000Z'),
+      action: 'BACK_TO_QUOTE',
+      effects: [
+        {
+          kind: 'send-email',
+          to: { client: true },
+          subject: 'Solicitud {folio}',
+          body: 'Volvió a cotizar',
+        },
+      ],
+    });
+
+    expect(createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          organizationId: 'org-1',
+          orderId: 'order-1',
+          statusChangeId: 'change-1',
+          effectKey: 'send-email',
+          params: {
+            to: { client: true },
+            subject: 'Solicitud {folio}',
+            body: 'Volvió a cotizar',
+          },
+        },
+      ],
     });
   });
 });

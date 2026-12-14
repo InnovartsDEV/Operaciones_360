@@ -939,6 +939,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         action: data.transition?.action,
         trigger: data.transition?.trigger,
         requirementsSnapshot: data.transition?.requirementsSnapshot,
+        effects: data.transition?.effects,
       });
     }
     return row;

@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { Prisma, type WorkflowTrigger } from '@prisma/client';
+import type { WorkflowEffect } from '@repo/shared';
 
 export const ORDER_STATUS_CONFLICT_MESSAGE =
   'La solicitud cambió de estado; recarga e intenta de nuevo.';
@@ -21,6 +22,7 @@ export type OrderStatusChangeRecord = {
   readonly trigger?: WorkflowTrigger | null;
   readonly idempotencyKey?: string | null;
   readonly requirementsSnapshot?: Prisma.InputJsonValue | null;
+  readonly effects?: readonly WorkflowEffect[];
 };
 
 export type LockedOrderStatus = {
@@ -34,7 +36,7 @@ export async function recordOrderStatusChange(
   tx: Prisma.TransactionClient,
   record: OrderStatusChangeRecord,
 ): Promise<void> {
-  await tx.orderStatusChange.create({
+  const change = await tx.orderStatusChange.create({
     data: {
       organizationId: record.organizationId,
       orderId: record.orderId,
@@ -49,6 +51,22 @@ export async function recordOrderStatusChange(
       idempotencyKey: record.idempotencyKey ?? null,
       requirementsSnapshot: record.requirementsSnapshot ?? Prisma.DbNull,
     },
+    select: { id: true },
+  });
+  const effects = record.effects ?? [];
+  if (effects.length === 0) return;
+  await tx.workflowEffectOutbox.createMany({
+    data: effects.map((effect) => ({
+      organizationId: record.organizationId,
+      orderId: record.orderId,
+      statusChangeId: change.id,
+      effectKey: effect.kind,
+      params: {
+        to: effect.to,
+        subject: effect.subject,
+        body: effect.body,
+      } as Prisma.InputJsonValue,
+    })),
   });
 }
 

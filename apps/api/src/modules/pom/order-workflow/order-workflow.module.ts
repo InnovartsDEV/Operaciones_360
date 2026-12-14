@@ -5,6 +5,8 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma/prisma.service';
+import { MailModule } from '../../platform/mail/mail.module';
+import { WorkflowEffectsDispatcher } from './application/workflow-effects.dispatcher';
 import { OrderTransitions } from './application/order-transitions.service';
 import { OrderRequirements } from './application/order-requirements.service';
 import { OrderStages } from './application/order-stages.service';
@@ -40,9 +42,11 @@ export class OrderWorkflowBootstrap implements OnApplicationBootstrap {
 }
 
 @Module({
+  imports: [MailModule],
   controllers: [WorkflowsController],
   providers: [
     WorkflowEditor,
+    WorkflowEffectsDispatcher,
     OrderWorkflowBootstrap,
     WorkflowDefinitionReader,
     OrderStages,

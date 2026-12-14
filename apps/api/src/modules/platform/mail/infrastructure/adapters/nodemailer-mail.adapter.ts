@@ -12,6 +12,7 @@ import {
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
+  WorkflowNoticeDetails,
   WasteRequestCarteraRetainedAlertDetails,
   ClientDeliveryScheduledAlertDetails,
   DeliveryProposalDecisionDetails,
@@ -1134,6 +1135,29 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         ],
         cta,
       }),
+    );
+  }
+
+  async sendWorkflowNotice(to: string[], details: WorkflowNoticeDetails) {
+    const paragraphs = details.body
+      .split(/\n{2,}/)
+      .map((block) => block.trim())
+      .filter(Boolean);
+    const bodyHtml = paragraphs
+      .map(
+        (block) => `<p>${block.split('\n').map(escapeHtml).join('<br>')}</p>`,
+      )
+      .join('');
+    return this.send(
+      to,
+      details.subject,
+      renderEmailLayout({
+        title: details.subject,
+        bodyHtml,
+        accent: 'green',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({ title: details.subject, lines: paragraphs }),
     );
   }
 }

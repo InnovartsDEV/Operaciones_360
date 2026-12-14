@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type {
   WorkflowDefinition,
+  WorkflowEffect,
+  WorkflowEffectKind,
+  WorkflowEmailRecipients,
   WorkflowParams,
   WorkflowState,
   WorkflowTransition,
@@ -17,6 +20,23 @@ const params = (value: unknown): WorkflowParams | undefined => {
     return undefined;
   }
   return Object.keys(value).length > 0 ? (value as WorkflowParams) : undefined;
+};
+
+const toEffect = (row: {
+  effectKey: string;
+  params: unknown;
+}): WorkflowEffect => {
+  const value = (row.params ?? {}) as {
+    to?: WorkflowEmailRecipients;
+    subject?: string;
+    body?: string;
+  };
+  return {
+    kind: row.effectKey as WorkflowEffectKind,
+    to: value.to ?? {},
+    subject: value.subject ?? '',
+    body: value.body ?? '',
+  };
 };
 
 @Injectable()
@@ -62,6 +82,7 @@ export class WorkflowDefinitionReader {
           include: {
             requirements: { include: { requirement: true } },
             conditions: { orderBy: { position: 'asc' } },
+            effects: { orderBy: { position: 'asc' } },
           },
         },
       },
@@ -101,6 +122,9 @@ export class WorkflowDefinitionReader {
         })),
         requiresReason: transition.requiresReason,
         allowsLoop: transition.allowsLoop,
+        ...(transition.effects.length > 0
+          ? { effects: transition.effects.map(toEffect) }
+          : {}),
       }),
     );
     const definition: WorkflowDefinition = {

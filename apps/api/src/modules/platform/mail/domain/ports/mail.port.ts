@@ -64,6 +64,11 @@ export type CollectionRecordedDischargeDetails = {
   unitName: string | null;
 };
 
+export type WorkflowNoticeDetails = {
+  subject: string;
+  body: string;
+};
+
 export type CollectionRecordedDetails = {
   clientName: string | null;
   serviceNumber: string | null;
@@ -333,6 +338,11 @@ export interface MailPort {
   sendCollectionRecordedEmail(
     to: string,
     details: CollectionRecordedDetails,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendWorkflowNotice(
+    to: string[],
+    details: WorkflowNoticeDetails,
     context?: MailJobContext,
   ): Promise<void | MailSendResult>;
 }

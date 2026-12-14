@@ -141,6 +141,22 @@ export async function writeWorkflowDefinition(
       })),
     ),
   });
+
+  await tx.workflowTransitionEffect.createMany({
+    data: transitions.flatMap((transition) =>
+      (transition.effects ?? []).map((effect, position) => ({
+        organizationId,
+        transitionId: idOf(transition),
+        effectKey: effect.kind,
+        params: {
+          to: effect.to,
+          subject: effect.subject,
+          body: effect.body,
+        } as Prisma.InputJsonValue,
+        position,
+      })),
+    ),
+  });
 }
 
 export async function clearWorkflowDefinition(
@@ -149,6 +165,9 @@ export async function clearWorkflowDefinition(
   versionId: string,
 ): Promise<void> {
   await tx.workflowTransitionCondition.deleteMany({
+    where: { organizationId, transition: { versionId } },
+  });
+  await tx.workflowTransitionEffect.deleteMany({
     where: { organizationId, transition: { versionId } },
   });
   await tx.workflowTransitionRequirement.deleteMany({

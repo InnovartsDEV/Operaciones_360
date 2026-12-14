@@ -25,6 +25,7 @@ import type {
   WasteRequestClientValidationAlertDetails,
   WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
+  WorkflowNoticeDetails,
 } from '../../domain/ports/mail.port';
 import { getMailSubject } from '../templates/mail-subject';
 
@@ -295,5 +296,13 @@ export class MailQueueAdapter implements MailPort {
       { type: 'sendCollectionRecordedEmail', to, details },
       context,
     );
+  }
+
+  sendWorkflowNotice(
+    to: string[],
+    details: WorkflowNoticeDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue({ type: 'sendWorkflowNotice', to, details }, context);
   }
 }

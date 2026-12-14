@@ -210,6 +210,8 @@ model Organization {
   workflowTransitions              WorkflowTransition[]
   workflowTransitionRequirements   WorkflowTransitionRequirement[]
   workflowTransitionConditions     WorkflowTransitionCondition[]
+  workflowTransitionEffects        WorkflowTransitionEffect[]
+  workflowEffectOutbox             WorkflowEffectOutbox[]
   orderRequirementChecks           OrderRequirementCheck[]
   transportationCompanies          Carrier[]
   vehicleAssigneds                 VehicleAssignment[]
@@ -956,6 +958,7 @@ model Order {
   generadores       OrderWasteGenerator[]
   tariffGeneration  ClientTariffGeneration?
   statusChanges     OrderStatusChange[]
+  workflowEffects   WorkflowEffectOutbox[]
 
   workflowVersionId String                  @map("workflow_version_id") @db.Uuid
   workflowVersion   WorkflowVersion         @relation(fields: [workflowVersionId], references: [id], onDelete: Restrict)
@@ -2579,6 +2582,7 @@ model OrderStatusChange {
   requirementsSnapshot Json?            @map("requirements_snapshot")
 
   requirementChecks OrderRequirementCheck[]
+  effects           WorkflowEffectOutbox[]
 
   organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   order           Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -2924,6 +2928,7 @@ model WorkflowTransition {
   to           WorkflowState                   @relation("WorkflowTransitionTo", fields: [versionId, toCode], references: [versionId, code], onDelete: Cascade)
   requirements WorkflowTransitionRequirement[]
   conditions   WorkflowTransitionCondition[]
+  effects      WorkflowTransitionEffect[]
 
   @@unique([id, versionId])
   @@index([organizationId])
@@ -2967,6 +2972,55 @@ model WorkflowTransitionCondition {
   @@unique([transitionId, position])
   @@index([organizationId])
   @@map("workflow_transition_conditions")
+}
+
+model WorkflowTransitionEffect {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  transitionId   String   @map("transition_id") @db.Uuid
+  effectKey      String   @map("effect_key")
+  params         Json     @default("{}")
+  position       Int      @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  transition   WorkflowTransition @relation(fields: [transitionId], references: [id], onDelete: Cascade)
+
+  @@unique([transitionId, position])
+  @@index([organizationId])
+  @@map("workflow_transition_effects")
+}
+
+enum WorkflowEffectStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model WorkflowEffectOutbox {
+  id             String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  orderId        String               @map("order_id") @db.Uuid
+  statusChangeId String               @map("status_change_id") @db.Uuid
+  effectKey      String               @map("effect_key")
+  params         Json                 @default("{}")
+  status         WorkflowEffectStatus @default(PENDING)
+  attempts       Int                  @default(0)
+  lastError      String?              @map("last_error")
+  recipients     String[]             @default([])
+  nextAttemptAt  DateTime             @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  sentAt         DateTime?            @map("sent_at") @db.Timestamptz(3)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  statusChange OrderStatusChange @relation(fields: [statusChangeId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([orderId])
+  @@index([organizationId])
+  @@map("workflow_effect_outbox")
 }
 
 model OrderRequirementCheck {

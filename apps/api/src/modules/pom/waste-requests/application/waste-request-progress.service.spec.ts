@@ -198,6 +198,7 @@ describe('WasteRequestProgressService', () => {
         reason: 'En ejecución: primer pesaje finalizado (tiquete N.º 41)',
         changedByUserId: null,
       }) as unknown,
+      select: { id: true },
     });
     expect(auditLogService.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'wasteRequest.executionStarted' }),
