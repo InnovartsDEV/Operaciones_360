@@ -103,7 +103,7 @@ export function AppLayout({
     );
 
     return (
-        <SidebarProvider>
+        <SidebarProvider defaultOpen={!fullBleed}>
             <Sidebar collapsible="icon">
                 <SidebarHeader>
                     <OrgSwitcher />

@@ -4,7 +4,7 @@ import {
     BackgroundVariant,
     Controls,
     MarkerType,
-    MiniMap,
+    Panel,
     ReactFlow,
     ReactFlowProvider,
     useReactFlow,
@@ -14,7 +14,7 @@ import {
     type OnSelectionChangeParams,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { AlignHorizontalJustifyStart, CheckCheck, ChevronDown, FilePlus2, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCheck, ChevronDown, FilePlus2, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     ORDER_WORKFLOW_CATALOG,
@@ -32,7 +32,6 @@ import {
 import { AppLayout } from '../../../../components/AppLayout';
 import { Button } from '../../../../components/ui/button';
 import { Skeleton } from '../../../../components/ui/skeleton';
-import { Checkbox } from '../../../../components/ui/checkbox';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import {
@@ -69,10 +68,11 @@ import {
 } from '../api/hooks';
 import {
     ENTRY_NODE_ID,
+    analyzeFlow,
     autoLayout,
-    isClosingExit,
-    layoutFromNodes,
-    toFlow,
+    pairId,
+    toEdges,
+    toNodes,
     uniqueCode,
     type ExitEdge as ExitEdgeType,
     type FlowNode,
@@ -80,7 +80,8 @@ import {
 import { CATEGORY_LABEL, CATEGORY_TONE, EDGE_COLOR } from '../lib/labels';
 import { EntryNodeView, StageNode } from '../components/StageNode';
 import { ExitEdge } from '../components/ExitEdge';
-import { Palette, PALETTE_MIME } from '../components/Palette';
+import { Legend, Palette, PALETTE_MIME } from '../components/Palette';
+import { PhasesView } from '../components/PhasesView';
 import { ProblemsBar } from '../components/ProblemsBar';
 import { StagePanel } from '../components/StagePanel';
 import { ExitPanel } from '../components/ExitPanel';
@@ -90,7 +91,7 @@ const nodeTypes = { stage: StageNode, entry: EntryNodeView };
 const edgeTypes = { exit: ExitEdge };
 const STATUS_LABEL = { DRAFT: 'Borrador', PUBLISHED: 'Publicada', ARCHIVED: 'Archivada' } as const;
 
-type Selection = { kind: 'node'; id: string } | { kind: 'edge'; id: string } | null;
+type Selection = { kind: 'node'; id: string } | { kind: 'pair'; id: string; index: number | null } | null;
 type Tab = 'etapa' | 'salidas' | 'probar';
 
 export function WorkflowEditorPage() {
@@ -172,11 +173,8 @@ function EditorCanvas({
     const wrapper = useRef<HTMLDivElement>(null);
 
     const [definition, setDefinition] = useState<WorkflowDefinition>(detail.definition);
-    const initial = useMemo(
-        () => toFlow(detail.definition, detail.layout ?? autoLayout(detail.definition), detail.ordersByState),
-        [detail],
-    );
-    const [nodes, setNodes] = useState<FlowNode[]>(initial.nodes);
+    const initial = useMemo(() => toNodes(detail.definition, detail.ordersByState), [detail]);
+    const [nodes, setNodes] = useState<FlowNode[]>(initial);
     const [selection, setSelection] = useState<Selection>(null);
     const [tab, setTab] = useState<Tab>('etapa');
     const [dirty, setDirty] = useState(false);
@@ -184,7 +182,8 @@ function EditorCanvas({
     const [confirm, setConfirm] = useState<'publish' | 'discard' | null>(null);
     const [assumptions, setAssumptions] = useState<Record<string, boolean>>({});
     const [manualDone, setManualDone] = useState<Set<string>>(new Set());
-    const [showClosing, setShowClosing] = useState(false);
+    const [view, setView] = useState<'camino' | 'fases'>('camino');
+    const [hovered, setHovered] = useState<string | null>(null);
 
     const save = useSaveWorkflowDraft(detail.id);
     const validate = useValidateWorkflowVersion(detail.id);
@@ -194,59 +193,121 @@ function EditorCanvas({
 
     const selectedState =
         selection?.kind === 'node' ? (definition.states.find((state) => state.code === selection.id) ?? null) : null;
-    const selectedIndex = selection?.kind === 'edge' ? Number(selection.id.replace('exit-', '')) : -1;
+    const pairIndices =
+        selection?.kind === 'pair'
+            ? definition.transitions.flatMap((t, index) => (pairId(t) === selection.id ? [index] : []))
+            : [];
+    const selectedIndex =
+        selection?.kind === 'pair' ? (selection.index ?? (pairIndices.length === 1 ? pairIndices[0] : -1)) : -1;
     const selectedTransition = selectedIndex >= 0 ? (definition.transitions[selectedIndex] ?? null) : null;
+    const stageName = (code: string | null) =>
+        code === null ? 'Entrada' : (definition.states.find((state) => state.code === code)?.name ?? code);
+    const pairFirst = pairIndices.length > 0 ? definition.transitions[pairIndices[0]] : null;
+    const pairTitle = pairFirst ? `De ${stageName(pairFirst.from)} a ${stageName(pairFirst.to)}` : '';
     const modules = useMemo(() => new Set(catalog.modules.filter((module) => hasModule(module as never))), [catalog, hasModule]);
     const trying = tab === 'probar' && !!selectedState;
+    const analysis = useMemo(() => analyzeFlow(definition), [definition]);
+    const autoMain = useMemo(() => {
+        if (!selectedState) return false;
+        const neutral = {
+            ...definition,
+            states: definition.states.map((state) => (state.code === selectedState.code ? { ...state, mainPath: null } : state)),
+        };
+        return analyzeFlow(neutral).main.includes(selectedState.code);
+    }, [definition, selectedState]);
+    const pickPair = useCallback((pair: string) => setSelection({ kind: 'pair', id: pair, index: null }), []);
     const results = useTryResults(definition, trying ? selectedState : null, assumptions, manualDone, modules, catalog);
 
     const displayNodes = useMemo<FlowNode[]>(() => {
         const byCode = new Map(definition.states.map((state) => [state.code, state]));
-        const focused = (id: string) =>
-            !trying ||
-            id === selectedState?.code ||
-            results.some((result) => result.status !== 'unavailable' && result.toCode === id);
+        const neighbours = new Set<string>();
+        if (selectedState) {
+            for (const t of definition.transitions) {
+                if (t.from === selectedState.code) neighbours.add(t.to);
+                if (t.to === selectedState.code) neighbours.add(t.from ?? ENTRY_NODE_ID);
+            }
+        }
+        const focused = (id: string) => {
+            if (!selectedState || id === selectedState.code) return true;
+            if (trying) return results.some((result) => result.status !== 'unavailable' && result.toCode === id);
+            return neighbours.has(id);
+        };
         return nodes.flatMap((node): FlowNode[] => {
             const highlight = focused(node.id) ? 'none' : 'dim';
-            if (node.type === 'entry') return [{ ...node, data: { highlight } }];
+            const position = analysis.layout[node.id] ?? node.position;
+            const chips = analysis.chips.get(node.id) ?? [];
+            if (node.type === 'entry') return [{ ...node, position, data: { highlight, chips, onChip: pickPair } }];
             const state = byCode.get(node.id);
             if (!state) return [];
-            return [{ ...node, data: { state, openOrders: detail.ordersByState[state.code] ?? 0, highlight } }];
+            return [
+                {
+                    ...node,
+                    position,
+                    data: {
+                        state,
+                        openOrders: detail.ordersByState[state.code] ?? 0,
+                        highlight,
+                        chips,
+                        onMain: analysis.main.includes(state.code),
+                        onChip: pickPair,
+                    },
+                },
+            ];
         });
-    }, [nodes, definition, detail.ordersByState, trying, selectedState, results]);
+    }, [nodes, definition, detail.ordersByState, trying, selectedState, results, analysis, pickPair]);
 
     const edges = useMemo<ExitEdgeType[]>(() => {
-        return toFlow(definition, {}, detail.ordersByState).edges.map((edge) => {
-            const transition = definition.transitions[edge.data!.index];
+        const focus = selectedState?.code;
+        return toEdges(definition, analysis).map((edge) => {
+            const transitions = edge.data!.transitions;
+            const display = edge.data!.display;
             let status: 'none' | 'ok' | 'blocked' | 'dim' = 'none';
             let note: string | undefined;
             if (trying) {
-                if (transition.from === selectedState?.code) {
-                    const result = results.find((r) => r.action === transition.action);
-                    const chosen = result && result.status !== 'unavailable' && result.toCode === transition.to;
-                    status = chosen ? (result.status === 'ok' ? 'ok' : 'blocked') : 'dim';
-                    note = chosen && result.status === 'blocked' ? 'falta algo' : undefined;
+                if (edge.source === focus) {
+                    const chosen = results.filter(
+                        (r) =>
+                            r.status !== 'unavailable' &&
+                            r.toCode === edge.target &&
+                            transitions.some((t) => t.action === r.action),
+                    );
+                    status = chosen.some((r) => r.status === 'ok') ? 'ok' : chosen.length > 0 ? 'blocked' : 'dim';
+                    note = status === 'blocked' ? 'falta algo' : undefined;
                 } else {
                     status = 'dim';
                 }
+            } else if (focus && edge.source !== focus && edge.target !== focus) {
+                status = 'dim';
             }
+            const trigger = transitions.some((t) => t.trigger === 'CLIENT')
+                ? 'CLIENT'
+                : transitions.some((t) => t.trigger === 'MANUAL')
+                  ? 'MANUAL'
+                  : 'SYSTEM';
             const color =
-                status === 'ok' ? EDGE_COLOR.ok : status === 'blocked' ? EDGE_COLOR.blocked : EDGE_COLOR[transition.trigger];
-            const isSelected = selection?.kind === 'edge' && selection.id === edge.id;
-            const hidden =
-                !showClosing &&
-                !isSelected &&
-                transition.from !== selectedState?.code &&
-                isClosingExit(definition, transition);
+                status === 'ok'
+                    ? EDGE_COLOR.ok
+                    : status === 'blocked'
+                      ? EDGE_COLOR.blocked
+                      : display === 'track'
+                        ? EDGE_COLOR.track
+                        : EDGE_COLOR[trigger];
+            const isSelected = selection?.kind === 'pair' && selection.id === edge.id;
+            const hidden = display === 'chip' && !isSelected && edge.source !== focus;
             return {
                 ...edge,
                 hidden,
                 selected: isSelected,
-                markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
-                data: { ...edge.data!, status, note },
+                markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
+                data: {
+                    ...edge.data!,
+                    status,
+                    note,
+                    showLabel: status !== 'dim' && (display !== 'chip' || isSelected || hovered === edge.id || edge.source === focus),
+                },
             };
         });
-    }, [definition, detail.ordersByState, trying, selectedState, results, selection, showClosing]);
+    }, [definition, analysis, trying, selectedState, results, selection, hovered]);
 
     const issues = useMemo(() => {
         const local = validateWorkflow(definition, ORDER_WORKFLOW_CATALOG);
@@ -265,7 +326,7 @@ function EditorCanvas({
         try {
             await save.mutateAsync({
                 definition: sanitize(latest.current.definition) as SaveWorkflowDraft['definition'],
-                layout: layoutFromNodes(latest.current.nodes),
+                layout: autoLayout(latest.current.definition),
             });
         } catch (error) {
             setDirty(true);
@@ -309,13 +370,11 @@ function EditorCanvas({
     const onEdgesChange = useCallback(
         (changes: EdgeChangeset<ExitEdgeType>) => {
             if (readOnly) return;
-            const removed = new Set(
-                changes.getByType('remove').map((c) => Number(c.id.replace('exit-', ''))),
-            );
+            const removed = new Set(changes.getByType('remove').map((c) => c.id));
             if (removed.size > 0) {
                 change({
                     ...latest.current.definition,
-                    transitions: latest.current.definition.transitions.filter((_, index) => !removed.has(index)),
+                    transitions: latest.current.definition.transitions.filter((t) => !removed.has(pairId(t))),
                 });
                 setSelection(null);
             }
@@ -326,7 +385,12 @@ function EditorCanvas({
     const onSelectionChange = useCallback(({ nodes: picked, edges: pickedEdges }: OnSelectionChangeParams<FlowNode, ExitEdgeType>) => {
         const node = picked.find((n) => n.type === 'stage');
         if (node) setSelection({ kind: 'node', id: node.id });
-        else if (pickedEdges[0]) setSelection({ kind: 'edge', id: pickedEdges[0].id });
+        else if (pickedEdges[0])
+            setSelection((current) =>
+                current?.kind === 'pair' && current.id === pickedEdges[0].id
+                    ? current
+                    : { kind: 'pair', id: pickedEdges[0].id, index: null },
+            );
         else setSelection(null);
     }, []);
 
@@ -360,7 +424,7 @@ function EditorCanvas({
                           requiresReason: false,
                       };
             change({ ...current, transitions: [...current.transitions, transition] });
-            setSelection({ kind: 'edge', id: `exit-${current.transitions.length}` });
+            setSelection({ kind: 'pair', id: pairId(transition), index: current.transitions.length });
         },
         [readOnly, change],
     );
@@ -390,7 +454,7 @@ function EditorCanvas({
                     id: code,
                     type: 'stage',
                     position: { x: Math.round(at.x - 92), y: Math.round(at.y - 36) },
-                    data: { state, openOrders: 0, highlight: 'none' },
+                    data: { state, openOrders: 0, highlight: 'none', chips: [], onMain: false },
                 },
             ]);
             change({ ...current, states: [...current.states, state] });
@@ -415,11 +479,9 @@ function EditorCanvas({
     const updateTransition = (next: WorkflowTransition) =>
         change({ ...definition, transitions: definition.transitions.map((t, i) => (i === selectedIndex ? next : t)) });
 
-    function arrange() {
-        const layout = autoLayout(definition);
-        setNodes((current) => current.map((node) => ({ ...node, position: layout[node.id] ?? node.position })));
-        if (!readOnly) setDirty(true);
-        void reactFlow.fitView({ padding: 40, duration: 300, minZoom: 0.75 });
+    function clearSelection() {
+        setSelection(null);
+        setNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)));
     }
 
     function pickIssue(issue: WorkflowIssue) {
@@ -542,14 +604,27 @@ function EditorCanvas({
                             Abrir el borrador
                         </Button>
                     )}
-                    <label className="flex h-8 items-center gap-2 rounded-md border border-border px-2.5 text-[13px]">
-                        <Checkbox checked={showClosing} onCheckedChange={(checked) => setShowClosing(checked === true)} />
-                        Cierres y rechazos
-                    </label>
-                    <Button variant="outline" size="sm" onClick={arrange}>
-                        <AlignHorizontalJustifyStart />
-                        Ordenar
-                    </Button>
+                    <div role="group" aria-label="Vista" className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+                        {(
+                            [
+                                ['camino', 'Camino'],
+                                ['fases', 'Por fases'],
+                            ] as const
+                        ).map(([id, label]) => (
+                            <button
+                                key={id}
+                                type="button"
+                                aria-pressed={view === id}
+                                onClick={() => setView(id)}
+                                className={cn(
+                                    'h-7 rounded-md px-3 text-[13px]',
+                                    view === id ? 'bg-background font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
                     {detail.status === 'DRAFT' && (
                         <>
                             <Button variant="outline" size="sm" disabled={validate.isPending} onClick={() => void runValidate()}>
@@ -573,7 +648,7 @@ function EditorCanvas({
             </div>
 
             <div className="flex min-h-0 flex-1">
-                <Palette readOnly={readOnly} onAdd={(category) => addStage(category)} />
+                {!readOnly && <Palette onAdd={(category) => addStage(category)} />}
                 <div
                     ref={wrapper}
                     className="relative min-w-0 flex-1"
@@ -583,6 +658,17 @@ function EditorCanvas({
                     }}
                     onDrop={onDrop}
                 >
+                    {view === 'fases' ? (
+                        <PhasesView
+                            definition={definition}
+                            analysis={analysis}
+                            ordersByState={detail.ordersByState}
+                            selectedStage={selectedState?.code ?? null}
+                            selectedPair={selection?.kind === 'pair' ? selection.id : null}
+                            onStage={(code) => setSelection({ kind: 'node', id: code })}
+                            onPair={pickPair}
+                        />
+                    ) : (
                     <ReactFlow<FlowNode, ExitEdgeType>
                         nodes={displayNodes}
                         edges={edges}
@@ -592,21 +678,47 @@ function EditorCanvas({
                         onEdgesChange={onEdgesChange}
                         onSelectionChange={onSelectionChange}
                         onConnect={onConnect}
-                        nodesDraggable={!readOnly}
+                        onEdgeMouseEnter={(_, edge) => setHovered(edge.id)}
+                        onEdgeMouseLeave={() => setHovered(null)}
+                        nodesDraggable={false}
                         nodesConnectable={!readOnly}
                         deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
                         fitView
-                        fitViewOptions={{ padding: 40, minZoom: 0.75 }}
+                        fitViewOptions={{ padding: 32, minZoom: 0.6 }}
                         minZoom={0.3}
                         maxZoom={1.6}
                     >
                         <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
                         <Controls showInteractive={false} />
-                        <MiniMap pannable zoomable className="!rounded-lg !border !border-border" />
+                        <Panel position="bottom-center">
+                            <Legend />
+                        </Panel>
+                        {!selection && (
+                            <Panel position="top-right" className="max-w-64 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-xs">
+                                Haz clic en una etapa para ver sus salidas y datos, o en una línea para ver qué la dispara.
+                                {readOnly && detail.status !== 'DRAFT' && (
+                                    <span className="mt-1 block">
+                                        Esta versión está {STATUS_LABEL[detail.status].toLowerCase()} y no se cambia.
+                                        {canUpdate && ' Crea una versión nueva para editar.'}
+                                    </span>
+                                )}
+                            </Panel>
+                        )}
                     </ReactFlow>
+                    )}
                 </div>
-                <aside aria-label="Inspector" className="flex w-[360px] shrink-0 flex-col border-l border-border bg-card">
-                    {selectedState ? (
+                {selection && (selectedState || selection.kind === 'pair') && (
+                    <aside aria-label="Inspector" className="relative flex w-[360px] shrink-0 flex-col border-l border-border bg-card">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Cerrar inspector"
+                            className="absolute top-2 right-2 z-10 size-7"
+                            onClick={clearSelection}
+                        >
+                            <X />
+                        </Button>
+                        {selectedState ? (
                         <>
                             <div role="tablist" className="flex gap-1 border-b border-border px-4 pt-3">
                                 {(
@@ -639,6 +751,7 @@ function EditorCanvas({
                                         catalog={catalog}
                                         readOnly={readOnly}
                                         openOrders={detail.ordersByState[selectedState.code] ?? 0}
+                                        autoMain={autoMain}
                                         onChange={updateState}
                                         onDelete={() => {
                                             change({
@@ -660,7 +773,7 @@ function EditorCanvas({
                                                     <button
                                                         type="button"
                                                         className="flex w-full items-center justify-between gap-2 py-2.5 text-left text-[13px] hover:bg-muted/50"
-                                                        onClick={() => setSelection({ kind: 'edge', id: `exit-${index}` })}
+                                                        onClick={() => setSelection({ kind: 'pair', id: pairId(t), index })}
                                                     >
                                                         <span>
                                                             {t.label}{' '}
@@ -706,42 +819,76 @@ function EditorCanvas({
                                 )}
                             </div>
                         </>
-                    ) : selectedTransition ? (
-                        <>
-                            <div className="border-b border-border px-4 py-3">
-                                <h2 className="text-[15px] font-semibold">Salida</h2>
-                            </div>
-                            <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                                <ExitPanel
-                                    key={selectedIndex}
-                                    transition={selectedTransition}
-                                    definition={definition}
-                                    catalog={catalog}
-                                    readOnly={readOnly}
-                                    onChange={updateTransition}
-                                    onDelete={() => {
-                                        change({
-                                            ...definition,
-                                            transitions: definition.transitions.filter((_, i) => i !== selectedIndex),
-                                        });
-                                        setSelection(null);
-                                    }}
-                                />
-                            </div>
-                        </>
-                    ) : (
-                        <div className="flex flex-col gap-2 p-4 text-sm text-muted-foreground">
-                            <h2 className="text-[15px] font-semibold text-foreground">Inspector</h2>
-                            <p>Selecciona una etapa o una salida para ver y editar sus datos.</p>
-                            {readOnly && detail.status !== 'DRAFT' && (
-                                <p>
-                                    Esta versión está {STATUS_LABEL[detail.status].toLowerCase()} y no se cambia.
-                                    {canUpdate && ' Crea una versión nueva para editar.'}
-                                </p>
-                            )}
-                        </div>
-                    )}
-                </aside>
+                        ) : selectedTransition ? (
+                            <>
+                                <div className="flex items-center gap-1 border-b border-border px-4 py-3 pr-10">
+                                    {pairIndices.length > 1 && selection.kind === 'pair' && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            aria-label="Volver a las salidas"
+                                            className="-ml-2 size-7"
+                                            onClick={() => setSelection({ ...selection, index: null })}
+                                        >
+                                            <ArrowLeft />
+                                        </Button>
+                                    )}
+                                    <h2 className="text-[15px] font-semibold">Salida</h2>
+                                </div>
+                                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                                    <ExitPanel
+                                        key={selectedIndex}
+                                        transition={selectedTransition}
+                                        definition={definition}
+                                        catalog={catalog}
+                                        readOnly={readOnly}
+                                        onChange={updateTransition}
+                                        onDelete={() => {
+                                            change({
+                                                ...definition,
+                                                transitions: definition.transitions.filter((_, i) => i !== selectedIndex),
+                                            });
+                                            setSelection(null);
+                                        }}
+                                    />
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="border-b border-border px-4 py-3 pr-10">
+                                    <h2 className="text-[15px] font-semibold">{pairIndices.length} salidas entre estas etapas</h2>
+                                    <p className="text-xs text-muted-foreground">
+                                        {pairTitle}. Gana la primera cuyas condiciones se cumplen, en orden de prioridad.
+                                    </p>
+                                </div>
+                                <ul className="min-h-0 flex-1 overflow-y-auto px-4">
+                                    {pairIndices.map((index) => {
+                                        const t = definition.transitions[index];
+                                        return (
+                                            <li key={index} className="border-t border-border first:border-t-0">
+                                                <button
+                                                    type="button"
+                                                    className="flex w-full items-center justify-between gap-2 py-2.5 text-left text-[13px] hover:bg-muted/50"
+                                                    onClick={() => selection.kind === 'pair' && setSelection({ ...selection, index })}
+                                                >
+                                                    <span>
+                                                        {t.label}
+                                                        <span className="block text-xs text-muted-foreground">
+                                                            {catalog.actions.find((a) => a.code === t.action)?.label ?? t.action}
+                                                            {(t.when?.length ?? 0) > 0 &&
+                                                                ` · ${t.when!.length} ${t.when!.length === 1 ? 'condición' : 'condiciones'}`}
+                                                        </span>
+                                                    </span>
+                                                    <span className="shrink-0 text-xs text-muted-foreground">Prioridad {t.priority}</span>
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </>
+                        )}
+                    </aside>
+                )}
             </div>
             <ProblemsBar issues={issues} onPick={pickIssue} />
 

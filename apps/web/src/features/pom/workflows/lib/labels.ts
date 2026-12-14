@@ -33,5 +33,6 @@ export const EDGE_COLOR = {
     CLIENT: '#0369a1',
     SYSTEM: '#71717a',
     ok: '#15803d',
+    track: '#055114',
     blocked: '#b45309',
 } as const;

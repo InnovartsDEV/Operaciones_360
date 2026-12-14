@@ -51,6 +51,7 @@ export type WorkflowState = {
     readonly color?: string | null;
     readonly isInitial?: boolean;
     readonly isFinal?: boolean;
+    readonly mainPath?: boolean | null;
     readonly requirements?: readonly WorkflowRequirement[];
 };
 

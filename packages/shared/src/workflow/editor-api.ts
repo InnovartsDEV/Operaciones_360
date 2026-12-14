@@ -35,6 +35,7 @@ export const workflowStateSchema = z.object({
     color: z.string().max(20).nullable().optional(),
     isInitial: z.boolean().optional(),
     isFinal: z.boolean().optional(),
+    mainPath: z.boolean().nullable().optional(),
     requirements: z.array(workflowRequirementSchema).max(30).optional(),
 });
 

@@ -24,6 +24,7 @@ export function StagePanel({
     catalog,
     readOnly,
     openOrders,
+    autoMain,
     onChange,
     onDelete,
 }: {
@@ -31,6 +32,7 @@ export function StagePanel({
     catalog: WorkflowEditorCatalog;
     readOnly: boolean;
     openOrders: number;
+    autoMain: boolean;
     onChange: (next: WorkflowState) => void;
     onDelete: () => void;
 }) {
@@ -138,6 +140,27 @@ export function StagePanel({
                     />
                     Final
                 </label>
+            </div>
+
+            <div className="grid gap-1.5">
+                <Label htmlFor="stage-main-path">Camino principal</Label>
+                <Select
+                    value={state.mainPath === true ? 'yes' : state.mainPath === false ? 'no' : 'auto'}
+                    disabled={readOnly}
+                    onValueChange={(value) => set({ mainPath: value === 'yes' ? true : value === 'no' ? false : null })}
+                >
+                    <SelectTrigger id="stage-main-path" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="auto">Automático · {autoMain ? 'va en el camino' : 'queda fuera'}</SelectItem>
+                        <SelectItem value="yes">Siempre en el camino</SelectItem>
+                        <SelectItem value="no">Nunca en el camino</SelectItem>
+                    </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                    El camino es la fila central del lienzo. En automático va el recorrido más largo de la entrada al cierre, sin bloqueos.
+                </p>
             </div>
 
             <div className="flex flex-col gap-2">

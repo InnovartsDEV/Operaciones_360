@@ -64,6 +64,7 @@ export async function writeWorkflowDefinition(
       position,
       isInitial: state.isInitial ?? false,
       isFinal: state.isFinal ?? false,
+      mainPath: state.mainPath ?? null,
     })),
   });
 

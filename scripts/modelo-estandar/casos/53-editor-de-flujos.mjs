@@ -60,6 +60,21 @@ check(
   `${saved.status} ${msg(saved)}`,
 );
 
+const marked = structuredClone(definition);
+marked.states.find((s) => s.code === 'BLOQUEADA').mainPath = true;
+marked.states.find((s) => s.code === 'EN_EJECUCION').mainPath = false;
+const markedSave = await call(admin, 'PUT', `workflows/versions/${draft.id}`, { definition: marked, layout });
+const markedState = (code) => markedSave.data?.definition.states.find((s) => s.code === code);
+check(
+  'El camino principal manual se guarda con la etapa (sí, no y automático)',
+  markedSave.ok &&
+    markedState('BLOQUEADA')?.mainPath === true &&
+    markedState('EN_EJECUCION')?.mainPath === false &&
+    markedState('COTIZADA')?.mainPath === undefined,
+  `${markedSave.status} ${JSON.stringify(['BLOQUEADA', 'EN_EJECUCION', 'COTIZADA'].map((c) => markedState(c)?.mainPath))}`,
+);
+await call(admin, 'PUT', `workflows/versions/${draft.id}`, { definition, layout });
+
 const bad = structuredClone(definition);
 bad.transitions.push({ from: 'COTIZADA', action: 'CLOSE', to: 'CERRADA', label: 'Cerrada', trigger: 'MANUAL', priority: 1 });
 const badSave = await call(admin, 'PUT', `workflows/versions/${draft.id}`, { definition: bad, layout });

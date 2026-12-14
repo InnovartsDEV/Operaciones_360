@@ -74,6 +74,7 @@ export class WorkflowDefinitionReader {
       color: state.color,
       isInitial: state.isInitial,
       isFinal: state.isFinal,
+      ...(state.mainPath === null ? {} : { mainPath: state.mainPath }),
       requirements: state.requirements.map((requirement) => ({
         code: requirement.code,
         kind: requirement.kind,
