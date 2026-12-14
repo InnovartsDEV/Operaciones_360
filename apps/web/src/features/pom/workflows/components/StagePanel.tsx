@@ -25,6 +25,9 @@ export function StagePanel({
     readOnly,
     openOrders,
     autoMain,
+    codeFollowsName,
+    focusName,
+    onRename,
     onChange,
     onDelete,
 }: {
@@ -33,6 +36,9 @@ export function StagePanel({
     readOnly: boolean;
     openOrders: number;
     autoMain: boolean;
+    codeFollowsName: boolean;
+    focusName: boolean;
+    onRename: () => void;
     onChange: (next: WorkflowState) => void;
     onDelete: () => void;
 }) {
@@ -61,7 +67,8 @@ export function StagePanel({
     return (
         <div className="flex flex-col gap-4">
             <p className="text-xs text-muted-foreground">
-                Código <span className="font-mono text-foreground/80">{state.code}</span> · no se cambia
+                Código <span className="font-mono text-foreground/80">{state.code}</span> ·{' '}
+                {codeFollowsName ? 'sale del nombre hasta publicar' : 'no se cambia'}
                 {openOrders > 0 && ` · ${openOrders} solicitudes abiertas aquí`}
             </p>
             <div className="grid gap-1.5">
@@ -71,6 +78,10 @@ export function StagePanel({
                     value={state.name}
                     disabled={readOnly}
                     maxLength={120}
+                    autoFocus={focusName}
+                    onFocus={(e) => focusName && e.target.select()}
+                    onBlur={onRename}
+                    onKeyDown={(e) => e.key === 'Enter' && onRename()}
                     onChange={(e) => set({ name: e.target.value })}
                 />
             </div>

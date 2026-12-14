@@ -8,7 +8,7 @@ import type {
     WorkflowValidationResult,
     WorkflowVersionDetail,
 } from '@repo/shared';
-import { apiClient } from '../../../../lib/api-client';
+import { ApiError, apiClient } from '../../../../lib/api-client';
 
 export const workflowsQueryKey = ['workflows'] as const;
 export const workflowVersionQueryKey = (id: string) => ['workflows', 'version', id] as const;
@@ -33,6 +33,7 @@ export function useWorkflowVersion(id: string | null) {
         queryKey: workflowVersionQueryKey(id ?? ''),
         queryFn: () => apiClient.get<WorkflowVersionDetail>(`/api/workflows/versions/${id}`),
         enabled: !!id,
+        retry: (count, error) => (error as ApiError).statusCode !== 404 && count < 2,
     });
 }
 
@@ -79,7 +80,10 @@ export function useDiscardWorkflowDraft(versionId: string) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: () => apiClient.delete<void>(`/api/workflows/versions/${versionId}`),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: workflowsQueryKey }),
+        onSuccess: async () => {
+            queryClient.removeQueries({ queryKey: workflowVersionQueryKey(versionId), exact: true });
+            await queryClient.invalidateQueries({ queryKey: workflowsQueryKey, exact: true });
+        },
     });
 }
 

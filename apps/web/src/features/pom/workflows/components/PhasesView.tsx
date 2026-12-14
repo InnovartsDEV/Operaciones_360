@@ -125,7 +125,11 @@ export function PhasesView({
                                         ))}
                                     </ul>
                                 ) : (
-                                    chips.length === 0 && <span className="text-xs text-muted-foreground">Etapa final</span>
+                                    chips.length === 0 && (
+                                        <span className="text-xs text-muted-foreground">
+                                            {state.isFinal || state.category === 'COMPLETED' || state.category === 'CANCELLED' ? 'Etapa final' : 'Sin salidas todavía'}
+                                        </span>
+                                    )
                                 )}
                                 <ExitChips chips={chips} onChip={onPair} />
                             </div>

@@ -107,7 +107,6 @@ export class WorkflowsController {
 
   @Audited('Workflow')
   @Delete('versions/:versionId')
-  @HttpCode(204)
   discard(@Session() session: UserSession, @Param('versionId') id: string) {
     return this.editor.discardDraft(
       session.session.activeOrganizationId!,

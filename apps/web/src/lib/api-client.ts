@@ -71,7 +71,10 @@ async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<Api
         },
     });
 
-    const body = (await response.json()) as ApiEnvelope<T>;
+    const body =
+        response.status === 204
+            ? ({ success: true, statusCode: 204 } as ApiEnvelope<T>)
+            : ((await response.json()) as ApiEnvelope<T>);
 
     if (!response.ok || !body.success) {
         const message = resolveErrorMessage(body, response.status);

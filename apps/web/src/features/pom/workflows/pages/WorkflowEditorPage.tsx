@@ -32,6 +32,7 @@ import {
 import { AppLayout } from '../../../../components/AppLayout';
 import { Button } from '../../../../components/ui/button';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { Label } from '../../../../components/ui/label';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import {
@@ -77,7 +78,8 @@ import {
     type ExitEdge as ExitEdgeType,
     type FlowNode,
 } from '../lib/graph';
-import { CATEGORY_LABEL, CATEGORY_TONE, EDGE_COLOR } from '../lib/labels';
+import { CATEGORY_TONE, EDGE_COLOR } from '../lib/labels';
+import { humanizeIssues, type ShownIssue } from '../lib/issues';
 import { EntryNodeView, StageNode } from '../components/StageNode';
 import { ExitEdge } from '../components/ExitEdge';
 import { Legend, Palette, PALETTE_MIME } from '../components/Palette';
@@ -116,6 +118,12 @@ function WorkflowEditor() {
     const published = workflow?.versions.find((version) => version.status === 'PUBLISHED');
     const effectiveId = versionId ?? draft?.id ?? published?.id ?? null;
     const detail = useWorkflowVersion(effectiveId);
+    const publishedDetail = useWorkflowVersion(detail.data?.status === 'DRAFT' && published ? published.id : null);
+    const fixedCodes = useMemo<ReadonlySet<string> | null>(() => {
+        if (detail.data?.status !== 'DRAFT') return null;
+        if (!published) return new Set();
+        return publishedDetail.data ? new Set(publishedDetail.data.definition.states.map((state) => state.code)) : null;
+    }, [detail.data?.status, published, publishedDetail.data]);
 
     if (workflows.error || detail.error) {
         return (
@@ -135,6 +143,7 @@ function WorkflowEditor() {
             workflow={workflow}
             detail={detail.data}
             catalog={catalog.data}
+            fixedCodes={fixedCodes}
             onSwitch={setVersionId}
         />
     );
@@ -158,11 +167,13 @@ function EditorCanvas({
     workflow,
     detail,
     catalog,
+    fixedCodes,
     onSwitch,
 }: {
     workflow: WorkflowSummary;
     detail: WorkflowVersionDetail;
     catalog: WorkflowEditorCatalog;
+    fixedCodes: ReadonlySet<string> | null;
     onSwitch: (id: string | null) => void;
 }) {
     const { can, isSuperAdmin, hasModule } = usePermissions();
@@ -183,6 +194,9 @@ function EditorCanvas({
     const [assumptions, setAssumptions] = useState<Record<string, boolean>>({});
     const [manualDone, setManualDone] = useState<Set<string>>(new Set());
     const [view, setView] = useState<'camino' | 'fases'>('camino');
+    const [justCreated, setJustCreated] = useState<string | null>(null);
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const closed = useRef(false);
     const [hovered, setHovered] = useState<string | null>(null);
 
     const save = useSaveWorkflowDraft(detail.id);
@@ -312,8 +326,25 @@ function EditorCanvas({
     const issues = useMemo(() => {
         const local = validateWorkflow(definition, ORDER_WORKFLOW_CATALOG);
         const extra = serverIssues.filter((issue) => issue.code === 'missing-code-action');
-        return [...local, ...extra];
+        const seen = new Map<string, string>();
+        const names: WorkflowIssue[] = [];
+        for (const state of definition.states) {
+            const key = state.name.trim().toLowerCase();
+            if (!key) names.push({ code: 'empty-name', message: `${state.code}: la etapa no tiene nombre` });
+            else if (seen.has(key)) names.push({ code: 'duplicate-name', message: `${state.code}: hay otra etapa con el mismo nombre` });
+            else seen.set(key, state.code);
+        }
+        return humanizeIssues([...local, ...names, ...extra], definition);
     }, [definition, serverIssues]);
+
+    useEffect(() => {
+        if (!justCreated) return;
+        const timer = window.setTimeout(
+            () => void reactFlow.fitView({ nodes: [{ id: justCreated }], padding: 220, duration: 300, maxZoom: 1 }),
+            80,
+        );
+        return () => window.clearTimeout(timer);
+    }, [justCreated, reactFlow]);
 
     const latest = useRef({ definition, nodes, dirty });
     useEffect(() => {
@@ -321,7 +352,7 @@ function EditorCanvas({
     });
 
     const persist = useCallback(async () => {
-        if (readOnly || !latest.current.dirty) return;
+        if (readOnly || closed.current || !latest.current.dirty) return;
         setDirty(false);
         try {
             await save.mutateAsync({
@@ -329,8 +360,15 @@ function EditorCanvas({
                 layout: autoLayout(latest.current.definition),
             });
         } catch (error) {
-            setDirty(true);
-            toast.error((error as ApiError).message ?? 'No se pudo guardar el borrador.');
+            if (closed.current) return;
+            const status = (error as ApiError).statusCode;
+            if (status === 404 || status === 409) closed.current = true;
+            const message =
+                status === 404 || status === 409
+                    ? 'Este borrador ya no existe o ya se publicó. Recarga la página.'
+                    : ((error as ApiError).message ?? 'No se pudo guardar el borrador.');
+            setSaveError(message);
+            toast.error(message);
         }
     }, [readOnly, save]);
 
@@ -345,6 +383,7 @@ function EditorCanvas({
             if (readOnly) return;
             setDefinition(sanitize(next));
             setServerIssues([]);
+            setSaveError(null);
             setDirty(true);
         },
         [readOnly],
@@ -433,7 +472,10 @@ function EditorCanvas({
         (category: WorkflowStateCategory, position?: { x: number; y: number }) => {
             if (readOnly) return;
             const current = latest.current.definition;
-            const code = uniqueCode(CATEGORY_LABEL[category], new Set(current.states.map((state) => state.code)));
+            const names = new Set(current.states.map((state) => state.name.toLowerCase()));
+            let name = 'Nueva etapa';
+            for (let n = 2; names.has(name.toLowerCase()); n++) name = `Nueva etapa ${n}`;
+            const code = uniqueCode(name, new Set(current.states.map((state) => state.code)));
             const box = wrapper.current?.getBoundingClientRect();
             const at =
                 position ??
@@ -443,7 +485,7 @@ function EditorCanvas({
                 });
             const state: WorkflowState = {
                 code,
-                name: CATEGORY_LABEL[category],
+                name,
                 category,
                 color: CATEGORY_TONE[category],
                 requirements: [],
@@ -460,6 +502,7 @@ function EditorCanvas({
             change({ ...current, states: [...current.states, state] });
             setSelection({ kind: 'node', id: code });
             setTab('etapa');
+            setJustCreated(code);
         },
         [readOnly, change, reactFlow],
     );
@@ -474,8 +517,39 @@ function EditorCanvas({
         [addStage, reactFlow],
     );
 
-    const updateState = (next: WorkflowState) =>
-        change({ ...definition, states: definition.states.map((state) => (state.code === next.code ? next : state)) });
+    const updateState = (next: WorkflowState) => {
+        const previous = definition.states.find((state) => state.code === next.code);
+        change({
+            ...definition,
+            states: definition.states.map((state) => (state.code === next.code ? next : state)),
+            transitions: definition.transitions.map((t) =>
+                previous && t.to === next.code && t.label === previous.name && next.name.trim() ? { ...t, label: next.name } : t,
+            ),
+        });
+    };
+
+    const codeFollowsName = (code: string) => !readOnly && fixedCodes !== null && !fixedCodes.has(code);
+
+    function renameCode(code: string) {
+        const current = latest.current.definition;
+        const state = current.states.find((s) => s.code === code);
+        if (!state || !codeFollowsName(code) || !state.name.trim()) return;
+        const next = uniqueCode(state.name, new Set(current.states.filter((s) => s.code !== code).map((s) => s.code)));
+        if (next === code) return;
+        change({
+            ...current,
+            states: current.states.map((s) => (s.code === code ? { ...s, code: next } : s)),
+            transitions: current.transitions.map((t) => ({
+                ...t,
+                from: t.from === code ? next : t.from,
+                to: t.to === code ? next : t.to,
+                action: t.action === `PASAR_A_${code}` ? `PASAR_A_${next}`.slice(0, 50) : t.action,
+            })),
+        });
+        setNodes((current) => current.map((node) => (node.id === code ? { ...node, id: next } : node)));
+        setSelection((current) => (current?.kind === 'node' && current.id === code ? { kind: 'node', id: next } : current));
+        setJustCreated(null);
+    }
     const updateTransition = (next: WorkflowTransition) =>
         change({ ...definition, transitions: definition.transitions.map((t, i) => (i === selectedIndex ? next : t)) });
 
@@ -484,8 +558,8 @@ function EditorCanvas({
         setNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)));
     }
 
-    function pickIssue(issue: WorkflowIssue) {
-        const state = definition.states.find((s) => issue.message.includes(s.code) || issue.message.includes(`«${s.name}»`));
+    function pickIssue(issue: ShownIssue) {
+        const state = definition.states.find((s) => s.code === issue.stateCode);
         if (!state) return;
         setSelection({ kind: 'node', id: state.code });
         setNodes((current) => current.map((node) => ({ ...node, selected: node.id === state.code })));
@@ -517,11 +591,14 @@ function EditorCanvas({
     }
 
     async function runDiscard() {
+        closed.current = true;
+        setDirty(false);
         try {
             await discard.mutateAsync();
             toast.success('Borrador descartado.');
             onSwitch(null);
         } catch (error) {
+            closed.current = false;
             toast.error((error as ApiError).message ?? 'No se pudo descartar.');
         } finally {
             setConfirm(null);
@@ -538,7 +615,15 @@ function EditorCanvas({
     }
 
     const hasDraft = workflow.versions.some((version) => version.status === 'DRAFT');
-    const saveState = save.isPending ? 'Guardando…' : dirty ? 'Cambios sin guardar' : detail.status === 'DRAFT' ? 'Guardado' : null;
+    const saveState = save.isPending
+        ? 'Guardando…'
+        : saveError
+          ? 'No se guardó el último cambio'
+          : dirty
+            ? 'Cambios sin guardar'
+            : detail.status === 'DRAFT'
+              ? 'Guardado'
+              : null;
     const publishedVersion = workflow.versions.find((version) => version.status === 'PUBLISHED');
     const versionLine = [
         publishedVersion
@@ -684,7 +769,7 @@ function EditorCanvas({
                         nodesConnectable={!readOnly}
                         deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
                         fitView
-                        fitViewOptions={{ padding: 32, minZoom: 0.6 }}
+                        fitViewOptions={{ padding: 32, minZoom: 0.5 }}
                         minZoom={0.3}
                         maxZoom={1.6}
                     >
@@ -752,6 +837,9 @@ function EditorCanvas({
                                         readOnly={readOnly}
                                         openOrders={detail.ordersByState[selectedState.code] ?? 0}
                                         autoMain={autoMain}
+                                        codeFollowsName={codeFollowsName(selectedState.code)}
+                                        focusName={justCreated === selectedState.code}
+                                        onRename={() => renameCode(selectedState.code)}
                                         onChange={updateState}
                                         onDelete={() => {
                                             change({
@@ -788,8 +876,55 @@ function EditorCanvas({
                                                 </li>
                                             ))}
                                         {!readOnly && (
-                                            <li className="pt-3 text-xs text-muted-foreground">
-                                                Para agregar una salida, une esta etapa con otra en el lienzo.
+                                            <li className="flex flex-col gap-3 border-t border-border pt-3">
+                                                <div className="grid gap-1.5">
+                                                    <Label htmlFor="add-exit">Agregar salida hacia</Label>
+                                                    <Select
+                                                        value=""
+                                                        onValueChange={(to) =>
+                                                            onConnect({ source: selectedState.code, target: to, sourceHandle: null, targetHandle: null })
+                                                        }
+                                                    >
+                                                        <SelectTrigger id="add-exit" className="w-full">
+                                                            <SelectValue placeholder="Elige la etapa destino" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {definition.states
+                                                                .filter((s) => s.code !== selectedState.code)
+                                                                .map((s) => (
+                                                                    <SelectItem key={s.code} value={s.code}>
+                                                                        {s.name}
+                                                                    </SelectItem>
+                                                                ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="grid gap-1.5">
+                                                    <Label htmlFor="add-entry">Agregar entrada desde</Label>
+                                                    <Select
+                                                        value=""
+                                                        onValueChange={(from) =>
+                                                            onConnect({ source: from, target: selectedState.code, sourceHandle: null, targetHandle: null })
+                                                        }
+                                                    >
+                                                        <SelectTrigger id="add-entry" className="w-full">
+                                                            <SelectValue placeholder="Elige la etapa de origen" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value={ENTRY_NODE_ID}>Entrada (al registrar)</SelectItem>
+                                                            {definition.states
+                                                                .filter((s) => s.code !== selectedState.code && !s.isFinal)
+                                                                .map((s) => (
+                                                                    <SelectItem key={s.code} value={s.code}>
+                                                                        {s.name}
+                                                                    </SelectItem>
+                                                                ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <p className="text-xs text-muted-foreground">
+                                                    También puedes unir dos etapas en el lienzo arrastrando desde el punto derecho de una.
+                                                </p>
                                             </li>
                                         )}
                                     </ul>

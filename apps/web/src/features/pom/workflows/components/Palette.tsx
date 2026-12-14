@@ -11,7 +11,9 @@ export function Palette({ onAdd }: { onAdd: (category: WorkflowStateCategory) =>
     return (
         <aside aria-label="Paleta" className="flex w-[184px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-card p-4">
             <h2 className="text-[13px] font-semibold">Etapas</h2>
-            <p className="text-xs text-muted-foreground">Arrastra una categoría al lienzo o haz clic para crear una etapa.</p>
+            <p className="text-xs text-muted-foreground">
+                Haz clic en una categoría para crear una etapa. Se acomoda sola: únela con otra etapa arrastrando desde su punto derecho.
+            </p>
             <ul className="flex flex-col gap-1.5">
                 {WORKFLOW_STATE_CATEGORIES.map((category) => (
                     <li key={category}>
