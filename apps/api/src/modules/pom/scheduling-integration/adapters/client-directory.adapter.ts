@@ -60,10 +60,7 @@ export class ClientDirectoryAdapter implements ClientDirectoryPort {
   ): Promise<string[]> {
     const needle = term.trim();
     if (!needle) return [];
-    const condition = searchCondition(
-      [Prisma.sql`name`],
-      needle,
-    );
+    const condition = searchCondition([Prisma.sql`name`], needle);
     if (!condition) return [];
     const rows = await this.prisma.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT id::text AS id FROM clients WHERE organization_id = ${organizationId}::uuid AND deleted_at IS NULL AND ${condition}`,

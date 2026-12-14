@@ -80,8 +80,20 @@ describe('WasteRequestServiceLocationAdapter', () => {
       {
         id: 'wr-1',
         stops: [
-          { kind: 'PICKUP', lat: 4.6, lng: -74.1, address: 'Calle 1', city: 'Bogotá' },
-          { kind: 'DELIVERY', lat: 6.2, lng: -75.6, address: 'Bodega 3', city: 'Medellín' },
+          {
+            kind: 'PICKUP',
+            lat: 4.6,
+            lng: -74.1,
+            address: 'Calle 1',
+            city: 'Bogotá',
+          },
+          {
+            kind: 'DELIVERY',
+            lat: 6.2,
+            lng: -75.6,
+            address: 'Bodega 3',
+            city: 'Medellín',
+          },
         ],
       },
     ]);

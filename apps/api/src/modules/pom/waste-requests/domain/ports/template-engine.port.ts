@@ -70,7 +70,10 @@ export class TemplateEngineAccessError extends Error {
 
 export interface TemplateEnginePort {
   listTemplates(apiKey: string): Promise<TemplateEngineListedTemplate[]>;
-  getContract(apiKey: string, templateId: string): Promise<TemplateEngineContract>;
+  getContract(
+    apiKey: string,
+    templateId: string,
+  ): Promise<TemplateEngineContract>;
   validatePayload(
     apiKey: string,
     templateId: string,

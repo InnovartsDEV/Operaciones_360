@@ -150,7 +150,10 @@ export class WeighingSettingsService {
       }
     }
     if (before.scaleAgent.url !== after.scaleAgent.url) {
-      agentChanges.url = { from: before.scaleAgent.url, to: after.scaleAgent.url };
+      agentChanges.url = {
+        from: before.scaleAgent.url,
+        to: after.scaleAgent.url,
+      };
     }
     if (before.scaleAgent.request !== after.scaleAgent.request) {
       agentChanges.request = {
@@ -175,8 +178,13 @@ export class WeighingSettingsService {
       });
     }
 
-    const headerChanges: Record<string, { from: string | null; to: string | null }> = {};
-    for (const field of Object.keys(after.ticketHeader) as (keyof typeof after.ticketHeader)[]) {
+    const headerChanges: Record<
+      string,
+      { from: string | null; to: string | null }
+    > = {};
+    for (const field of Object.keys(
+      after.ticketHeader,
+    ) as (keyof typeof after.ticketHeader)[]) {
       if (before.ticketHeader[field] !== after.ticketHeader[field]) {
         headerChanges[field] = {
           from: before.ticketHeader[field],

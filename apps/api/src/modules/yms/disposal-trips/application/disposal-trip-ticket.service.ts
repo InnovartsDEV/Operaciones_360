@@ -180,29 +180,36 @@ export class DisposalTripTicketService {
     const serviceIds = distinctIds(
       trip.entries.map((entry) => entry.scheduledServiceId),
     );
-    const [clients, sites, parameterNames, driverNames, capacity, services, header] =
-      await Promise.all([
-        clientIds.length > 0
-          ? this.clientDirectory.findOrganizationClients(
-              organizationId,
-              clientIds,
-            )
-          : Promise.resolve({} as Record<string, DirectoryClient>),
-        siteIds.length > 0
-          ? this.disposalTrips.findDisposalSites(organizationId, siteIds)
-          : Promise.resolve({} as Record<string, CodeNameRef>),
-        this.disposalTrips.findParameterNames(organizationId, parameterIds),
-        trip.driverId
-          ? this.disposalTrips.findDriverNames(organizationId, [trip.driverId])
-          : Promise.resolve({} as Record<string, string>),
-        vehicle
-          ? this.vehicleCapacity.getMaxCapacity(vehicle)
-          : Promise.resolve(null),
-        serviceIds.length > 0
-          ? this.scheduledServices.findByIds(organizationId, serviceIds)
-          : Promise.resolve([] as ScheduledService[]),
-        this.ticketHeader(organizationId),
-      ]);
+    const [
+      clients,
+      sites,
+      parameterNames,
+      driverNames,
+      capacity,
+      services,
+      header,
+    ] = await Promise.all([
+      clientIds.length > 0
+        ? this.clientDirectory.findOrganizationClients(
+            organizationId,
+            clientIds,
+          )
+        : Promise.resolve({} as Record<string, DirectoryClient>),
+      siteIds.length > 0
+        ? this.disposalTrips.findDisposalSites(organizationId, siteIds)
+        : Promise.resolve({} as Record<string, CodeNameRef>),
+      this.disposalTrips.findParameterNames(organizationId, parameterIds),
+      trip.driverId
+        ? this.disposalTrips.findDriverNames(organizationId, [trip.driverId])
+        : Promise.resolve({} as Record<string, string>),
+      vehicle
+        ? this.vehicleCapacity.getMaxCapacity(vehicle)
+        : Promise.resolve(null),
+      serviceIds.length > 0
+        ? this.scheduledServices.findByIds(organizationId, serviceIds)
+        : Promise.resolve([] as ScheduledService[]),
+      this.ticketHeader(organizationId),
+    ]);
     const entryTypes = sortParkEntryTypes(services.map(parkEntryTypeOf));
 
     const tripClients = trip.entries.map((entry) =>

@@ -19,10 +19,7 @@ import {
   type UpdateTemplateEngineSettings,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import {
-  openSecret,
-  sealSecret,
-} from '../../../../common/crypto/secret-box';
+import { openSecret, sealSecret } from '../../../../common/crypto/secret-box';
 import {
   TEMPLATE_ENGINE_PORT,
   TemplateEngineAccessError,
@@ -35,7 +32,10 @@ export const TEMPLATES_NOT_CONFIGURED_MESSAGE =
 
 export type TemplateEngineCredentials = {
   apiKey: string;
-  templates: Record<TemplateEngineOperation, TemplateEngineSelectedTemplate | null>;
+  templates: Record<
+    TemplateEngineOperation,
+    TemplateEngineSelectedTemplate | null
+  >;
 };
 
 type StoredTemplateEngineConfig = {
@@ -69,11 +69,15 @@ export class TemplateEngineSettingsService {
     organizationId: string,
   ): Promise<StoredTemplateEngineConfig> {
     const row = await this.prisma.organizationIntegration.findUnique({
-      where: { organizationId_provider: { organizationId, provider: PROVIDER } },
+      where: {
+        organizationId_provider: { organizationId, provider: PROVIDER },
+      },
       select: { config: true, enabled: true },
     });
     if (!row || !row.enabled) return {};
-    return row.config && typeof row.config === 'object' && !Array.isArray(row.config)
+    return row.config &&
+      typeof row.config === 'object' &&
+      !Array.isArray(row.config)
       ? (row.config as StoredTemplateEngineConfig)
       : {};
   }
@@ -102,7 +106,10 @@ export class TemplateEngineSettingsService {
   ): Promise<TemplateEngineCredentials> {
     const config = await this.stored(organizationId);
     const templates = this.templatesOf(config);
-    if (!config.apiKey || operations.some((operation) => !templates[operation])) {
+    if (
+      !config.apiKey ||
+      operations.some((operation) => !templates[operation])
+    ) {
       throw new UnprocessableEntityException(TEMPLATES_NOT_CONFIGURED_MESSAGE);
     }
     return { apiKey: openSecret(config.apiKey, this.secretKey), templates };
@@ -122,7 +129,10 @@ export class TemplateEngineSettingsService {
   ): Promise<TemplateEngineSettings> {
     const current = await this.stored(organizationId);
     let apiKey = current.apiKey ?? null;
-    if (input.apiKey !== undefined && input.apiKey !== INTEGRATION_SECRET_MASK) {
+    if (
+      input.apiKey !== undefined &&
+      input.apiKey !== INTEGRATION_SECRET_MASK
+    ) {
       apiKey = input.apiKey?.trim()
         ? sealSecret(input.apiKey.trim(), this.secretKey)
         : null;
@@ -142,7 +152,9 @@ export class TemplateEngineSettingsService {
     }
     const config = { apiKey, templates } as unknown as Prisma.InputJsonObject;
     await this.prisma.organizationIntegration.upsert({
-      where: { organizationId_provider: { organizationId, provider: PROVIDER } },
+      where: {
+        organizationId_provider: { organizationId, provider: PROVIDER },
+      },
       create: { organizationId, provider: PROVIDER, enabled: true, config },
       update: { enabled: true, config },
     });
@@ -212,7 +224,8 @@ export class TemplateEngineSettingsService {
           selected.templateId,
         );
         const published = contract.versionNumber !== null;
-        const serieMissing = contract.numbering === 'AUTOMATICO' && !selected.serie;
+        const serieMissing =
+          contract.numbering === 'AUTOMATICO' && !selected.serie;
         results.push({
           operation,
           configured: true,

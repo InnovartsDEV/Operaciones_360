@@ -142,8 +142,9 @@ describe('CarteraCacheService', () => {
   });
 
   it('guarda la cartera consultada en Siesa y la vuelve a leer', async () => {
-    pullAccountStatement.mockImplementation((_organizationId: string, code: string) =>
-      Promise.resolve(code === 'C1' ? [overdueRow()] : [alDiaRow()]),
+    pullAccountStatement.mockImplementation(
+      (_organizationId: string, code: string) =>
+        Promise.resolve(code === 'C1' ? [overdueRow()] : [alDiaRow()]),
     );
 
     await service.warmUp('org-1');

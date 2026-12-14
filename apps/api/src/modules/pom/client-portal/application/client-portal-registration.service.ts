@@ -30,7 +30,8 @@ export class ClientPortalRegistrationService {
   ) {}
 
   private async resolveOrganization(slug?: string) {
-    const target = slug?.trim() || this.config.get<string>('CLIENT_PORTAL_ORG_SLUG');
+    const target =
+      slug?.trim() || this.config.get<string>('CLIENT_PORTAL_ORG_SLUG');
     const organization = target
       ? await this.prisma.organization.findUnique({ where: { slug: target } })
       : null;

@@ -100,7 +100,10 @@ export class QuoteDocumentGenerationService {
     );
   }
 
-  private selectedFor(credentials: TemplateEngineCredentials, code: SystemTemplateCode) {
+  private selectedFor(
+    credentials: TemplateEngineCredentials,
+    code: SystemTemplateCode,
+  ) {
     const selected = credentials.templates[SYSTEM_TEMPLATES[code].operation];
     if (!selected) {
       throw new UnprocessableEntityException(
@@ -164,7 +167,10 @@ export class QuoteDocumentGenerationService {
     const { wasteRequest, client } = input;
     const codes = this.templateCodesFor(wasteRequest.requiresTransport);
     this.assertClientData(client, wasteRequest, codes);
-    const credentials = await this.credentialsFor(wasteRequest.organizationId, codes);
+    const credentials = await this.credentialsFor(
+      wasteRequest.organizationId,
+      codes,
+    );
 
     const today = isoDate(bogotaTodayDate());
     const deadline = Date.now() + TEMPLATE_ENGINE_TIMEOUT_MS;
@@ -206,7 +212,11 @@ export class QuoteDocumentGenerationService {
       }
       generated = await Promise.all(
         requested.map(async (entry) => {
-          await this.waitUntilGenerated(credentials.apiKey, entry.documentId, deadline);
+          await this.waitUntilGenerated(
+            credentials.apiKey,
+            entry.documentId,
+            deadline,
+          );
           return {
             ...entry,
             pdf: await this.templateEngine.downloadPdf(
@@ -238,7 +248,10 @@ export class QuoteDocumentGenerationService {
     const { wasteRequest, client } = input;
     const codes = this.templateCodesFor(wasteRequest.requiresTransport);
     this.assertClientData(client, wasteRequest, codes);
-    const credentials = await this.credentialsFor(wasteRequest.organizationId, codes);
+    const credentials = await this.credentialsFor(
+      wasteRequest.organizationId,
+      codes,
+    );
     const today = isoDate(bogotaTodayDate());
 
     try {

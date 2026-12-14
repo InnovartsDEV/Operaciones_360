@@ -33,7 +33,11 @@ describe('SiesaHttpClientAdapter', () => {
     });
     const adapter = makeAdapter(request);
 
-    const result = await adapter.request({ connection, method: 'GET', url: '' });
+    const result = await adapter.request({
+      connection,
+      method: 'GET',
+      url: '',
+    });
 
     expect(result).toEqual([{ id: '1' }]);
   });
@@ -44,7 +48,11 @@ describe('SiesaHttpClientAdapter', () => {
     });
     const adapter = makeAdapter(request);
 
-    const result = await adapter.request({ connection, method: 'GET', url: '' });
+    const result = await adapter.request({
+      connection,
+      method: 'GET',
+      url: '',
+    });
 
     expect(result).toEqual([]);
   });
@@ -78,7 +86,11 @@ describe('SiesaHttpClientAdapter', () => {
     });
     const adapter = makeAdapter(request);
 
-    const result = await adapter.request({ connection, method: 'GET', url: '' });
+    const result = await adapter.request({
+      connection,
+      method: 'GET',
+      url: '',
+    });
 
     expect(result).toEqual([]);
   });

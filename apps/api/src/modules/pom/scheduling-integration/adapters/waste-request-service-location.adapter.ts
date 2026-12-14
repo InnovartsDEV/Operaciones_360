@@ -15,7 +15,9 @@ type StopPoint = {
   lng: number | null;
 };
 
-function deliveryPoint(stop: StopPoint | undefined): ExternalServicePoint | null {
+function deliveryPoint(
+  stop: StopPoint | undefined,
+): ExternalServicePoint | null {
   if (!stop) return null;
   const hasCoordinates = stop.lat !== null && stop.lng !== null;
   const address =
