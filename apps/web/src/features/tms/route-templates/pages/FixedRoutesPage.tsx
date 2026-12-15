@@ -449,14 +449,14 @@ export function FixedRoutesPage() {
             )}
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className='2xl:max-h-[90vh] overflow-x-visible' size="wide">
-                    <DialogHeader>
+                <ResponsiveDialogContent size="detail" fixedChrome>
+                    <DialogHeader className="shrink-0 gap-1 border-b border-border px-4 pt-4 pr-12 pb-3">
                         <DialogTitle>Crear ruta fija</DialogTitle>
                         <DialogDescription>
-                            Configura el vehículo, los días de la semana y los clientes de la ruta.
+                            Configura el vehículo, los días y las paradas de la ruta en cuatro pasos.
                         </DialogDescription>
                     </DialogHeader>
-                    <FixedRouteForm onDone={() => setShowForm(false)} />
+                    <FixedRouteForm onDone={() => setShowForm(false)} chrome="dialog" />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 

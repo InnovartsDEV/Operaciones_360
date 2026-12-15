@@ -2,12 +2,13 @@ import { sanitizeDigits } from '@/lib/input-masks';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateDriverCrewMember, CrewMemberDraft, DriverCrewMember } from '@repo/shared';
-import { Plus, X } from 'lucide-react';
+import { ChevronDown, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -20,12 +21,15 @@ import { mergeCrew } from '../lib/crew';
 export function CrewEditor({
     crew,
     onChange,
+    collapsibleAdd = false,
 }: {
     crew: CrewMemberDraft[];
     onChange: (crew: CrewMemberDraft[]) => void;
+    collapsibleAdd?: boolean;
 }) {
     const [manual, setManual] = useState({ name: '', documentNumber: '', role: '', email: '' });
     const [catalogSearch, setCatalogSearch] = useState('');
+    const [addOpen, setAddOpen] = useState(!collapsibleAdd);
 
     const queryClient = useQueryClient();
     const { data: catalog } = useDriverCrewMembers();
@@ -88,65 +92,9 @@ export function CrewEditor({
         }
     }
 
-    return (
+    const addPanel = (
         <div className="grid gap-3">
-            <Label>Tripulación ({crew.length})</Label>
-            <div className="rounded-lg border border-border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Acciones</TableHead>
-                            <TableHead>Nombre</TableHead>
-                            <TableHead>Cédula</TableHead>
-                            <TableHead>Rol</TableHead>
-                            <TableHead>Correo</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {crew.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
-                                    No hay tripulación registrada.
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            crew.map((member, index) => (
-                                <TableRow key={index}>
-                                    <TableCell>
-                                        <RowActions
-                                            label="Acciones del tripulante"
-                                            items={[
-                                                {
-                                                    label: 'Quitar de la tripulación',
-                                                    icon: X,
-                                                    destructive: true,
-                                                    onSelect: () => removeMember(index),
-                                                },
-                                            ]}
-                                        />
-                                    </TableCell>
-                                    <TableCell>{member.name}</TableCell>
-                                    <TableCell>
-                                        <TruncatedText
-                                            value={member.documentNumber}
-                                            width="max-w-32"
-                                            className="font-mono text-xs"
-                                        />
-                                    </TableCell>
-                                    <TableCell>{member.role ?? '—'}</TableCell>
-                                    <TableCell>
-                                        {member.email ?? (
-                                            <span className="text-muted-foreground">Sin correo</span>
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-end">
                 <div className="grid gap-1.5">
                     <Label htmlFor="crew-manual-name">Nombre</Label>
                     <Input
@@ -230,6 +178,83 @@ export function CrewEditor({
                         ))}
                     </div>
                 </div>
+            )}
+        </div>
+    );
+
+    return (
+        <div className="grid gap-3">
+            <Label>Tripulación ({crew.length})</Label>
+            <div className="rounded-lg border border-border">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Acciones</TableHead>
+                            <TableHead>Nombre</TableHead>
+                            <TableHead>Cédula</TableHead>
+                            <TableHead>Rol</TableHead>
+                            <TableHead>Correo</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {crew.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
+                                    No hay tripulación registrada.
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            crew.map((member, index) => (
+                                <TableRow key={index}>
+                                    <TableCell>
+                                        <RowActions
+                                            label="Acciones del tripulante"
+                                            items={[
+                                                {
+                                                    label: 'Quitar de la tripulación',
+                                                    icon: X,
+                                                    destructive: true,
+                                                    onSelect: () => removeMember(index),
+                                                },
+                                            ]}
+                                        />
+                                    </TableCell>
+                                    <TableCell>{member.name}</TableCell>
+                                    <TableCell>
+                                        <TruncatedText
+                                            value={member.documentNumber}
+                                            width="max-w-32"
+                                            className="font-mono text-xs"
+                                        />
+                                    </TableCell>
+                                    <TableCell>{member.role ?? '—'}</TableCell>
+                                    <TableCell>
+                                        {member.email ?? (
+                                            <span className="text-muted-foreground">Sin correo</span>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+
+            {collapsibleAdd ? (
+                <Collapsible open={addOpen} onOpenChange={setAddOpen}>
+                    <CollapsibleTrigger asChild>
+                        <Button type="button" variant="outline" className="w-fit">
+                            <Plus />
+                            Agregar tripulante
+                            <ChevronDown
+                                className={addOpen ? 'rotate-180 transition-transform' : 'transition-transform'}
+                            />
+                        </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-3">{addPanel}</CollapsibleContent>
+                </Collapsible>
+            ) : (
+                addPanel
             )}
         </div>
     );

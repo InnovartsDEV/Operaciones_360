@@ -35,7 +35,7 @@ export function EditFixedRoutePage() {
                 { label: 'Editar ruta fija' },
             ]}
         >
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-5xl">
                 <header className="flex flex-col gap-2">
                     <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
                         <RouteIcon className="size-6" />
