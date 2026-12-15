@@ -627,3 +627,30 @@ Correos configurables por salida (E14, V10). Solo en salidas manuales que no tie
 **Web.** En el panel de la salida, "Mandar un correo al tomar esta salida": a quién (cliente, responsable, roles, otros correos), asunto, texto con botones de variables y vista previa con datos de ejemplo. Las líneas con correo llevan un sobre.
 
 **Pruebas.** API 1311 (nuevas: `workflow-effect-mail.spec.ts`, bandeja en `order-status-history.spec.ts`). Caso nuevo 54 (11/11, repetible) con Mailpit: flujo de prueba `PRUEBA_W5C` de BIOGER con un correo en "Volver a cotización"; tomar la salida deja la fila en la bandeja ligada al historial, el despachador la marca enviada, va al correo fijo y a los admin, llega a Mailpit con etapas y motivo, una salida sin correo no escribe nada, la solicitud vuelve a su flujo; en terew, el validador no deja correo en "Enviar cotización" y un correo fijo mal escrito se rechaza. En el navegador: activar el correo en "Volver a cotización", marcar responsable y otros correos, guardado automático. Casos 48, 50 y 53 en verde; humo 6/6.
+
+## 22. Editor simple · diseño (2026-12-15, aprobado por el dueño)
+
+El flujo queda igual; cambia solo la pantalla `/workflows`, para que la use el administrador de la empresa sin saber de códigos ni permisos. Maqueta: https://claude.ai/artifact/DKWNmj7XsdwiwaSX44YFRA. Decisiones S1 a S6 aprobadas el 2026-12-15.
+
+| # | Decisión |
+|---|---|
+| S1 | Las salidas que no son de una persona (cliente, sistema, reglas de entrada) y las acciones con pantalla propia (`dedicated`) quedan en solo lectura: solo se cambia el nombre que ven los usuarios. No se pueden quitar ni desde el panel ni con la tecla Suprimir |
+| S2 | Camino es la única vista a la vista; "Por fases" pasa al menú ⋯ |
+| S3 | No se muestran Inicial ni Final. `isFinal` se calcula al guardar: etapa terminada o cancelada **sin salidas** (con la plantilla da lo mismo que hoy: solo Rechazada; Cerrada tiene Reabrir). `isInitial` se conserva como venga (las entradas son reglas) |
+| S4 | Probar es un botón de la barra que pone el lienzo en modo simulación; el panel muestra la prueba de la etapa elegida |
+| S5 | "+ Etapa después de X" crea la etapa y una salida manual de X hacia ella |
+| S6 | Pensado para el administrador de la empresa: nada técnico en lo básico |
+
+**Barra.** Título, una etiqueta de estado (Borrador · guardado / Guardando… / Publicado el …) y la línea de solicitudes abiertas. Botones: Probar, ⋯ (versiones, empezar desde plantilla, ver por fases, descartar borrador) y uno principal: Editar (copia la versión publicada), Abrir el borrador o Publicar cambios (valida en el servidor antes de pedir confirmación). Validar deja de ser un botón: los avisos se ven en vivo abajo.
+
+**Lienzo.** Sin paleta: "+ Etapa" y, con una etapa elegida, "+ Etapa después de …". La leyenda habla en palabras (la usa una persona, el cliente, la mueve el sistema).
+
+**Etapa (una página, sin pestañas).** Nombre y color; "¿Qué pasa en esta etapa?" con las 8 categorías y una frase cada una (no se juntan: los efectos dependen de la categoría); "Antes de salir hay que…" con dos botones (alguien lo marca / lo revisa el sistema); salidas en tarjetas (candado en las de solo lectura) y "+ Salida hacia…"; "Más opciones" plegado: nombre para el cliente, camino principal, quién marca cada requisito manual y el código.
+
+**Salida de una persona.** Nombre del botón, lleva a, pedir motivo, "Solo se puede si ya…" (requisitos de la etapa) y correos. "Más opciones": quién puede usarla (permiso con nombre legible), acción (solo las manuales sin pantalla propia, o una propia), condiciones como frase (comprobación o servicio + se cumple / no se cumple), orden entre salidas de la misma acción y "se puede volver".
+
+**Salida de solo lectura.** Aviso de quién la dispara, nombre editable, y en lectura: lleva a, la usa, solo si, exige, y qué otra salida de la misma acción gana si no se cumple.
+
+Sin cambios de API, de formato ni de validador. Pruebas: caso 53 y humo en verde, revisión en el navegador.
+
+**Hecho el 2026-12-15** (sin commit). Web solamente: `lib/labels.ts` (categorías en palabras con su frase, quién usa cada salida, permisos con nombre legible desde `RoleForm`, condiciones como frase, `isLockedExit`), `StagePanel` y `ExitPanel` reescritos, `Legend.tsx` (la paleta se borró), barra y selección en `WorkflowEditorPage`. La selección del lienzo sigue a la del panel (antes, al elegir una salida desde la lista, React Flow volvía a seleccionar la etapa). Los avisos solo se muestran en el borrador. Pruebas: caso 53 16/16, humo 6/6, en el navegador sobre terew: Editar, panel de etapa, salida del cliente en solo lectura, salida manual con Más opciones y una condición, "+ Etapa después de Cotizada" (crea etapa y salida), Probar, menú ⋯ y Descartar borrador; sin errores en la consola.
