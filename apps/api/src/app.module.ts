@@ -82,7 +82,13 @@ import { OrganizationScopeInterceptor } from './common/organization-scope/organi
         prisma: PrismaService,
         mailer: MailPort,
         config: ConfigService,
-      ) => ({ auth: createAuth(prisma, mailer, config) }),
+      ) => ({
+        auth: createAuth(prisma, mailer, config),
+        bodyParser: {
+          json: { limit: '2mb' },
+          urlencoded: { limit: '2mb' },
+        },
+      }),
     }),
     ParametersModule,
     MembersModule,
