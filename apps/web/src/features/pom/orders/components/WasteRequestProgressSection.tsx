@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { isOrderInProgress, type WasteRequest, type WasteRequestProgress } from '@repo/shared';
 import { AlertTriangle, CheckCircle2, Lock, Scale } from 'lucide-react';
 import { formatDateOnly } from '../../../../lib/date-only';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 import { formatWeightKg } from '../../../../lib/weighing';
 import { shouldShowWasteRequestProgress } from '../lib/waste-request-progress';
 import { cn } from '../../../../lib/utils';
@@ -63,6 +64,7 @@ export function WasteRequestProgressSection({
     wasteRequest: WasteRequest;
     canClose: boolean;
 }) {
+    const terms = useBusinessTerms();
     const [closing, setClosing] = useState(false);
     const progress = wasteRequest.progress;
     if (!progress || !shouldShowWasteRequestProgress(wasteRequest)) return null;
@@ -137,17 +139,17 @@ export function WasteRequestProgressSection({
                         ? (progress.shortfallKg ?? 0) > 0
                             ? `Faltan ${formatWeightKg(progress.shortfallKg ?? 0)}. La marca indica la tolerancia para sugerir el cierre (${percentFormatter.format(progress.tolerancePercent)} %).`
                             : 'Se completó la cantidad solicitada.'
-                        : 'Algún residuo se pidió en una unidad sin conversión a kg: no se calcula el porcentaje. Cierra la solicitud cuando corresponda.'}
+                        : `Algún ${terms.item} se pidió en una unidad sin conversión a kg: no se calcula el porcentaje. Cierra la solicitud cuando corresponda.`}
                 </p>
             </div>
 
             {itemsWithKg.length > 0 && (
                 <div className="flex flex-col gap-1">
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Por residuo</h4>
+                    <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Por {terms.item}</h4>
                     <ul className="flex flex-col divide-y divide-border text-sm">
                         {itemsWithKg.map((item) => (
                             <li key={item.itemId} className="flex items-baseline justify-between gap-3 py-1.5">
-                                <span className="text-foreground">{item.wasteTypeName ?? 'Residuo'}</span>
+                                <span className="text-foreground">{item.wasteTypeName ?? terms.itemTitle}</span>
                                 <span className="text-right tabular-nums text-muted-foreground">
                                     <span className="font-medium text-foreground">{formatWeightKg(item.deliveredKg)}</span>
                                     {item.requestedKg !== null ? ` / ${formatWeightKg(item.requestedKg)}` : ''}
@@ -156,7 +158,7 @@ export function WasteRequestProgressSection({
                         ))}
                         {progress.otherKg > 0 && (
                             <li className="flex items-baseline justify-between gap-3 py-1.5">
-                                <span className="text-foreground">Otros residuos</span>
+                                <span className="text-foreground">Otros {terms.items}</span>
                                 <span className="font-medium tabular-nums text-foreground">
                                     {formatWeightKg(progress.otherKg)}
                                 </span>

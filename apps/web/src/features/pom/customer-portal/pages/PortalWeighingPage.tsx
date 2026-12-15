@@ -198,7 +198,7 @@ function WeighingServiceCard({
                 )}
             </Section>
             {service.collectionEvidence && (
-                <Section title="Evidencias de la recolección">
+                <Section title={`Evidencias de la ${terms.pickup}`}>
                     <CollectionEvidenceDetails
                         evidence={service.collectionEvidence}
                         showClient={false}

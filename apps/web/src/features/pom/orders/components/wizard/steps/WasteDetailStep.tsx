@@ -659,7 +659,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
         )}
       </WizardSection>
 
-      <WizardSection title="Transporte y recolección">
+      <WizardSection title={`Transporte y ${terms.pickup}`}>
         <label
           htmlFor="wrw-requires-transport"
           className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
@@ -883,7 +883,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             </div>
             <div className="grid gap-2 sm:col-span-2">
               <Label htmlFor="wrw-pickup-address">
-                Dirección de recolección
+                Dirección de {terms.pickup}
               </Label>
               <PickupAddressField
                 id="wrw-pickup-address"
@@ -921,7 +921,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             </div>
             <div className="grid gap-2 sm:col-span-2">
               <Label htmlFor="wrw-pickup-start-date">
-                Fecha de inicio de recolección
+                Fecha de inicio de {terms.pickup}
               </Label>
               <DatePicker
                 id="wrw-pickup-start-date"
@@ -931,9 +931,9 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 }
               />
               <p className="text-xs text-muted-foreground">
-                La disponibilidad de fecha de recolección seleccionada será
-                validada por el área Logística y estará sujeta a revisión por
-                parte del Parque Ambiental Bioger. Su registro no implica
+                La disponibilidad de fecha de {terms.pickup} seleccionada será
+                validada por el área Logística y estará sujeta a revisión
+                {terms.wasteEnabled ? ' por parte del Parque Ambiental Bioger' : ''}. Su registro no implica
                 aceptación inmediata.
               </p>
             </div>
@@ -966,7 +966,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             </div>
             <div className="grid gap-2 sm:col-span-2">
               <Label htmlFor="wrw-pickup-frequency">
-                Frecuencia de recolección
+                Frecuencia de {terms.pickup}
               </Label>
               <Select
                 value={form.pickupFrequencyId ?? undefined}

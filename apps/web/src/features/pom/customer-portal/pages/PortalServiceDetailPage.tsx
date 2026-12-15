@@ -23,7 +23,7 @@ function stamp(value: string | null): string | null {
     return value ? formatEvidenceDateTime(value) : null;
 }
 
-function serviceSteps(service: ClientPortalServiceDetail): RailStep[] {
+function serviceSteps(service: ClientPortalServiceDetail, terms: PortalTerms): RailStep[] {
     const weighing = service.weighing;
     const collected = service.status === 'PENDIENTE_INGRESO' || service.status === 'EJECUTADO';
     const drafts = [
@@ -33,13 +33,13 @@ function serviceSteps(service: ClientPortalServiceDetail): RailStep[] {
         { key: 'en_sitio', title: 'En sitio', date: stamp(service.arrivedAt), reached: !!service.arrivedAt },
         {
             key: 'recolectado',
-            title: 'Recolectado',
+            title: terms.wasteEnabled ? 'Recolectado' : 'Recogido',
             date: stamp(service.completedAt),
             reached: collected,
         },
         {
             key: 'pesado',
-            title: 'Pesado en planta',
+            title: terms.wasteEnabled ? 'Pesado en planta' : 'Pesado',
             date: stamp(weighing?.entryAt ?? null),
             reached: !!weighing,
         },
@@ -81,7 +81,7 @@ function servicePresentation(service: ClientPortalServiceDetail, terms: PortalTe
         return {
             icon: CheckCircle2,
             heading: 'Servicio completado',
-            description: `Tus ${terms.items} se recolectaron y se pesaron en planta. Consulta el reporte y el tiquete de pesaje.`,
+            description: `Tus ${terms.items} se ${terms.wasteEnabled ? 'recolectaron' : 'recogieron'} y se pesaron en planta. Consulta el reporte y el tiquete de pesaje.`,
             tone: 'primary',
         };
     }
@@ -98,15 +98,15 @@ function servicePresentation(service: ClientPortalServiceDetail, terms: PortalTe
         case 'EJECUTADO':
             return {
                 icon: CheckCircle2,
-                heading: 'Recolección realizada',
+                heading: `${terms.pickedUpTitle} realizada`,
                 description: `Recogimos tus ${terms.items}. Van camino a la planta para su pesaje.`,
                 tone: 'primary',
             };
         case 'RECOLECTANDO':
             return {
                 icon: Truck,
-                heading: 'Recolectando',
-                description: `El conductor está recolectando tus ${terms.items}.`,
+                heading: terms.wasteEnabled ? 'Recolectando' : 'Recogiendo',
+                description: `El conductor está ${terms.collecting} tus ${terms.items}.`,
                 tone: 'primary',
             };
         case 'EN_RUTA':
@@ -206,7 +206,7 @@ export function PortalServiceDetailPage() {
                     </div>
                     <div className="hidden pt-4 md:block">
                         <PortalStepRail
-                            steps={serviceSteps(service)}
+                            steps={serviceSteps(service, terms)}
                             orientation="horizontal"
                             showProgress
                             ariaLabel="Progreso del servicio"
@@ -214,7 +214,7 @@ export function PortalServiceDetailPage() {
                     </div>
                     <div className="pt-4 md:hidden">
                         <PortalStepRail
-                            steps={serviceSteps(service)}
+                            steps={serviceSteps(service, terms)}
                             orientation="vertical"
                             ariaLabel="Progreso del servicio"
                         />
@@ -242,7 +242,7 @@ export function PortalServiceDetailPage() {
                         </div>
                     </Section>
 
-                    <Section title="Recolección" hint="Cuándo y de dónde viene este servicio." variant="inline">
+                    <Section title={terms.pickupTitle} hint="Cuándo y de dónde viene este servicio." variant="inline">
                         <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
                             <Row label="Fecha programada" value={formatServiceDate(service)} />
                             <Row label="Origen" value={serviceOrigin(service)} />
@@ -260,7 +260,7 @@ export function PortalServiceDetailPage() {
 
                     {service.collectionEvidence ? (
                         <Section
-                            title="Evidencias de la recolección"
+                            title={`Evidencias de la ${terms.pickup}`}
                             hint="Registro fotográfico y datos del servicio realizado."
                             variant="inline"
                         >
@@ -272,12 +272,12 @@ export function PortalServiceDetailPage() {
                         </Section>
                     ) : (
                         <Section
-                            title="Evidencias de la recolección"
+                            title={`Evidencias de la ${terms.pickup}`}
                             hint="Registro fotográfico y datos del servicio realizado."
                             variant="inline"
                         >
                             <p className="text-sm text-muted-foreground">
-                                El reporte de la recolección aparecerá aquí cuando el conductor la registre.
+                                El reporte de la {terms.pickup} aparecerá aquí cuando el conductor la registre.
                             </p>
                         </Section>
                     )}

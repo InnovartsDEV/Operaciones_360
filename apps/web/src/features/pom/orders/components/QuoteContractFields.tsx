@@ -1,3 +1,4 @@
+import { useBusinessTerms } from '../../../../lib/business-terms';
 import { sanitizeDigits } from '@/lib/input-masks';
 import { clientContactEmail, type Client, type WasteRequest } from '@repo/shared';
 import { Plus, Trash2 } from 'lucide-react';
@@ -52,6 +53,7 @@ export function QuoteContractFields({
     values: ContractFormValues;
     onChange: (patch: ContractEdits) => void;
 }) {
+    const terms = useBusinessTerms();
     const missing = missingClientFields(client);
     const dateError = contractDateError(values);
     const durationError = contractDurationError(values);
@@ -75,9 +77,13 @@ export function QuoteContractFields({
             <div className="grid gap-1">
                 <Label>Datos del contrato</Label>
                 <p className="text-xs text-muted-foreground">
-                    {wasteRequest.requiresTransport
-                        ? 'Contrato de ciclo completo: se usa la dirección de recolección de la solicitud.'
-                        : 'Contrato de disposición final.'}{' '}
+                    {terms.wasteEnabled
+                        ? wasteRequest.requiresTransport
+                            ? 'Contrato de ciclo completo: se usa la dirección de recolección de la solicitud.'
+                            : 'Contrato de disposición final.'
+                        : wasteRequest.requiresTransport
+                          ? `Contrato de transporte: se usa la dirección de ${terms.pickup} de la solicitud.`
+                          : 'Contrato del servicio.'}{' '}
                     Los datos del representante legal quedan guardados en el cliente.
                 </p>
             </div>

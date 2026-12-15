@@ -7,6 +7,7 @@ import { Truck, CheckCircle2, Trash2, CalendarCheck, Eye, Pencil, UserRound, Use
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { useHasModule, usePermissions } from '../../../../lib/permissions';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../../../../lib/waste-request-catalogs';
 import { useAxleConfigurations } from '../../../../lib/axle-configurations';
 import { DocumentViewerDialog } from '../../../../components/DocumentViewerDialogLazy';
@@ -52,6 +53,7 @@ export function WasteRequestDetail({
     onDeleted: () => void;
 }) {
     const { can, role, memberId } = usePermissions();
+    const terms = useBusinessTerms();
     const quotesEnabled = useHasModule('QUOTES');
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
@@ -547,7 +549,9 @@ export function WasteRequestDetail({
                                                 : '—'
                                         }
                                     />
-                                    <DetailRow label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
+                                    {terms.wasteEnabled && (
+                                        <DetailRow label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
+                                    )}
                                     {wasteRequest.isPublicUtility && (
                                         <DetailRow label="Código NUAP" value={wasteRequest.nuapCode ?? '—'} />
                                     )}
@@ -556,11 +560,11 @@ export function WasteRequestDetail({
                         },
                         {
                             id: 'residuo',
-                            label: 'Residuo',
+                            label: terms.itemTitle,
                             icon: Package,
                             content: (
                                 <>
-                                    <DetailSection title="Residuos" icon={Package}>
+                                    <DetailSection title={terms.itemsTitle} icon={Package}>
                                         <div className="flex flex-col gap-3">
                                             {wasteRequest.items.map((item, index) => (
                                                 <div
@@ -621,7 +625,7 @@ export function WasteRequestDetail({
                                             )}
                                             {wasteRequest.items.some((item) => item.lineValue !== null) && (
                                                 <DetailRow
-                                                    label="Disposición"
+                                                    label={terms.wasteEnabled ? 'Disposición' : 'Valor'}
                                                     value={currencyFormatter.format(
                                                         wasteRequest.items.reduce((sum, item) => sum + (item.lineValue ?? 0), 0),
                                                     )}
@@ -687,7 +691,7 @@ export function WasteRequestDetail({
                                                       <DetailRow label="Dirección" value={wasteRequest.pickupAddress ?? '—'} />
                                                       <DetailRow label="Frecuencia" value={nameById(pickupFrequencies.data, wasteRequest.pickupFrequencyId)} />
                                                       <DetailRow
-                                                          label="Inicio de recolección"
+                                                          label={`Inicio de ${terms.pickup}`}
                                                           value={
                                                               wasteRequest.pickupStartDate
                                                                   ? formatDateOnly(wasteRequest.pickupStartDate)
@@ -707,7 +711,10 @@ export function WasteRequestDetail({
 
                                               {!wasteRequest.requiresTransport &&
                                                   (wasteRequest.deliveryVehicles?.length ?? 0) > 0 && (
-                                                      <DetailSection title="Entrega en planta" icon={CalendarClock}>
+                                                      <DetailSection
+                                                          title={terms.wasteEnabled ? 'Entrega en planta' : 'Entrega con flota propia'}
+                                                          icon={CalendarClock}
+                                                      >
                                                           <DetailRow
                                                               label="Vehículos"
                                                               value={(wasteRequest.deliveryVehicles ?? [])

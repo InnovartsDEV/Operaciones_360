@@ -118,10 +118,11 @@ export function getWasteRequestStepErrors(
                             : 'Ingresa la cantidad de viajes.',
                     );
                 }
-                if (!form.pickupDepartment) errors.push('Selecciona el departamento de recolección.');
-                if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');
-                if (!form.pickupAddress?.trim()) errors.push('Ingresa la dirección de recolección.');
-                if (!form.pickupStartDate) errors.push('Selecciona la fecha de inicio de recolección.');
+                const pickup = wasteEnabled ? 'recolección' : 'recogida';
+                if (!form.pickupDepartment) errors.push(`Selecciona el departamento de ${pickup}.`);
+                if (!form.pickupCity) errors.push(`Selecciona la ciudad de ${pickup}.`);
+                if (!form.pickupAddress?.trim()) errors.push(`Ingresa la dirección de ${pickup}.`);
+                if (!form.pickupStartDate) errors.push(`Selecciona la fecha de inicio de ${pickup}.`);
                 if (!wasteEnabled) {
                     if (!form.dropoffDepartment) errors.push('Selecciona el departamento de entrega.');
                     if (!form.dropoffCity) errors.push('Selecciona la ciudad de entrega.');

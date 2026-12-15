@@ -33,9 +33,12 @@ export type ClientPortalOrganization = {
 };
 
 export function newRequestLabel(organizations?: ClientPortalOrganization[]): string {
-    return organizations?.some((organization) => organization.clientSiesaVerified)
+    if (!organizations?.some((organization) => organization.clientSiesaVerified)) {
+        return 'Nueva solicitud de cotización';
+    }
+    return organizations.some((organization) => organization.wasteEnabled)
         ? 'Nueva solicitud de recolección'
-        : 'Nueva solicitud de cotización';
+        : 'Nueva solicitud';
 }
 
 export function wasteSummary(

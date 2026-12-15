@@ -10,8 +10,10 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
+import { usePortalTerms } from '../lib/portal-terms';
 
 export function PortalListPage() {
+    const terms = usePortalTerms();
     const { data, isPending, error } = useQuery({
         queryKey: ['client-portal-waste-requests'],
         queryFn: () => apiClient.get<WasteRequest[]>('/api/customer-portal/waste-requests'),
@@ -32,7 +34,7 @@ export function PortalListPage() {
                     <h1 className="text-2xl font-semibold text-foreground">Mis solicitudes</h1>
                     <p className="text-sm text-muted-foreground">
                         {isPending
-                            ? 'Consulta el estado de tus solicitudes de recolección.'
+                            ? `Consulta el estado de tus solicitudes de ${terms.pickup}.`
                             : requestsSummaryLine(requests)}
                     </p>
                 </div>
@@ -71,7 +73,7 @@ export function PortalListPage() {
                                     : `Tienes ${awaiting.length} cotizaciones listas`}
                             </p>
                             <p className="text-[13px] text-muted-foreground">
-                                {awaiting[0].folio} · responde para que programemos la recolección.
+                                {awaiting[0].folio} · responde para que programemos la {terms.pickup}.
                             </p>
                         </div>
                     </div>

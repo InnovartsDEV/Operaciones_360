@@ -52,7 +52,7 @@ export function statusPresentation(
     if (wasteRequest.overdue) {
         return {
             icon: AlarmClock,
-            heading: 'Tu recolección está retrasada',
+            heading: `Tu ${terms.pickup} está retrasada`,
             description:
                 'La fecha programada ya pasó y el servicio aún no se ha realizado. Nuestro equipo te contactará para reprogramarlo.',
             tone: 'destructive',
@@ -80,7 +80,7 @@ export function statusPresentation(
     if (wasteRequest.workflowState.category === 'IN_PROGRESS' && wasteRequest.pendienteDeProgramacion) {
         return {
             icon: Clock,
-            heading: 'Estamos programando la siguiente recolección',
+            heading: `Estamos programando la siguiente ${terms.pickup}`,
             description: `Ya pesamos parte de tus ${terms.items}. Pronto te confirmaremos el siguiente vehículo.`,
             tone: 'primary',
         };
@@ -89,7 +89,7 @@ export function statusPresentation(
     if (wasteRequest.workflowState.category === 'SCHEDULED' && wasteRequest.pendienteDeProgramacion) {
         return {
             icon: Clock,
-            heading: 'Estamos programando tu recolección',
+            heading: `Estamos programando tu ${terms.pickup}`,
             description: wasteRequest.quoteRespondedAt
                 ? 'Aceptaste la cotización. Pronto te confirmaremos la fecha y hora del servicio.'
                 : 'Tu solicitud está lista para programar. Pronto te confirmaremos la fecha y hora del servicio.',
@@ -126,7 +126,7 @@ export function statusPresentation(
         },
         PROGRAMADA: {
             icon: CheckCircle2,
-            heading: 'Recolección programada',
+            heading: `${terms.pickupTitle} programada`,
             description: 'Tu solicitud fue aceptada y está lista para ejecutarse.',
             tone: 'primary',
         },

@@ -1,5 +1,6 @@
 import { bogotaNow } from '@/lib/date-time';
 import { useHasModule } from '../../../../lib/permissions';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 import { vehicleCapacityKg } from '@repo/shared';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,8 +46,7 @@ export type WasteRequestScheduleMode =
     | { kind: 'add' }
     | { kind: 'reschedule'; service: WasteRequestService };
 
-const TITLES: Record<WasteRequestScheduleMode['kind'], string> = {
-    schedule: 'Programar recolección',
+const TITLES: Record<Exclude<WasteRequestScheduleMode['kind'], 'schedule'>, string> = {
     add: 'Agregar vehículo',
     reschedule: 'Reprogramar vehículo',
 };
@@ -96,6 +96,7 @@ export function WasteRequestScheduleForm({
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
+    const terms = useBusinessTerms();
     const queryClient = useQueryClient();
     const today = todayISODate();
     const [rows, setRows] = useState<VehicleScheduleRowValue[]>(() => initialRows(wasteRequest, mode));
@@ -221,7 +222,9 @@ export function WasteRequestScheduleForm({
     return (
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             <DialogHeader className="shrink-0 gap-1 border-b px-4 pt-4 pr-12 pb-3">
-                <DialogTitle>{TITLES[mode.kind]}</DialogTitle>
+                <DialogTitle>
+                    {mode.kind === 'schedule' ? `Programar ${terms.pickup}` : TITLES[mode.kind]}
+                </DialogTitle>
                 <DialogDescription>
                     Folio {wasteRequest.folio}
                     {multiRow &&
@@ -258,7 +261,7 @@ export function WasteRequestScheduleForm({
                     <Alert>
                         <AlertTriangle />
                         <AlertDescription>
-                            El cliente pidió la recolección para el{' '}
+                            El cliente pidió la {terms.pickup} para el{' '}
                             {new Date(`${requestedDate}T00:00:00`).toLocaleDateString('es-CO')}, una fecha que ya pasó.
                             Acuerda una nueva antes de confirmar.
                         </AlertDescription>

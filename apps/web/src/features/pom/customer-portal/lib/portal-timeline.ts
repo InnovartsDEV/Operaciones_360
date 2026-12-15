@@ -148,7 +148,7 @@ export function buildPortalTimeline(
                       key: 'ingresos',
                       reached: weighedEntries.length > 0,
                       date: lastEntryDate ? formatDateOnly(lastEntryDate) : null,
-                      title: 'Ingresos a planta',
+                      title: terms.wasteEnabled ? 'Ingresos a planta' : 'Ingresos',
                       doneText: ingresosText,
                       currentText:
                           weighedEntries.length > 0 ? ingresosText : 'Esperamos el primer ingreso de tu vehículo.',
@@ -179,7 +179,9 @@ export function buildPortalTimeline(
             ? `Esperando aprobación de ${organizationName}.`
             : deliveryProposal?.status === 'RECHAZADA'
               ? `${organizationName} no aprobó la entrega: ${deliveryProposal.rejectionReason ?? 'sin motivo indicado'}.`
-              : 'Estamos agendando la entrega en planta.';
+              : terms.wasteEnabled
+                ? 'Estamos agendando la entrega en planta.'
+                : 'Estamos agendando la entrega.';
 
     const drafts: StepDraft[] = [
         {
@@ -214,9 +216,9 @@ export function buildPortalTimeline(
             doneText: windowText
                 ? windowText
                 : transport
-                ? `Recolección programada${scheduled ? ` para ${scheduled}` : ''}.`
-                : `Entrega en planta programada${scheduled ? ` para ${scheduled}` : ''}.`,
-            currentText: transport ? 'Estamos agendando tu recolección.' : deliveryPendingText,
+                ? `${terms.pickupTitle} programada${scheduled ? ` para ${scheduled}` : ''}.`
+                : `${terms.wasteEnabled ? 'Entrega en planta' : 'Entrega'} programada${scheduled ? ` para ${scheduled}` : ''}.`,
+            currentText: transport ? `Estamos agendando tu ${terms.pickup}.` : deliveryPendingText,
         },
         ...(transport
             ? ([
@@ -234,10 +236,10 @@ export function buildPortalTimeline(
                       key: 'recolectada',
                       reached: collected,
                       date: formatTimestamp(collectedAt),
-                      title: 'Recolectada',
+                      title: terms.pickedUpTitle,
                       doneText: `Recogimos tus ${terms.items}${vehiclesSuffix}.`,
                       currentText: arrived
-                          ? `El conductor está recolectando tus ${terms.items}.`
+                          ? `El conductor está ${terms.collecting} tus ${terms.items}.`
                           : 'El conductor va camino a tu dirección.',
                   },
               ] satisfies StepDraft[])
@@ -247,7 +249,7 @@ export function buildPortalTimeline(
             key: 'pesada',
             reached: weighed,
             date: formatTimestamp(weighedAt),
-            title: 'Pesada en planta',
+            title: terms.weighedTitle,
             doneText: `Tus ${terms.items} se pesaron ${terms.siteIn}${vehiclesSuffix}.`,
             currentText:
                 partialWeighText ??
@@ -310,7 +312,7 @@ export function buildPortalTimeline(
         steps[current] = {
             ...step,
             title: transport ? 'Atrasada' : CLIENT_DELIVERY_PENDING_LABEL,
-            description: `${transport ? 'La recolección' : 'La entrega en planta'} estaba programada para ${scheduled ?? 'una fecha que ya pasó'} y aún no se ha realizado.`,
+            description: `${transport ? `La ${terms.pickup}` : terms.wasteEnabled ? 'La entrega en planta' : 'La entrega'} estaba programada para ${scheduled ?? 'una fecha que ya pasó'} y aún no se ha realizado.`,
             date: scheduled,
             state: 'error',
         };

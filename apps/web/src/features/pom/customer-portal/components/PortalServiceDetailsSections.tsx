@@ -1,6 +1,7 @@
 import type { ClientPortalRequestServiceDetail, WasteRequest } from '@repo/shared';
 import { PortalEvidenceSection } from './PortalEvidenceSection';
 import { PortalWeighingSection } from './PortalWeighingSection';
+import { usePortalTerms } from '../lib/portal-terms';
 
 export function PortalServiceDetailsSections({
     wasteRequest,
@@ -11,6 +12,7 @@ export function PortalServiceDetailsSections({
     serviceDetails: ClientPortalRequestServiceDetail[] | undefined;
     sectionVariant?: 'card' | 'inline';
 }) {
+    const terms = usePortalTerms();
     const details = (serviceDetails ?? []).filter((detail) => detail.collectionEvidence || detail.weighing);
     if (details.length === 0) return null;
     const multiple = wasteRequest.services.filter((service) => service.status !== 'CANCELADO').length > 1;
@@ -28,7 +30,7 @@ export function PortalServiceDetailsSections({
                             wasteRequestId={wasteRequest.id}
                             evidence={detail.collectionEvidence}
                             sectionVariant={sectionVariant}
-                            title={`Evidencias de la recolección${suffix}`}
+                            title={`Evidencias de la ${terms.pickup}${suffix}`}
                         />
                         <PortalWeighingSection
                             weighing={detail.weighing}

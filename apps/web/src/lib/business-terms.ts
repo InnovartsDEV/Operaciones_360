@@ -18,6 +18,11 @@ const WASTE_TERMS = {
     itemTypeTitle: 'Tipo de residuo',
     itemTariffsTitle: 'Tarifas de residuo',
     itemTariffsDescription: 'Valor por unidad según residuo, tratamiento y unidad de medida.',
+    pickup: 'recolección',
+    pickupTitle: 'Recolección',
+    collecting: 'recolectando',
+    pickedUpTitle: 'Recolectada',
+    weighedTitle: 'Pesada en planta',
 };
 
 const GENERIC_TERMS: typeof WASTE_TERMS = {
@@ -38,6 +43,11 @@ const GENERIC_TERMS: typeof WASTE_TERMS = {
     itemTypeTitle: 'Producto',
     itemTariffsTitle: 'Tarifas de producto',
     itemTariffsDescription: 'Valor por unidad según producto y unidad de medida.',
+    pickup: 'recogida',
+    pickupTitle: 'Recogida',
+    collecting: 'recogiendo',
+    pickedUpTitle: 'Recogida',
+    weighedTitle: 'Pesada',
 };
 
 export function businessTerms(wasteEnabled: boolean) {

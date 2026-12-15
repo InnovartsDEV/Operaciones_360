@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { useOrganizationName } from '../../../../lib/organization-name';
+import { usePortalTerms } from '../lib/portal-terms';
 
 type ServicesTab = 'servicios' | 'recurrentes' | 'programaciones';
 
@@ -34,6 +35,7 @@ function TabCount({ value }: { value: number | undefined }) {
 }
 
 export function PortalServicesPage() {
+    const terms = usePortalTerms();
     const organizationName = useOrganizationName();
     const isOnline = useOnlineStatus();
     const [tab, setTab] = useState<ServicesTab>('servicios');
@@ -148,7 +150,7 @@ export function PortalServicesPage() {
 
                 <TabsContent value="servicios" className="flex flex-col gap-3">
                     <p className="text-sm text-muted-foreground">
-                        Recolecciones y entregas ya programadas. Usa el menú de cada fila para ver el detalle o
+                        {terms.wasteEnabled ? 'Recolecciones' : 'Recogidas'} y entregas ya programadas. Usa el menú de cada fila para ver el detalle o
                         solicitar un cambio.
                     </p>
                     {isPending ? (

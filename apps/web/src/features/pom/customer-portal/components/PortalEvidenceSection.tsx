@@ -2,6 +2,7 @@ import type { CollectionEvidence } from '@repo/shared';
 import { portalEvidencePhotoUrl } from '../../../../lib/collection-evidence';
 import { CollectionEvidenceDetails } from '../../../../components/CollectionEvidenceDetails';
 import { Section } from './PortalDetailParts';
+import { usePortalTerms } from '../lib/portal-terms';
 
 type PortalEvidenceSectionProps = {
     wasteRequestId: string;
@@ -14,12 +15,13 @@ export function PortalEvidenceSection({
     wasteRequestId,
     evidence,
     sectionVariant,
-    title = 'Evidencias de la recolección',
+    title,
 }: PortalEvidenceSectionProps) {
+    const terms = usePortalTerms();
     if (!evidence || evidence.photos.length === 0) return null;
     return (
         <Section
-            title={title}
+            title={title ?? `Evidencias de la ${terms.pickup}`}
             hint="Registro fotográfico y datos del servicio realizado."
             variant={sectionVariant}
         >

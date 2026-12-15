@@ -24,6 +24,7 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { usePermissions } from '../../../../lib/permissions';
+import { useBusinessTerms } from '../../../../lib/business-terms';
 import { tariffCurrency } from '../../../../lib/tariffs';
 import { useWasteRequestCatalogs } from '../../../../lib/waste-request-catalogs';
 import { previewTemplatePdfs } from '../lib/plantillas-client';
@@ -60,6 +61,7 @@ export function WasteRequestQuoteForm({
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const { can, hasModule } = usePermissions();
+    const terms = useBusinessTerms();
     const weighingEnabled = hasModule('WEIGHING');
     const [tripsInput, setTripsInput] = useState('');
     const canNegotiate = can('wasteRequest', 'negotiateTariff');
@@ -333,16 +335,16 @@ export function WasteRequestQuoteForm({
                             <AlertDescription>
                                 <span>
                                     {unpricedItems.length === 1
-                                        ? 'Este residuo no tiene tarifa: '
-                                        : 'Estos residuos no tienen tarifa: '}
+                                        ? `Este ${terms.item} no tiene tarifa: `
+                                        : `Estos ${terms.items} no tienen tarifa: `}
                                     <span className="font-medium text-foreground">
                                         {unpricedItems
-                                            .map((item) => item.wasteType?.name ?? 'Residuo')
+                                            .map((item) => item.wasteType?.name ?? terms.itemTitle)
                                             .join(', ')}
                                     </span>
-                                    . Para cotizar, todos los residuos deben tener su tarifa creada
+                                    . Para cotizar, todos los {terms.items} deben tener su tarifa creada
                                     {canCreateTariff
-                                        ? '. Haz clic en el residuo para crear su tarifa.'
+                                        ? `. Haz clic en el ${terms.item} para crear su tarifa.`
                                         : '. Pide a un usuario con permiso que la cree.'}
                                 </span>
                             </AlertDescription>
@@ -457,7 +459,7 @@ export function WasteRequestQuoteForm({
                                                 <div className="flex min-w-0 flex-col gap-0.5">
                                                     <span className="flex items-center gap-2 font-medium text-foreground">
                                                         <span className="truncate">
-                                                            {item.wasteType?.name ?? 'Residuo'}
+                                                            {item.wasteType?.name ?? terms.itemTitle}
                                                         </span>
                                                         <Badge variant="outline">Sin tarifa</Badge>
                                                     </span>
@@ -489,7 +491,7 @@ export function WasteRequestQuoteForm({
                                                 to="/tariffs"
                                                 search={createTariffSearch(item)}
                                                 className={`${rowClass} transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none`}
-                                                aria-label={`Crear tarifa para ${item.wasteType?.name ?? 'residuo'}`}
+                                                aria-label={`Crear tarifa para ${item.wasteType?.name ?? terms.item}`}
                                             >
                                                 {content}
                                             </Link>
@@ -513,7 +515,7 @@ export function WasteRequestQuoteForm({
                                             <div className="flex min-w-0 flex-col gap-0.5">
                                                 <span className="flex items-center gap-2 font-medium text-foreground">
                                                     <span className="truncate">
-                                                        {item.wasteType?.name ?? 'Residuo'}
+                                                        {item.wasteType?.name ?? terms.itemTitle}
                                                     </span>
                                                     {negotiated && <Badge variant="secondary">Negociado</Badge>}
                                                 </span>
@@ -525,7 +527,7 @@ export function WasteRequestQuoteForm({
                                                 </span>
                                             </div>
                                             <CurrencyInput
-                                                aria-label={`Valor unitario de ${item.wasteType?.name ?? 'residuo'}`}
+                                                aria-label={`Valor unitario de ${item.wasteType?.name ?? terms.item}`}
                                                 value={current ?? null}
                                                 onValueChange={(next) =>
                                                     setItemValues((prev) => ({ ...prev, [item.id]: next }))

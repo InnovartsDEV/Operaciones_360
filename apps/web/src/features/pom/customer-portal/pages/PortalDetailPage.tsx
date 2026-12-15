@@ -341,7 +341,7 @@ export function PortalDetailPage() {
           : null,
     },
     ...wasteRequest.items.map((item) => ({
-      label: `Disposición · ${item.wasteType?.name ?? terms.itemTitle}${
+      label: `${terms.wasteEnabled ? 'Disposición' : 'Valor'} · ${item.wasteType?.name ?? terms.itemTitle}${
         item.listTariffValue != null &&
         item.tariffValue != null &&
         item.listTariffValue !== item.tariffValue
@@ -482,7 +482,7 @@ export function PortalDetailPage() {
             <span>
               {deliveryWindows.length > 0
                 ? `Tu franja de ingreso terminó y aún faltan ${terms.items} por entregar. Programa una nueva franja.`
-                : "Indícanos los vehículos, fechas y conductores de tu entrega en planta."}
+                : `Indícanos los vehículos, fechas y conductores de tu ${terms.wasteEnabled ? 'entrega en planta' : 'entrega'}.`}
             </span>
             <Button
               size="lg"

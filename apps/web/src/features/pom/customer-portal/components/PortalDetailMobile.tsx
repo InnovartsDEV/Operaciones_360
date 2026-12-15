@@ -164,7 +164,7 @@ export function PortalDetailMobile({
                     ))}
                 </Section>
 
-                <Section title="Recolección">
+                <Section title={terms.pickupTitle}>
                     {pickupRows.map((row) => (
                         <Row key={row.label} label={row.label} value={row.value} />
                     ))}
@@ -220,7 +220,9 @@ export function PortalDetailMobile({
                                     : '—'
                             }
                         />
-                        <Row label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
+                        {terms.wasteEnabled && (
+                            <Row label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
+                        )}
                     </Section>
                 )}
             </div>

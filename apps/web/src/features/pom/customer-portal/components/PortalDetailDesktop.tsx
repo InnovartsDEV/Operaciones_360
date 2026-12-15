@@ -247,11 +247,13 @@ export function PortalDetailDesktop({
                     </Section>
 
                     <Section
-                        title="Recolección"
+                        title={terms.pickupTitle}
                         hint={
                             wasteRequest.requiresTransport
                                 ? `Dónde y cuándo recogemos tus ${terms.items}.`
-                                : `Dónde y cuándo entregas tus ${terms.items} en planta.`
+                                : terms.wasteEnabled
+                                  ? `Dónde y cuándo entregas tus ${terms.items} en planta.`
+                                  : `Dónde y cuándo entregas tus ${terms.items}.`
                         }
                         variant="inline"
                     >
@@ -366,7 +368,9 @@ export function PortalDetailDesktop({
                                             : '—'
                                     }
                                 />
-                                <Row label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
+                                {terms.wasteEnabled && (
+                                    <Row label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
+                                )}
                             </div>
                         )}
                     </section>

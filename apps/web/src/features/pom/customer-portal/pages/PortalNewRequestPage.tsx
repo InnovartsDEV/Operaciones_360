@@ -31,7 +31,7 @@ export function PortalNewRequestPage() {
             <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-semibold text-foreground">Nueva solicitud</h1>
                 <p className="text-sm text-muted-foreground">
-                    Completa los pasos para solicitar la recolección de tus {terms.items}.
+                    Completa los pasos para solicitar la {terms.pickup} de tus {terms.items}.
                 </p>
             </div>
 

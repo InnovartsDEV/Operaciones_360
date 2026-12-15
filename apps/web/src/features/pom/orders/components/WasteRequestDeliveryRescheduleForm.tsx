@@ -8,6 +8,7 @@ import type {
 import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, ApiError } from "../../../../lib/api-client";
+import { useBusinessTerms } from "../../../../lib/business-terms";
 import { todayInBogota } from "../../../../lib/date-only";
 import { useQuery } from "@tanstack/react-query";
 import { wasteRequestsQueryKey } from '../../../../lib/order-query-keys';
@@ -42,6 +43,7 @@ export function WasteRequestDeliveryRescheduleForm({
   onDone: () => void;
 }) {
   const isOnline = useOnlineStatus();
+  const terms = useBusinessTerms();
   const queryClient = useQueryClient();
   const fleet = useQuery({
     queryKey: ["client-fleet-active", wasteRequest.clientId],
@@ -101,9 +103,9 @@ export function WasteRequestDeliveryRescheduleForm({
           Reprogramar vehículo {service.requestSequence ?? ""} de la entrega
         </DialogTitle>
         <DialogDescription>
-          Cambia la fecha, hora, vehículo o conductor de este vehículo de la
-          entrega en planta de la solicitud {wasteRequest.folio}. Solo se pueden usar vehículos y
-          conductores de la flota del cliente.
+          Cambia la fecha, hora, vehículo o conductor de este vehículo de la{' '}
+          {terms.wasteEnabled ? 'entrega en planta' : 'entrega'} de la solicitud {wasteRequest.folio}. Solo se
+          pueden usar vehículos y conductores de la flota del cliente.
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
