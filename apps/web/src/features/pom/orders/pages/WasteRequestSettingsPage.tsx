@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { UpdateWasteRequestNotificationSettings } from '@repo/shared';
-import { AlertCircle, Scale } from 'lucide-react';
+import { AlertCircle, Mail, Scale } from 'lucide-react';
+import { authClient } from '../../../../lib/auth-client';
 import { usePermissions } from '../../../../lib/permissions';
 import { QuoteSignableDocumentsCard } from '../components/QuoteSignableDocumentsCard';
 import { apiClient, ApiError } from '../../../../lib/api-client';
@@ -10,6 +11,7 @@ import {
   WasteRequestCloseToleranceForm,
   wasteRequestCloseToleranceQueryKey,
 } from '../components/WasteRequestCloseToleranceForm';
+import { WasteRequestNotificationEmailsForm } from '../components/WasteRequestNotificationEmailsForm';
 import { Button } from '../../../../components/ui/button';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
@@ -17,20 +19,36 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 
+const BIOGER_ORGANIZATION_SLUG = 'bioger';
+
 export function WasteRequestSettingsPage() {
   const { can } = usePermissions();
   const terms = useBusinessTerms();
+  const { data: activeOrganization } = authClient.useActiveOrganization();
   const [toleranceOpen, setToleranceOpen] = useState(false);
+  const [emailsOpen, setEmailsOpen] = useState(false);
   const canManageTolerance = can("wasteRequest", "manageNotificationSettings");
+  const canManageEmails = canManageTolerance && activeOrganization?.slug === BIOGER_ORGANIZATION_SLUG;
   const canManageDocuments =
     can("parameter", "update") || can("parameter", "create");
 
-  const toleranceButton = (
-    <Button variant="outline" onClick={() => setToleranceOpen(true)}>
-      <Scale />
-      Tolerancia de cierre
-    </Button>
+  const actions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {canManageEmails && (
+        <Button variant="outline" onClick={() => setEmailsOpen(true)}>
+          <Mail />
+          Correos de aviso
+        </Button>
+      )}
+      {canManageTolerance && (
+        <Button variant="outline" onClick={() => setToleranceOpen(true)}>
+          <Scale />
+          Tolerancia de cierre
+        </Button>
+      )}
+    </div>
   );
+  const hasActions = canManageTolerance || canManageEmails;
 
   return (
     <AppLayout
@@ -42,11 +60,17 @@ export function WasteRequestSettingsPage() {
     >
       {canManageDocuments && (
         <QuoteSignableDocumentsCard
-          headerActions={canManageTolerance ? toleranceButton : undefined}
+          headerActions={hasActions ? actions : undefined}
         />
       )}
-      {!canManageDocuments && canManageTolerance && (
-        <div className="flex justify-end">{toleranceButton}</div>
+      {!canManageDocuments && hasActions && (
+        <div className="flex justify-end">{actions}</div>
+      )}
+      {canManageEmails && (
+        <NotificationEmailsDialog
+          open={emailsOpen}
+          onOpenChange={setEmailsOpen}
+        />
       )}
       {canManageTolerance && (
         <CloseToleranceDialog
@@ -55,6 +79,62 @@ export function WasteRequestSettingsPage() {
         />
       )}
     </AppLayout>
+  );
+}
+
+function NotificationEmailsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const {
+    data: settings,
+    isPending,
+    error,
+  } = useQuery({
+    queryKey: wasteRequestCloseToleranceQueryKey,
+    queryFn: () =>
+      apiClient.get<UpdateWasteRequestNotificationSettings>(
+        "/api/orders/notification-settings",
+      ),
+    enabled: open,
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Correos de aviso</DialogTitle>
+          <DialogDescription>
+            Correos que reciben avisos de solicitudes bloqueadas, cartera
+            retenida, cotizaciones aceptadas o rechazadas y avance de
+            solicitudes.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertDescription>
+              {(error as ApiError).message ?? "No se pudieron cargar los correos."}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isPending && (
+          <OfflineOrSkeleton>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          </OfflineOrSkeleton>
+        )}
+
+        {settings && <WasteRequestNotificationEmailsForm settings={settings} />}
+      </DialogContent>
+    </Dialog>
   );
 }
 

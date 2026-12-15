@@ -5,7 +5,7 @@ import { OrganizationIntegrationsForm } from './OrganizationIntegrationsForm';
 export function OrganizationIntegrationsDialog({ target, onClose }: RowActionDialogProps<OrganizationRow>) {
     return (
         <ResponsiveDialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-            <ResponsiveDialogContent size="form">
+            <ResponsiveDialogContent size="wide" fixedChrome>
                 {target && (
                     <OrganizationIntegrationsForm
                         key={target.id}

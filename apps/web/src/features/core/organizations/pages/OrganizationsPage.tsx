@@ -203,7 +203,7 @@ export function OrganizationsPage() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!configuring} onOpenChange={(open) => !open && setConfiguring(null)}>
-                <ResponsiveDialogContent>
+                <ResponsiveDialogContent size="wide" fixedChrome>
                     {configuring && (
                         <OrganizationConfigForm
                             key={configuring.organization.id}
