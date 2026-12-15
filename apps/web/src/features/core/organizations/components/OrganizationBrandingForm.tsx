@@ -4,6 +4,7 @@ import type { OrganizationBranding } from '@repo/shared';
 import { AlertCircle, Upload, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
+import { authClient } from '../../../../lib/auth-client';
 import { useOrganizationBranding, useInvalidateBranding } from '../../../../lib/org-branding';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
@@ -86,6 +87,8 @@ function BrandEditor({ branding }: { branding: OrganizationBranding }) {
         mutationFn: () => apiClient.patch<OrganizationBranding>('/api/organization/branding', form),
         onSuccess: async () => {
             toast.success('Apariencia actualizada.');
+            authClient.$store.notify('$activeOrgSignal');
+            authClient.$store.notify('$listOrg');
             await invalidateBranding();
         },
         onError: (error) =>

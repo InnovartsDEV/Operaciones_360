@@ -21,12 +21,12 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 <div className="flex h-full w-full flex-col items-center justify-between px-10">
                     <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center">
                         <motion.img
-                            src="/Logo.webp"
+                            src="/Logo-light.webp"
                             alt="Operations360"
                             width={320}
                             height={213}
                             fetchPriority="high"
-                            className="h-60 w-auto max-w-full rounded-2xl bg-white object-contain px-8 pt-6"
+                            className="h-60 w-auto max-w-full object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.25)]"
                             initial={{ opacity: 0, scale: 0.96 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ duration: 0.3, ease: 'easeOut' }}
