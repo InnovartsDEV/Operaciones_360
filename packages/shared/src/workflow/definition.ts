@@ -92,20 +92,55 @@ export type WorkflowEmailRecipients = {
     readonly emails?: readonly string[];
 };
 
+export const WORKFLOW_EMAIL_HTML_MAX_LENGTH = 100_000;
+
 export type WorkflowEffect = {
     readonly kind: WorkflowEffectKind;
     readonly to: WorkflowEmailRecipients;
     readonly subject: string;
     readonly body: string;
+    readonly bodyHtml?: string;
+    readonly htmlEnabled?: boolean;
 };
+
+const WORKFLOW_EMAIL_VARIABLE_PATTERN = /\{\{\s*([a-z_]+)\s*\}\}|\{([a-z_]+)\}/g;
+
+function renderWorkflowTemplate(
+    template: string,
+    values: Readonly<Partial<Record<WorkflowEmailVariable, string | null | undefined>>>,
+    transform: (value: string) => string,
+): string {
+    return template.replace(
+        WORKFLOW_EMAIL_VARIABLE_PATTERN,
+        (match, doubleKey: string | undefined, singleKey: string | undefined) => {
+            const key = doubleKey ?? singleKey;
+            if (!key || !(key in WORKFLOW_EMAIL_VARIABLES)) return match;
+            return transform(values[key as WorkflowEmailVariable] ?? '');
+        },
+    );
+}
 
 export function renderWorkflowText(
     template: string,
     values: Readonly<Partial<Record<WorkflowEmailVariable, string | null | undefined>>>,
 ): string {
-    return template.replace(/\{([a-z_]+)\}/g, (match, key: string) =>
-        key in WORKFLOW_EMAIL_VARIABLES ? (values[key as WorkflowEmailVariable] ?? '') : match,
-    );
+    return renderWorkflowTemplate(template, values, (value) => value);
+}
+
+export function escapeWorkflowHtml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+export function renderWorkflowHtml(
+    template: string,
+    values: Readonly<Partial<Record<WorkflowEmailVariable, string | null | undefined>>>,
+): string {
+    return renderWorkflowTemplate(template, values, escapeWorkflowHtml);
 }
 
 export function hasRecipients(to: WorkflowEmailRecipients): boolean {

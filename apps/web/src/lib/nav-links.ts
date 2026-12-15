@@ -109,7 +109,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/workflows", label: "Flujos de solicitudes", icon: Workflow, resource: "workflow", superadminOrResource: true },
       { to: "/users", label: "Usuarios", icon: UserCog, superadminOnly: true },
-      { to: "/system-settings", label: "Parámetros del sistema", icon: Settings, superadminOnly: true },
+      { to: "/system-settings", label: "Parámetros del sistema", icon: Settings, adminOnly: true },
       { to: "/assistant", label: "Asistente IA", icon: Sparkles, superadminOnly: true },
     ],
   },

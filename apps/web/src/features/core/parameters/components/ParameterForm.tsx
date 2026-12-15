@@ -4,6 +4,7 @@ import { type CreateParameter, type Parameter, type ParameterType } from '@repo/
 import { AlertCircle, Eye, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
+import { codeFromName } from '../../../../lib/code-from-name';
 import { sortedAttributes, formatDownloadUrl, resolveFileType } from '../../../../lib/parameter-attributes';
 import { wasteRequestCatalogsQueryKey } from '../../../../lib/waste-request-catalogs';
 import { Button } from '../../../../components/ui/button';
@@ -63,15 +64,19 @@ export function ParameterForm({
     parameter,
     parameterTypes,
     defaultParameterTypeId,
+    lockedParameterTypeId,
     onDone,
 }: {
     parameter?: Parameter;
     parameterTypes: ParameterType[] | undefined;
     defaultParameterTypeId?: string;
+    lockedParameterTypeId?: string;
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
+    const lockedTypeId = parameter?.parameterTypeId ?? lockedParameterTypeId;
+    const isTypeLocked = Boolean(lockedTypeId);
     const [form, setForm] = useState<ParameterFormValues>(
         parameter
             ? {
@@ -82,13 +87,14 @@ export function ParameterForm({
                   active: parameter.active,
                   attributes: parameter.attributes,
               }
-            : emptyForm(defaultParameterTypeId),
+            : emptyForm(lockedTypeId ?? defaultParameterTypeId),
     );
     const [formError, setFormError] = useState<string | null>(null);
     const [uploadingAttribute, setUploadingAttribute] = useState<string | null>(null);
     const [viewingStoragePath, setViewingStoragePath] = useState<string | null>(null);
 
-    const selectedType = parameterTypes?.find((type) => type.id === form.parameterTypeId);
+    const effectiveTypeId = lockedTypeId ?? form.parameterTypeId;
+    const selectedType = parameterTypes?.find((type) => type.id === effectiveTypeId);
 
     function setAttribute(name: string, value: unknown) {
         setForm((prev) => ({ ...prev, attributes: { ...prev.attributes, [name]: value } }));
@@ -129,7 +135,7 @@ export function ParameterForm({
             const attributes = buildAttributesPayload(selectedType, form.attributes);
 
             const payload = {
-                parameterTypeId: form.parameterTypeId,
+                parameterTypeId: effectiveTypeId,
                 code: form.code,
                 name: form.name,
                 description: form.description,
@@ -179,22 +185,31 @@ export function ParameterForm({
                     )}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid gap-2">
-                            <Label htmlFor="param-type">Tipo</Label>
-                            <Select
-                                value={form.parameterTypeId}
-                                onValueChange={(value) => setForm({ ...form, parameterTypeId: value, attributes: {} })}
-                            >
-                                <SelectTrigger id="param-type" className="w-full">
-                                    <SelectValue placeholder="Elegí un tipo" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {parameterTypes?.map((type) => (
-                                        <SelectItem key={type.id} value={type.id}>
-                                            {type.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <Label htmlFor={isTypeLocked ? undefined : 'param-type'}>Tipo</Label>
+                            {isTypeLocked ? (
+                                <div
+                                    id="param-type"
+                                    className="flex h-9 w-full items-center rounded-lg border border-input bg-muted/40 px-3 text-sm text-muted-foreground"
+                                >
+                                    {selectedType?.name ?? 'Tipo no disponible'}
+                                </div>
+                            ) : (
+                                <Select
+                                    value={form.parameterTypeId}
+                                    onValueChange={(value) => setForm({ ...form, parameterTypeId: value, attributes: {} })}
+                                >
+                                    <SelectTrigger id="param-type" className="w-full">
+                                        <SelectValue placeholder="Elegí un tipo" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {parameterTypes?.map((type) => (
+                                            <SelectItem key={type.id} value={type.id}>
+                                                {type.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="param-code">Código</Label>
@@ -211,7 +226,10 @@ export function ParameterForm({
                                 id="param-name"
                                 required
                                 value={form.name}
-                                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                                onChange={(e) => {
+                                    const name = e.target.value;
+                                    setForm((prev) => ({ ...prev, name, code: codeFromName(name) }));
+                                }}
                             />
                         </div>
                         <div className="grid gap-2">

@@ -116,3 +116,34 @@ describe('NodemailerMailAdapter.sendAssignmentNotice waste types', () => {
     expect(mail.html).toContain('&lt;b&gt;Lodos&lt;/b&gt;');
   });
 });
+
+describe('NodemailerMailAdapter.sendWorkflowNotice', () => {
+  it('usa el HTML personalizado sanitizado cuando viene la plantilla', async () => {
+    const adapter = build();
+
+    await adapter.sendWorkflowNotice(['ana@x.co'], {
+      subject: 'Hola',
+      body: 'Texto de respaldo',
+      html: '<p style="color:#055114" onclick="alert(1)">Hola</p><script>alert(1)</script>',
+    });
+
+    const mail = (sendMail.mock.calls as unknown[][])[0][0] as SentMail;
+    expect(mail.html).toContain('<p style="color:#055114">Hola</p>');
+    expect(mail.html).not.toContain('script');
+    expect(mail.html).not.toContain('onclick');
+    expect(mail.text).toContain('Texto de respaldo');
+  });
+
+  it('mantiene el diseño predeterminado si no hay HTML', async () => {
+    const adapter = build();
+
+    await adapter.sendWorkflowNotice(['ana@x.co'], {
+      subject: 'Hola',
+      body: 'Texto de respaldo',
+    });
+
+    const mail = (sendMail.mock.calls as unknown[][])[0][0] as SentMail;
+    expect(mail.html).toContain('<!doctype html>');
+    expect(mail.html).toContain('Texto de respaldo');
+  });
+});

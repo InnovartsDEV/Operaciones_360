@@ -21,6 +21,8 @@ type EffectParams = {
   to?: WorkflowEmailRecipients;
   subject?: string;
   body?: string;
+  bodyHtml?: string;
+  htmlEnabled?: boolean;
 };
 
 @Injectable()
@@ -125,7 +127,12 @@ export class WorkflowEffectsDispatcher {
         entry.statusChange.workflowVersionId,
       );
       const mail = renderEffectMail(
-        { subject: params.subject ?? '', body: params.body ?? '' },
+        {
+          subject: params.subject ?? '',
+          body: params.body ?? '',
+          bodyHtml: params.bodyHtml,
+          htmlEnabled: params.htmlEnabled,
+        },
         effectVariables(definition, {
           folio: entry.order.folio,
           clientName: entry.order.client.name,

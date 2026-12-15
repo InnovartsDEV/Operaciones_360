@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
     WORKFLOW_CODE_PATTERN,
     WORKFLOW_EFFECT_KINDS,
+    WORKFLOW_EMAIL_HTML_MAX_LENGTH,
     WORKFLOW_REQUIREMENT_KINDS,
     WORKFLOW_STATE_CATEGORIES,
     WORKFLOW_TRIGGERS,
@@ -56,6 +57,8 @@ export const workflowEffectSchema = z.object({
     }),
     subject: z.string().trim().min(1, 'El correo necesita asunto').max(200),
     body: z.string().trim().min(1, 'El correo necesita texto').max(5000),
+    bodyHtml: z.string().max(WORKFLOW_EMAIL_HTML_MAX_LENGTH).optional(),
+    htmlEnabled: z.boolean().optional(),
 });
 
 export const workflowTransitionSchema = z.object({

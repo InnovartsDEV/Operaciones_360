@@ -30,12 +30,17 @@ const toEffect = (row: {
     to?: WorkflowEmailRecipients;
     subject?: string;
     body?: string;
+    bodyHtml?: string;
+    htmlEnabled?: boolean;
   };
+  const bodyHtml = typeof value.bodyHtml === 'string' ? value.bodyHtml : '';
   return {
     kind: row.effectKey as WorkflowEffectKind,
     to: value.to ?? {},
     subject: value.subject ?? '',
     body: value.body ?? '',
+    ...(bodyHtml ? { bodyHtml } : {}),
+    ...(value.htmlEnabled === true ? { htmlEnabled: true } : {}),
   };
 };
 

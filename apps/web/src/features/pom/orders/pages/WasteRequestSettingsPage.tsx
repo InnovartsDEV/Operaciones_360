@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { UpdateWasteRequestNotificationSettings } from '@repo/shared';
-import { AlertCircle, Bell } from 'lucide-react';
+import { AlertCircle, Scale } from 'lucide-react';
 import { usePermissions } from '../../../../lib/permissions';
 import { QuoteSignableDocumentsCard } from '../components/QuoteSignableDocumentsCard';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { AppLayout } from '../../../../components/AppLayout';
-import { WasteRequestNotificationSettingsForm, wasteRequestNotificationSettingsQueryKey } from '../components/WasteRequestNotificationSettingsForm';
+import {
+  WasteRequestCloseToleranceForm,
+  wasteRequestCloseToleranceQueryKey,
+} from '../components/WasteRequestCloseToleranceForm';
 import { Button } from '../../../../components/ui/button';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
@@ -17,18 +20,15 @@ import { useBusinessTerms } from '../../../../lib/business-terms';
 export function WasteRequestSettingsPage() {
   const { can } = usePermissions();
   const terms = useBusinessTerms();
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const canManageNotifications = can(
-    "wasteRequest",
-    "manageNotificationSettings",
-  );
+  const [toleranceOpen, setToleranceOpen] = useState(false);
+  const canManageTolerance = can("wasteRequest", "manageNotificationSettings");
   const canManageDocuments =
     can("parameter", "update") || can("parameter", "create");
 
-  const notifyButton = (
-    <Button variant="outline" onClick={() => setNotificationsOpen(true)}>
-      <Bell />
-      Notificar al Cliente
+  const toleranceButton = (
+    <Button variant="outline" onClick={() => setToleranceOpen(true)}>
+      <Scale />
+      Tolerancia de cierre
     </Button>
   );
 
@@ -42,23 +42,23 @@ export function WasteRequestSettingsPage() {
     >
       {canManageDocuments && (
         <QuoteSignableDocumentsCard
-          headerActions={canManageNotifications ? notifyButton : undefined}
+          headerActions={canManageTolerance ? toleranceButton : undefined}
         />
       )}
-      {!canManageDocuments && canManageNotifications && (
-        <div className="flex justify-end">{notifyButton}</div>
+      {!canManageDocuments && canManageTolerance && (
+        <div className="flex justify-end">{toleranceButton}</div>
       )}
-      {canManageNotifications && (
-        <NotificationSettingsDialog
-          open={notificationsOpen}
-          onOpenChange={setNotificationsOpen}
+      {canManageTolerance && (
+        <CloseToleranceDialog
+          open={toleranceOpen}
+          onOpenChange={setToleranceOpen}
         />
       )}
     </AppLayout>
   );
 }
 
-function NotificationSettingsDialog({
+function CloseToleranceDialog({
   open,
   onOpenChange,
 }: {
@@ -70,7 +70,7 @@ function NotificationSettingsDialog({
     isPending,
     error,
   } = useQuery({
-    queryKey: wasteRequestNotificationSettingsQueryKey,
+    queryKey: wasteRequestCloseToleranceQueryKey,
     queryFn: () =>
       apiClient.get<UpdateWasteRequestNotificationSettings>(
         "/api/orders/notification-settings",
@@ -80,13 +80,12 @@ function NotificationSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Notificaciones de solicitudes</DialogTitle>
+          <DialogTitle>Tolerancia para sugerir cierre</DialogTitle>
           <DialogDescription>
-            Correos que reciben aviso cuando una solicitud queda bloqueada por
-            un cliente nuevo, y avisos de avance (lista para cerrar, excedente,
-            faltante) que llegan a comercial.
+            Porcentaje de avance llevado frente a lo solicitado con el que se
+            sugiere cerrar una solicitud.
           </DialogDescription>
         </DialogHeader>
 
@@ -95,7 +94,7 @@ function NotificationSettingsDialog({
             <AlertCircle />
             <AlertDescription>
               {(error as ApiError).message ??
-                "No se pudieron cargar los correos."}
+                "No se pudo cargar la tolerancia de cierre."}
             </AlertDescription>
           </Alert>
         )}
@@ -104,13 +103,12 @@ function NotificationSettingsDialog({
           <OfflineOrSkeleton>
             <div className="flex flex-col gap-2">
               <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
             </div>
           </OfflineOrSkeleton>
         )}
 
         {settings && (
-          <WasteRequestNotificationSettingsForm settings={settings} />
+          <WasteRequestCloseToleranceForm settings={settings} />
         )}
       </DialogContent>
     </Dialog>

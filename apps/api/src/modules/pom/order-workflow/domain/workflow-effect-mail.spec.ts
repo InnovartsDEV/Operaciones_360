@@ -1,6 +1,7 @@
 import {
   ORDER_WORKFLOW_CATALOG,
   ORDER_WORKFLOW_CURRENT_TEMPLATE,
+  renderWorkflowText,
   validateWorkflow,
   type WorkflowDefinition,
   type WorkflowEffect,
@@ -105,6 +106,70 @@ describe('correos de las salidas', () => {
         issue.code.startsWith('effect'),
       ),
     ).toEqual([]);
+  });
+
+  it('acepta variables con doble llave y conserva las desconocidas', () => {
+    expect(
+      renderWorkflowText(
+        'Hola {{cliente}} de {{empresa}} {folio} {{desconocida}}',
+        {
+          cliente: 'Acme',
+          empresa: 'BIOGER',
+          folio: 'SOL-1',
+        },
+      ),
+    ).toBe('Hola Acme de BIOGER SOL-1 {{desconocida}}');
+  });
+
+  it('renderiza HTML cuando la plantilla está activa y escapa las variables', () => {
+    const variables = effectVariables(template, {
+      folio: 'SOL-1',
+      clientName: 'Acme <script>alert(1)</script>',
+      organizationName: 'BIOGER',
+      assigneeName: 'Ana',
+      from: 'PROGRAMADA',
+      to: 'PENDIENTE_COTIZACION',
+      action: 'BACK_TO_QUOTE',
+      reason: 'Cambió la cantidad',
+    });
+    const rendered = renderEffectMail(
+      {
+        subject: 'Hola {{cliente}}',
+        body: 'Texto de respaldo',
+        bodyHtml: '<h1>{{cliente}}</h1><p>{{motivo}}</p>',
+        htmlEnabled: true,
+      },
+      variables,
+    );
+    expect(rendered.subject).toBe('Hola Acme <script>alert(1)</script>');
+    expect(rendered.html).toBe(
+      '<h1>Acme &lt;script&gt;alert(1)&lt;/script&gt;</h1><p>Cambió la cantidad</p>',
+    );
+  });
+
+  it('ignora el HTML cuando está inactivo o vacío', () => {
+    const variables = effectVariables(template, {
+      folio: 'SOL-1',
+      clientName: 'Acme',
+      organizationName: 'BIOGER',
+      assigneeName: 'Ana',
+      from: 'PROGRAMADA',
+      to: 'PENDIENTE_COTIZACION',
+      action: 'BACK_TO_QUOTE',
+      reason: null,
+    });
+    expect(
+      renderEffectMail(
+        { subject: 'S', body: 'B', bodyHtml: '<b>H</b>', htmlEnabled: false },
+        variables,
+      ),
+    ).toEqual({ subject: 'S', body: 'B' });
+    expect(
+      renderEffectMail(
+        { subject: 'S', body: 'B', bodyHtml: '   ', htmlEnabled: true },
+        variables,
+      ),
+    ).toEqual({ subject: 'S', body: 'B' });
   });
 
   it('el validador no deja correos en acciones con pantalla propia ni sin destinatarios', () => {

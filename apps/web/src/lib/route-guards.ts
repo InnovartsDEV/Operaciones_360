@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryOptions } from './session';
 import { isOfflineError } from './api-client';
 import { isBrowserOffline } from './offline';
-import { externalHomePath, isClient, isDriver, isSuperAdmin } from './roles';
+import { externalHomePath, isClient, isDriver, isOrgAdmin, isSuperAdmin } from './roles';
 import {
     activeMemberQueryOptions,
     organizationModulesQueryOptions,
@@ -53,6 +53,20 @@ export async function requireSuperAdmin(queryClient: QueryClient) {
     if (!isSuperAdmin(session.user.role)) {
         throw redirect({ to: '/organizations' });
     }
+    return session;
+}
+
+export async function requireSuperAdminOrOrgAdmin(queryClient: QueryClient) {
+    const session = await requireStaffSession(queryClient);
+    if (isSuperAdmin(session.user.role)) return session;
+    const organizationId = session.session.activeOrganizationId;
+    if (!organizationId) throw redirect({ to: '/organizations' });
+    const activeMemberOptions = activeMemberQueryOptions(organizationId, session.user.id);
+    const activeMember = await loadOrOffline(
+        () => queryClient.ensureQueryData(activeMemberOptions),
+        () => queryClient.getQueryData(activeMemberOptions.queryKey) !== undefined,
+    );
+    if (!isOrgAdmin(activeMember?.role)) throw redirect({ to: '/organizations' });
     return session;
 }
 

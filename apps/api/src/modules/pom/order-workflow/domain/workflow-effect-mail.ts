@@ -1,4 +1,5 @@
 import {
+  renderWorkflowHtml,
   renderWorkflowText,
   type WorkflowDefinition,
   type WorkflowEmailRecipients,
@@ -86,13 +87,23 @@ export function effectVariables(
 }
 
 export function renderEffectMail(
-  effect: { subject: string; body: string },
+  effect: {
+    subject: string;
+    body: string;
+    bodyHtml?: string | null;
+    htmlEnabled?: boolean;
+  },
   variables: Record<WorkflowEmailVariable, string>,
-): { subject: string; body: string } {
-  return {
+): { subject: string; body: string; html?: string } {
+  const rendered = {
     subject: renderWorkflowText(effect.subject, variables)
       .replace(/\s+/g, ' ')
       .trim(),
     body: renderWorkflowText(effect.body, variables).trim(),
   };
+  const html =
+    effect.htmlEnabled && effect.bodyHtml?.trim()
+      ? renderWorkflowHtml(effect.bodyHtml, variables).trim()
+      : '';
+  return html ? { ...rendered, html } : rendered;
 }

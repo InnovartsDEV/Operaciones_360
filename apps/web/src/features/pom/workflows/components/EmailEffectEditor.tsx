@@ -7,21 +7,13 @@ import {
     type WorkflowEmailRecipients,
     type WorkflowEmailVariable,
 } from '@repo/shared';
+import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/textarea';
 import { Checkbox } from '../../../../components/ui/checkbox';
-
-const SAMPLE: Record<WorkflowEmailVariable, string> = {
-    folio: 'SOL-0042',
-    cliente: 'Acme S.A.S.',
-    etapa: '',
-    etapa_anterior: '',
-    accion: '',
-    motivo: 'El cliente pidió cambiar la fecha',
-    responsable: 'Ana Pérez',
-    empresa: 'Tu empresa',
-};
+import { EmailTemplateEditorDialog } from './EmailTemplateEditorDialog';
+import { WORKFLOW_EMAIL_SAMPLE } from '../lib/email-template-preview';
 
 const ROLE_LABEL: Record<string, string> = {
     admin: 'Administrador',
@@ -56,6 +48,7 @@ export function EmailEffectEditor({
 }) {
     const effect = effects[0];
     const [emails, setEmails] = useState((effect?.to.emails ?? []).join(', '));
+    const [templateOpen, setTemplateOpen] = useState(false);
     const setEffect = (patch: Partial<WorkflowEffect>) => effect && onChange([{ ...effect, ...patch }, ...effects.slice(1)]);
     const setTo = (patch: Partial<WorkflowEmailRecipients>) => effect && setEffect({ to: { ...effect.to, ...patch } });
     const toggleRole = (role: string, on: boolean) => {
@@ -71,7 +64,7 @@ export function EmailEffectEditor({
                 .map((value) => value.trim())
                 .filter(Boolean),
         });
-    const sample = { ...SAMPLE, etapa: toName, etapa_anterior: fromName, accion: exitLabel };
+    const sample = { ...WORKFLOW_EMAIL_SAMPLE, etapa: toName, etapa_anterior: fromName, accion: exitLabel };
 
     return (
         <section className="flex flex-col gap-3 rounded-lg border border-border p-3">
@@ -138,10 +131,10 @@ export function EmailEffectEditor({
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="effect-body">Texto</Label>
+                        <Label htmlFor="effect-body">Texto de respaldo</Label>
                         <Textarea
                             id="effect-body"
-                            rows={6}
+                            rows={4}
                             value={effect.body}
                             disabled={readOnly}
                             maxLength={5000}
@@ -163,11 +156,49 @@ export function EmailEffectEditor({
                             </div>
                         )}
                     </div>
+                    <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-col gap-0.5">
+                                <span className="text-sm font-medium">Plantilla HTML</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {effect.htmlEnabled && effect.bodyHtml?.trim()
+                                        ? 'Plantilla HTML activa'
+                                        : 'Usando el diseño predeterminado del sistema'}
+                                </span>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={readOnly}
+                                onClick={() => setTemplateOpen(true)}
+                            >
+                                Editar plantilla HTML
+                            </Button>
+                        </div>
+                    </div>
                     <div className="flex flex-col gap-1 rounded-md bg-muted/50 p-2.5 text-xs">
                         <span className="font-semibold text-foreground/80">Así se vería</span>
                         <span className="font-medium">{renderWorkflowText(effect.subject, sample)}</span>
-                        <span className="whitespace-pre-line text-muted-foreground">{renderWorkflowText(effect.body, sample)}</span>
+                        {effect.htmlEnabled && effect.bodyHtml?.trim() ? (
+                            <span className="text-muted-foreground">
+                                Plantilla HTML activa. Abre el editor para ver la vista previa completa.
+                            </span>
+                        ) : (
+                            <span className="whitespace-pre-line text-muted-foreground">{renderWorkflowText(effect.body, sample)}</span>
+                        )}
                     </div>
+                    {templateOpen && (
+                        <EmailTemplateEditorDialog
+                            effect={effect}
+                            sample={sample}
+                            onClose={() => setTemplateOpen(false)}
+                            onSave={(patch) => {
+                                setEffect(patch);
+                                setTemplateOpen(false);
+                            }}
+                        />
+                    )}
                 </>
             )}
         </section>

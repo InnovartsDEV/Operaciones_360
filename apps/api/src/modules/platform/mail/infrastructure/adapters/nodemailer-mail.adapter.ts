@@ -29,6 +29,7 @@ import {
   renderEmailLayout,
   renderEmailText,
 } from '../templates/email-layout';
+import { sanitizeEmailHtml } from '../templates/sanitize-email-html';
 import { getMailSubject } from '../templates/mail-subject';
 
 const LOGO_CID = 'logo';
@@ -1143,20 +1144,24 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       .split(/\n{2,}/)
       .map((block) => block.trim())
       .filter(Boolean);
-    const bodyHtml = paragraphs
-      .map(
-        (block) => `<p>${block.split('\n').map(escapeHtml).join('<br>')}</p>`,
-      )
-      .join('');
+    const customHtml = details.html ? sanitizeEmailHtml(details.html) : '';
+    const html = customHtml
+      ? customHtml
+      : renderEmailLayout({
+          title: details.subject,
+          bodyHtml: paragraphs
+            .map(
+              (block) =>
+                `<p>${block.split('\n').map(escapeHtml).join('<br>')}</p>`,
+            )
+            .join(''),
+          accent: 'green',
+          logoUrl: this.logoUrl,
+        });
     return this.send(
       to,
       details.subject,
-      renderEmailLayout({
-        title: details.subject,
-        bodyHtml,
-        accent: 'green',
-        logoUrl: this.logoUrl,
-      }),
+      html,
       renderEmailText({ title: details.subject, lines: paragraphs }),
     );
   }

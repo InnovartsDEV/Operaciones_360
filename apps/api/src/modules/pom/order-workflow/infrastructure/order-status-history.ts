@@ -65,6 +65,10 @@ export async function recordOrderStatusChange(
         to: effect.to,
         subject: effect.subject,
         body: effect.body,
+        ...(effect.bodyHtml ? { bodyHtml: effect.bodyHtml } : {}),
+        ...(effect.htmlEnabled !== undefined
+          ? { htmlEnabled: effect.htmlEnabled }
+          : {}),
       } as Prisma.InputJsonValue,
     })),
   });

@@ -67,6 +67,7 @@ export type CollectionRecordedDischargeDetails = {
 export type WorkflowNoticeDetails = {
   subject: string;
   body: string;
+  html?: string;
 };
 
 export type CollectionRecordedDetails = {

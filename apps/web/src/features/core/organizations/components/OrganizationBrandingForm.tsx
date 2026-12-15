@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { OrganizationBranding } from '@repo/shared';
-import { AlertCircle, Upload, Trash2 } from 'lucide-react';
+import { AlertCircle, Building2, Loader2, Palette, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { authClient } from '../../../../lib/auth-client';
+import { extractLogoPalette, readableTextColor } from '../../../../lib/logo-palette';
 import { useOrganizationBranding, useInvalidateBranding } from '../../../../lib/org-branding';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
@@ -12,7 +13,6 @@ import { Label } from '../../../../components/ui/label';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
-import { Badge } from '../../../../components/ui/badge';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
 const LOGO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp'];
@@ -44,10 +44,12 @@ export function OrganizationBrandingForm() {
                         Personaliza los colores y el logo que ven los miembros activos.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                    <Skeleton className="h-14 w-full" />
-                    <Skeleton className="h-14 w-full" />
-                    <Skeleton className="h-32 w-full" />
+                <CardContent className="grid gap-4 lg:grid-cols-2">
+                    <div className="flex flex-col gap-3">
+                        <Skeleton className="h-16 w-full" />
+                        <Skeleton className="h-16 w-full" />
+                    </div>
+                    <Skeleton className="h-64 w-full" />
                 </CardContent>
             </Card>
         );
@@ -61,7 +63,34 @@ function BrandEditor({ branding }: { branding: OrganizationBranding }) {
     const invalidateBranding = useInvalidateBranding();
     const [form, setForm] = useState<BrandingForm>(() => toForm(branding));
     const [logoError, setLogoError] = useState<string | null>(null);
+    const [palette, setPalette] = useState<string[]>([]);
+    const [paletteError, setPaletteError] = useState<string | null>(null);
+    const [isExtracting, setIsExtracting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    async function suggestPalette(logoUrl: string) {
+        setIsExtracting(true);
+        setPaletteError(null);
+        try {
+            const colors = await extractLogoPalette(logoUrl);
+            if (colors.length === 0) {
+                setPalette([]);
+                setPaletteError('No se detectaron colores en el logo.');
+                return;
+            }
+            setPalette(colors);
+            setForm((prev) => ({
+                ...prev,
+                primaryColor: colors[0],
+                secondaryColor: colors[1] ?? prev.secondaryColor,
+            }));
+        } catch {
+            setPalette([]);
+            setPaletteError('No se pudieron leer los colores del logo.');
+        } finally {
+            setIsExtracting(false);
+        }
+    }
 
     function handleFile(file: File) {
         setLogoError(null);
@@ -76,11 +105,26 @@ function BrandEditor({ branding }: { branding: OrganizationBranding }) {
         const reader = new FileReader();
         reader.onload = () => {
             const result = reader.result;
-            if (typeof result === 'string') {
-                setForm((prev) => ({ ...prev, logoUrl: result }));
-            }
+            if (typeof result !== 'string') return;
+            setForm((prev) => ({ ...prev, logoUrl: result }));
+            void suggestPalette(result);
         };
         reader.readAsDataURL(file);
+    }
+
+    function removeLogo() {
+        setForm((prev) => ({ ...prev, logoUrl: null }));
+        setPalette([]);
+        setPaletteError(null);
+    }
+
+    function applyPalette() {
+        if (palette.length === 0) return;
+        setForm((prev) => ({
+            ...prev,
+            primaryColor: palette[0],
+            secondaryColor: palette[1] ?? palette[0],
+        }));
     }
 
     const save = useMutation({
@@ -100,6 +144,7 @@ function BrandEditor({ branding }: { branding: OrganizationBranding }) {
         save.mutate();
     }
 
+    const sectionClass = 'flex flex-col gap-3 rounded-lg border border-border p-4';
     const labelClass = 'text-sm font-medium text-foreground';
 
     return (
@@ -111,172 +156,340 @@ function BrandEditor({ branding }: { branding: OrganizationBranding }) {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                    {save.error && (
-                        <Alert variant="destructive">
-                            <AlertCircle />
-                            <AlertDescription>
-                                {(save.error as ApiError).message ??
-                                    'No se pudo actualizar la apariencia.'}
-                            </AlertDescription>
-                        </Alert>
-                    )}
+                <form
+                    onSubmit={handleSubmit}
+                    className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"
+                >
+                    <div className="flex min-w-0 flex-col gap-4">
+                        {save.error && (
+                            <Alert variant="destructive">
+                                <AlertCircle />
+                                <AlertDescription>
+                                    {(save.error as ApiError).message ??
+                                        'No se pudo actualizar la apariencia.'}
+                                </AlertDescription>
+                            </Alert>
+                        )}
 
-                    <section className="flex flex-col gap-3">
-                        <h3 className={labelClass}>Logo</h3>
-                        <p className="text-xs text-muted-foreground">
-                            Se muestra junto al nombre en el panel lateral. Si lo quitas, vuelve a aparecer
-                            el icono por defecto. Formatos: PNG, JPG, SVG o WebP; hasta 500 KB.
-                        </p>
-
-                        <div className="flex items-center gap-4">
-                            <div className="flex size-14 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
-                                {form.logoUrl ? (
-                                    <img
-                                        src={form.logoUrl}
-                                        alt="Vista previa del logo"
-                                        className="size-full object-contain"
-                                    />
-                                ) : (
-                                    <span className="text-xs text-muted-foreground">Sin logo</span>
-                                )}
+                        <section className={sectionClass}>
+                            <div className="flex flex-col gap-1">
+                                <h3 className={labelClass}>Logo</h3>
+                                <p className="text-xs text-muted-foreground">
+                                    Se muestra junto al nombre en el panel lateral. Formatos: PNG,
+                                    JPG, SVG o WebP; hasta 500 KB.
+                                </p>
                             </div>
 
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept={LOGO_MIME_TYPES.join(',')}
-                                className="hidden"
-                                onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    e.target.value = '';
-                                    if (file) handleFile(file);
-                                }}
-                            />
-                            <div className="flex flex-col gap-2">
-                                <div className="flex gap-2">
+                            <div className="flex flex-wrap items-center gap-4">
+                                <div className="flex size-16 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
+                                    {form.logoUrl ? (
+                                        <img
+                                            src={form.logoUrl}
+                                            alt="Vista previa del logo"
+                                            className="size-full object-contain"
+                                        />
+                                    ) : (
+                                        <Building2 className="size-6 text-muted-foreground" />
+                                    )}
+                                </div>
+
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept={LOGO_MIME_TYPES.join(',')}
+                                    className="hidden"
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (file) handleFile(file);
+                                    }}
+                                />
+                                <div className="flex flex-col gap-2">
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => fileInputRef.current?.click()}
+                                        >
+                                            <Upload />
+                                            {form.logoUrl ? 'Reemplazar' : 'Cargar archivo'}
+                                        </Button>
+                                        {form.logoUrl && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={removeLogo}
+                                            >
+                                                <Trash2 />
+                                                Quitar
+                                            </Button>
+                                        )}
+                                    </div>
+                                    {logoError && (
+                                        <span className="text-xs text-destructive">{logoError}</span>
+                                    )}
+                                </div>
+                            </div>
+
+                            {isExtracting && (
+                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                    <Loader2 className="size-3.5 animate-spin" />
+                                    Leyendo los colores del logo…
+                                </div>
+                            )}
+
+                            {palette.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2">
+                                    <Palette className="size-4 text-muted-foreground" />
+                                    <span className="text-xs text-muted-foreground">
+                                        Colores del logo:
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        {palette.map((color) => (
+                                            <span
+                                                key={color}
+                                                title={color}
+                                                className="size-5 rounded-full border border-border"
+                                                style={{ backgroundColor: color }}
+                                            />
+                                        ))}
+                                    </div>
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        onClick={() => fileInputRef.current?.click()}
+                                        className="ml-auto h-7"
+                                        onClick={applyPalette}
                                     >
-                                        <Upload />
-                                        {form.logoUrl ? 'Reemplazar' : 'Cargar archivo'}
+                                        Aplicar
                                     </Button>
-                                    {form.logoUrl && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() =>
-                                                setForm((prev) => ({ ...prev, logoUrl: null }))
-                                            }
-                                        >
-                                            <Trash2 />
-                                            Quitar
-                                        </Button>
-                                    )}
                                 </div>
-                                {logoError && (
-                                    <span className="text-xs text-destructive">{logoError}</span>
-                                )}
+                            )}
+
+                            {paletteError && (
+                                <span className="text-xs text-muted-foreground">{paletteError}</span>
+                            )}
+                        </section>
+
+                        <section className={sectionClass}>
+                            <div className="flex flex-col gap-1">
+                                <h3 className={labelClass}>Colores</h3>
+                                <p className="text-xs text-muted-foreground">
+                                    El primario se usa en botones principales, enlaces y el
+                                    elemento activo del menú. El secundario en botones y
+                                    superficies alternas. Deja un campo vacío para usar el valor
+                                    por defecto.
+                                </p>
                             </div>
-                        </div>
-                    </section>
 
-                    <section className="flex flex-col gap-3">
-                        <h3 className={labelClass}>Colores</h3>
-                        <p className="text-xs text-muted-foreground">
-                            Cambian botones primarios y secundarios. Los estados de las solicitudes y
-                            otras badges semánticas usan su propia paleta y no se ven afectados. Deja un
-                            campo vacío para usar el valor por defecto.
-                        </p>
-
-                        <div className="flex flex-wrap gap-6">
-                            <ColorField
-                                id="branding-primary"
-                                label="Color primario"
-                                value={form.primaryColor}
-                                onChange={(value) =>
-                                    setForm((prev) => ({ ...prev, primaryColor: value }))
-                                }
-                            />
-                            <ColorField
-                                id="branding-secondary"
-                                label="Color secundario"
-                                value={form.secondaryColor}
-                                onChange={(value) =>
-                                    setForm((prev) => ({ ...prev, secondaryColor: value }))
-                                }
-                            />
-                        </div>
-                    </section>
-
-                    <section className="flex flex-col gap-3">
-                        <h3 className={labelClass}>Vista previa</h3>
-                        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4">
-                            <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg">
-                                {form.logoUrl ? (
-                                    <img
-                                        src={form.logoUrl}
-                                        alt=""
-                                        className="size-full object-contain"
-                                    />
-                                ) : (
-                                    <span
-                                        className="size-full"
-                                        style={{
-                                            backgroundColor: form.primaryColor || 'color-mix(in oklab, var(--primary) 30%, transparent)',
-                                        }}
-                                        aria-hidden="true"
-                                    />
-                                )}
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <ColorField
+                                    id="branding-primary"
+                                    label="Color primario"
+                                    value={form.primaryColor}
+                                    placeholder="#ff8a00"
+                                    onChange={(value) =>
+                                        setForm((prev) => ({ ...prev, primaryColor: value }))
+                                    }
+                                />
+                                <ColorField
+                                    id="branding-secondary"
+                                    label="Color secundario"
+                                    value={form.secondaryColor}
+                                    placeholder="#18181b"
+                                    onChange={(value) =>
+                                        setForm((prev) => ({ ...prev, secondaryColor: value }))
+                                    }
+                                />
                             </div>
-                            <span className="text-sm font-semibold text-foreground">
-                                Organización
-                            </span>
-                            <Button
-                                type="button"
-                                size="sm"
-                                style={
-                                    form.primaryColor
-                                        ? { backgroundColor: form.primaryColor }
-                                        : undefined
-                                }
-                            >
-                                Primario
+                        </section>
+
+                        <div className="flex flex-wrap justify-end gap-2">
+                            <Button type="submit" disabled={save.isPending || !isOnline}>
+                                {save.isPending ? 'Guardando…' : 'Guardar cambios'}
                             </Button>
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                style={
-                                    form.secondaryColor
-                                        ? { backgroundColor: form.secondaryColor }
-                                        : undefined
-                                }
-                            >
-                                Secundario
-                            </Button>
-                            <Badge variant="default">Estado</Badge>
                         </div>
-                    </section>
-
-                    <p className="text-xs text-muted-foreground">
-                        Los botones de <strong>Estado</strong> (activo/inactivo, estatus de solicitudes)
-                        mantienen sus colores semánticos fijos — solo los primarios y secundarios quedan
-                        personalizados aquí.
-                    </p>
-
-                    <div className="flex flex-wrap justify-end gap-2">
-                        <Button type="submit" disabled={save.isPending || !isOnline}>
-                            {save.isPending ? 'Guardando…' : 'Guardar cambios'}
-                        </Button>
                     </div>
+
+                    <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-20">
+                        <div className="flex flex-col gap-1">
+                            <h3 className={labelClass}>Vista previa</h3>
+                            <p className="text-xs text-muted-foreground">
+                                Así se ven el panel y los controles con la configuración actual.
+                            </p>
+                        </div>
+                        <BrandPreview
+                            logoUrl={form.logoUrl}
+                            primaryColor={form.primaryColor}
+                            secondaryColor={form.secondaryColor}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Los estados (activo/inactivo, estatus de solicitudes) mantienen sus
+                            colores semánticos fijos.
+                        </p>
+                    </aside>
                 </form>
             </CardContent>
         </Card>
+    );
+}
+
+function BrandPreview({
+    logoUrl,
+    primaryColor,
+    secondaryColor,
+}: {
+    logoUrl: string | null;
+    primaryColor: string;
+    secondaryColor: string;
+}) {
+    const primary = primaryColor || 'var(--primary)';
+    const primaryForeground = primaryColor
+        ? readableTextColor(primaryColor)
+        : 'var(--primary-foreground)';
+    const secondary = secondaryColor || 'var(--secondary)';
+    const secondaryForeground = secondaryColor
+        ? readableTextColor(secondaryColor)
+        : 'var(--secondary-foreground)';
+    const softPrimary = primaryColor
+        ? `color-mix(in oklab, ${primaryColor} 14%, transparent)`
+        : 'color-mix(in oklab, var(--primary) 14%, transparent)';
+
+    const navItems = [
+        { label: 'Inicio', active: false },
+        { label: 'Solicitudes', active: true },
+        { label: 'Clientes', active: false },
+        { label: 'Vehículos', active: false },
+    ];
+
+    return (
+        <div className="overflow-hidden rounded-lg border border-border bg-background">
+            <div className="flex min-h-72">
+                <aside className="flex w-32 shrink-0 flex-col gap-4 border-r border-border bg-sidebar p-3">
+                    <div className="flex items-center gap-2">
+                        <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
+                            {logoUrl ? (
+                                <img src={logoUrl} alt="" className="size-full object-contain" />
+                            ) : (
+                                <Building2 className="size-4 text-muted-foreground" />
+                            )}
+                        </div>
+                        <span className="truncate text-[11px] font-semibold text-sidebar-foreground">
+                            Organización
+                        </span>
+                    </div>
+
+                    <nav className="flex flex-col gap-1">
+                        {navItems.map((item) => (
+                            <div
+                                key={item.label}
+                                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[10px]"
+                                style={
+                                    item.active
+                                        ? {
+                                              backgroundColor: primary,
+                                              color: primaryForeground,
+                                          }
+                                        : undefined
+                                }
+                            >
+                                <span
+                                    className="size-2 rounded-full"
+                                    style={{
+                                        backgroundColor: item.active
+                                            ? primaryForeground
+                                            : 'var(--muted-foreground)',
+                                    }}
+                                />
+                                {item.label}
+                            </div>
+                        ))}
+                    </nav>
+
+                    <div className="mt-auto flex items-center gap-2 border-t border-border pt-2">
+                        <div className="size-5 rounded-full bg-muted" />
+                        <div className="flex flex-col">
+                            <span className="text-[9px] font-medium">Ana Torres</span>
+                            <span className="text-[8px] text-muted-foreground">Admin</span>
+                        </div>
+                    </div>
+                </aside>
+
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <header className="flex items-center justify-between border-b border-border px-3 py-2">
+                        <span className="text-[10px] text-muted-foreground">
+                            Inicio / Solicitudes
+                        </span>
+                        <div className="size-5 rounded-full bg-muted" />
+                    </header>
+
+                    <div className="flex flex-1 flex-col gap-3 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-col">
+                                <span className="text-xs font-semibold">Solicitudes</span>
+                                <span className="text-[10px] text-muted-foreground">
+                                    Gestiona tus solicitudes activas
+                                </span>
+                            </div>
+                            <span
+                                className="rounded-md px-2 py-1 text-[10px] font-medium"
+                                style={{ backgroundColor: primary, color: primaryForeground }}
+                            >
+                                Nueva
+                            </span>
+                        </div>
+
+                        <div className="rounded-md border border-border p-2">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-medium">
+                                    Residuos aprovechables
+                                </span>
+                                <span
+                                    className="rounded-full px-1.5 py-0.5 text-[9px] font-medium"
+                                    style={{ backgroundColor: softPrimary, color: primary }}
+                                >
+                                    Programada
+                                </span>
+                            </div>
+                            <div className="mt-2 h-1.5 rounded-full bg-muted">
+                                <div
+                                    className="h-full w-2/3 rounded-full"
+                                    style={{ backgroundColor: primary }}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                            <span
+                                className="rounded-md px-2 py-1 text-[10px] font-medium"
+                                style={{ backgroundColor: primary, color: primaryForeground }}
+                            >
+                                Primario
+                            </span>
+                            <span
+                                className="rounded-md px-2 py-1 text-[10px] font-medium"
+                                style={{
+                                    backgroundColor: secondary,
+                                    color: secondaryForeground,
+                                }}
+                            >
+                                Secundario
+                            </span>
+                            <span className="rounded-md border border-border px-2 py-1 text-[10px] font-medium">
+                                Outline
+                            </span>
+                        </div>
+
+                        <div className="mt-auto rounded-md bg-muted/50 p-2 text-[9px] text-muted-foreground">
+                            El logo y los colores se aplican al panel, portales y correos de la
+                            organización.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -284,11 +497,13 @@ function ColorField({
     id,
     label,
     value,
+    placeholder,
     onChange,
 }: {
     id: string;
     label: string;
     value: string;
+    placeholder: string;
     onChange: (value: string) => void;
 }) {
     return (
@@ -298,7 +513,7 @@ function ColorField({
                 <input
                     id={id}
                     type="color"
-                    value={value || '#000000'}
+                    value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#000000'}
                     onChange={(e) => onChange(e.target.value)}
                     aria-label={`${label} (selector de color)`}
                     className="size-9 shrink-0 cursor-pointer rounded-md border border-border bg-background p-1"
@@ -306,7 +521,7 @@ function ColorField({
                 <Input
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
-                    placeholder="#ff8a00"
+                    placeholder={placeholder}
                     className="w-32 font-mono text-xs"
                     aria-label={`${label} (código hex)`}
                 />

@@ -10,31 +10,21 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
-import { Textarea } from '../../../../components/ui/textarea';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { OnlineButton } from '@/components/OnlineButton';
 
-export const wasteRequestNotificationSettingsQueryKey = [
+export const wasteRequestCloseToleranceQueryKey = [
     'waste-request-notification-settings',
 ] as const;
 
-function parseEmails(value: string): string[] {
-    return value
-        .split(/[\n,]/)
-        .map((email) => email.trim())
-        .filter(Boolean);
-}
-
-export function WasteRequestNotificationSettingsForm({
+export function WasteRequestCloseToleranceForm({
     settings,
 }: {
     settings: UpdateWasteRequestNotificationSettings;
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const [commercialText, setCommercialText] = useState(settings.commercialEmails.join('\n'));
-    const [accountingText, setAccountingText] = useState(settings.accountingEmails.join('\n'));
     const [toleranceText, setToleranceText] = useState(
         String(settings.closeTolerancePercent ?? WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT).replace('.', ','),
     );
@@ -51,15 +41,15 @@ export function WasteRequestNotificationSettingsForm({
             apiClient.patch<UpdateWasteRequestNotificationSettings>(
                 '/api/orders/notification-settings',
                 {
-                    commercialEmails: parseEmails(commercialText),
-                    accountingEmails: parseEmails(accountingText),
+                    commercialEmails: settings.commercialEmails,
+                    accountingEmails: settings.accountingEmails,
                     closeTolerancePercent: tolerance,
                 } satisfies UpdateWasteRequestNotificationSettings,
             ),
         onSuccess: async () => {
-            toast.success('Configuración de notificaciones actualizada.');
+            toast.success('Tolerancia de cierre actualizada.');
             await queryClient.invalidateQueries({
-                queryKey: wasteRequestNotificationSettingsQueryKey,
+                queryKey: wasteRequestCloseToleranceQueryKey,
             });
         },
     });
@@ -76,32 +66,10 @@ export function WasteRequestNotificationSettingsForm({
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
-                        {(save.error as ApiError).message ?? 'No se pudieron guardar los correos.'}
+                        {(save.error as ApiError).message ?? 'No se pudo guardar la tolerancia.'}
                     </AlertDescription>
                 </Alert>
             )}
-            <div className="grid gap-2">
-                <Label htmlFor="commercial-emails">Correos de comercial</Label>
-                <Textarea
-                    id="commercial-emails"
-                    rows={3}
-                    placeholder="uno@empresa.com&#10;otro@empresa.com"
-                    value={commercialText}
-                    onChange={(e) => setCommercialText(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">Uno por línea o separados por coma.</p>
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="accounting-emails">Correos de contabilidad</Label>
-                <Textarea
-                    id="accounting-emails"
-                    rows={3}
-                    placeholder="uno@empresa.com&#10;otro@empresa.com"
-                    value={accountingText}
-                    onChange={(e) => setAccountingText(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">Uno por línea o separados por coma.</p>
-            </div>
             <div className="grid gap-2">
                 <Label htmlFor="close-tolerance-percent">Tolerancia para sugerir cierre (%)</Label>
                 <Input

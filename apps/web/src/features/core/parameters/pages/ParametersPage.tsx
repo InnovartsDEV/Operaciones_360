@@ -269,7 +269,7 @@ export function ParametersPage() {
                             )}
                         </div>
                         {!isMeasurementUnitFilter && can('parameter', 'create') && (
-                            <Button disabled={!isOnline} onClick={startParameterCreate}>
+                            <Button disabled={!isOnline || !activeTypeId} onClick={startParameterCreate}>
                                 <Plus />
                                 Crear parámetro
                             </Button>
@@ -279,9 +279,11 @@ export function ParametersPage() {
                     <ResponsiveDialog open={showParameterForm} onOpenChange={setShowParameterForm}>
                         <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
                             <ParameterForm
+                                key={editingParameter?.id ?? activeTypeId ?? 'parameter-form'}
                                 parameter={editingParameter ?? undefined}
                                 parameterTypes={types}
                                 defaultParameterTypeId={activeTypeId}
+                                lockedParameterTypeId={editingParameter?.parameterTypeId ?? activeTypeId}
                                 onDone={() => setShowParameterForm(false)}
                             />
                         </ResponsiveDialogContent>

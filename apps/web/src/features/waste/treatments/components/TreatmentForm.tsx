@@ -11,6 +11,7 @@ import { setTreatmentWasteTypesSchema } from '@repo/shared';
 import { AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
+import { codeFromName } from '../../../../lib/code-from-name';
 import { disposalSitesQueryKey } from '../../../tms/disposal-sites/lib/disposal-sites';
 import { STALE } from '../../../../lib/query-config';
 import { WasteTypeSelect } from '../../../tms/items/components/WasteTypeSelect';
@@ -172,7 +173,10 @@ export function TreatmentForm({
                             id="treatment-name"
                             required
                             value={form.name}
-                            onChange={(e) => setForm({ ...form, name: e.target.value })}
+                            onChange={(e) => {
+                                const name = e.target.value;
+                                setForm((prev) => ({ ...prev, name, code: codeFromName(name) }));
+                            }}
                         />
                     </div>
                     <div className="grid gap-2 sm:col-span-2">

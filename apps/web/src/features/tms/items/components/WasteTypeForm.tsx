@@ -4,6 +4,7 @@ import type { CreateWasteType, WasteType } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
+import { codeFromName } from '../../../../lib/code-from-name';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { wasteTypesQueryKey } from '../lib/waste-types';
 import {
@@ -121,7 +122,10 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
                                 id="waste-type-name"
                                 required
                                 value={form.name}
-                                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                                onChange={(e) => {
+                                    const name = e.target.value;
+                                    setForm((prev) => ({ ...prev, name, code: codeFromName(name) }));
+                                }}
                             />
                         </div>
                         <div className="grid gap-2">
