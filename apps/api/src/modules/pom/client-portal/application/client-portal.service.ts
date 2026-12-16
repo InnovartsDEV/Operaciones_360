@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  ORGANIZATION_MODULES,
   parseBranding,
   type ClientRespondWasteRequest,
   type OrganizationModuleCode,
@@ -99,7 +100,8 @@ export class ClientPortalService {
       await Promise.all(
         organizations.map(async (org) => {
           const modules = await getEnabledModules(this.prisma, org.id);
-          const enabledModules: OrganizationModuleCode[] = [...modules].sort();
+          const enabledModules: OrganizationModuleCode[] =
+            ORGANIZATION_MODULES.filter((module) => modules.has(module));
           return [org.id, enabledModules] as const;
         }),
       ),
