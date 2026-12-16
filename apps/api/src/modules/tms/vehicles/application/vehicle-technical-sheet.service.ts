@@ -50,7 +50,9 @@ function parseData(raw: unknown): unknown {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new BadRequestException('Los datos de la hoja de vida no son válidos.');
+    throw new BadRequestException(
+      'Los datos de la hoja de vida no son válidos.',
+    );
   }
 }
 
@@ -91,10 +93,15 @@ export class VehicleTechnicalSheetService {
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
         throw new BadRequestException(
-          issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message,
+          issue.path.length
+            ? `${issue.path.join('.')}: ${issue.message}`
+            : issue.message,
         );
       }
-      const vehicle = await this.findOwned(input.vehicleId, input.organizationId);
+      const vehicle = await this.findOwned(
+        input.vehicleId,
+        input.organizationId,
+      );
       this.assertCompanyVehicle(vehicle);
       const { extractedByOcr, ...fields } = parsed.data;
       const change = await this.sheetRepository.upsert({
@@ -158,13 +165,21 @@ export class VehicleTechnicalSheetService {
     fields: Partial<Record<VehicleTechnicalSheetField, unknown>>,
   ): VehicleTechnicalSheetValues {
     return Object.fromEntries(
-      VEHICLE_TECHNICAL_SHEET_FIELDS.map((field) => [field, fields[field] ?? null]),
+      VEHICLE_TECHNICAL_SHEET_FIELDS.map((field) => [
+        field,
+        fields[field] ?? null,
+      ]),
     ) as VehicleTechnicalSheetValues;
   }
 
   private toView(sheet: VehicleTechnicalSheet): VehicleTechnicalSheetView {
-    const { card, organizationId: _organizationId, createdAt, updatedAt, ...rest } =
-      sheet;
+    const {
+      card,
+      organizationId: _organizationId,
+      createdAt,
+      updatedAt,
+      ...rest
+    } = sheet;
     return {
       ...rest,
       card: card

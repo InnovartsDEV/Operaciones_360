@@ -2,7 +2,10 @@ export type EmailAccent = 'green' | 'amber' | 'red';
 
 export type EmailCta = { label: string; url: string };
 
-const ACCENT_COLORS: Record<EmailAccent, { from: string; to: string; text: string }> = {
+const ACCENT_COLORS: Record<
+  EmailAccent,
+  { from: string; to: string; text: string }
+> = {
   green: { from: '#055114', to: '#0e8c2a', text: '#ffffff' },
   amber: { from: '#f59e0b', to: '#fbbf24', text: '#18181b' },
   red: { from: '#dc2626', to: '#ef4444', text: '#ffffff' },

@@ -20,7 +20,9 @@ function fromDateOnly(value: string | null): Date | null {
   return value ? new Date(`${value}T00:00:00.000Z`) : null;
 }
 
-function toCard(row: VehicleTechnicalSheetRow): StoredVehicleRegistrationCard | null {
+function toCard(
+  row: VehicleTechnicalSheetRow,
+): StoredVehicleRegistrationCard | null {
   if (!row.cardStoragePath) return null;
   return {
     storagePath: row.cardStoragePath,
@@ -75,12 +77,12 @@ function toColumns(values: VehicleTechnicalSheetValues) {
 }
 
 @Injectable()
-export class PrismaVehicleTechnicalSheetRepository
-  implements VehicleTechnicalSheetRepositoryPort
-{
+export class PrismaVehicleTechnicalSheetRepository implements VehicleTechnicalSheetRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByVehicle(vehicleId: string): Promise<VehicleTechnicalSheet | null> {
+  async findByVehicle(
+    vehicleId: string,
+  ): Promise<VehicleTechnicalSheet | null> {
     const row = await this.prisma.vehicleTechnicalSheet.findUnique({
       where: { vehicleId },
     });

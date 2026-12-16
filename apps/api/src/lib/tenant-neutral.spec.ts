@@ -10,8 +10,14 @@ import {
 describe('tenant neutral texts and settings', () => {
   it('builds the ticket header from the organization when nothing is configured', () => {
     expect(
-      resolveTicketHeader(EMPTY_TICKET_HEADER, { name: 'Gan Dynamic', nit: '901234567' }),
-    ).toEqual({ titleLines: ['Gan Dynamic', 'NIT 901234567'], detailLines: [] });
+      resolveTicketHeader(EMPTY_TICKET_HEADER, {
+        name: 'Gan Dynamic',
+        nit: '901234567',
+      }),
+    ).toEqual({
+      titleLines: ['Gan Dynamic', 'NIT 901234567'],
+      detailLines: [],
+    });
     expect(
       resolveTicketHeader(EMPTY_TICKET_HEADER, { name: 'Sin NIT', nit: null }),
     ).toEqual({ titleLines: ['Sin NIT'], detailLines: [] });
@@ -29,16 +35,22 @@ describe('tenant neutral texts and settings', () => {
         },
       }),
     );
-    expect(resolveTicketHeader(settings.ticketHeader, { name: 'x', nit: '2' })).toEqual({
+    expect(
+      resolveTicketHeader(settings.ticketHeader, { name: 'x', nit: '2' }),
+    ).toEqual({
       titleLines: ['EMPRESA S.A.S.', 'NIT 1', 'PLANTA'],
       detailLines: ['Calle 1', 'Tel : 1'],
     });
   });
 
   it('treats the old fleet owner value as the own fleet', () => {
-    expect(fleetOwnerQuerySchema.parse({ owner: 'bioger' })).toEqual({ owner: 'own' });
+    expect(fleetOwnerQuerySchema.parse({ owner: 'bioger' })).toEqual({
+      owner: 'own',
+    });
     expect(fleetOwnerQuerySchema.parse({})).toEqual({ owner: 'own' });
-    expect(fleetOwnerQuerySchema.parse({ owner: 'clients' })).toEqual({ owner: 'clients' });
+    expect(fleetOwnerQuerySchema.parse({ owner: 'clients' })).toEqual({
+      owner: 'clients',
+    });
   });
 
   it('names the organization in client messages', () => {

@@ -21,10 +21,7 @@ export class PrismaMemberRepository implements MemberRepositoryPort {
         organizationId,
         user: {
           is: {
-            OR: [
-              { role: null },
-              { NOT: { role: { contains: 'superadmin' } } },
-            ],
+            OR: [{ role: null }, { NOT: { role: { contains: 'superadmin' } } }],
           },
         },
         ...(role ? { role: { contains: role } } : {}),

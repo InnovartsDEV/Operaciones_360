@@ -175,9 +175,9 @@ describe('módulos por organización', () => {
       expect(portalDeliveriesEnabled(['CUSTOMER_PORTAL'])).toBe(false);
       expect(portalDeliveriesEnabled(['RECEIVING'])).toBe(false);
       expect(portalDeliveriesEnabled([])).toBe(false);
-      expect(
-        portalDeliveriesEnabled(['CUSTOMER_PORTAL', 'RECEIVING']),
-      ).toBe(true);
+      expect(portalDeliveriesEnabled(['CUSTOMER_PORTAL', 'RECEIVING'])).toBe(
+        true,
+      );
       expect(
         portalDeliveriesEnabled(['CUSTOMER_PORTAL', 'RECEIVING', 'WASTE']),
       ).toBe(true);

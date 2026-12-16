@@ -136,7 +136,9 @@ export class ClientGeneratorsService {
       dto.documentNumber,
     );
     if (!documentNumber) {
-      throw new BadRequestException('Ingresa un número de identificación válido.');
+      throw new BadRequestException(
+        'Ingresa un número de identificación válido.',
+      );
     }
     const generator = await this.findOrCreate(organizationId, {
       name: dto.name.trim(),
@@ -190,7 +192,9 @@ export class ClientGeneratorsService {
         dto.documentNumber ?? current.documentNumber,
       );
       if (!documentNumber) {
-        throw new BadRequestException('Ingresa un número de identificación válido.');
+        throw new BadRequestException(
+          'Ingresa un número de identificación válido.',
+        );
       }
       data.documentTypeId = type.id;
       data.documentNumber = documentNumber;

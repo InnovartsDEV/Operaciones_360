@@ -165,12 +165,13 @@ describe('ClientPortalService', () => {
           ]),
         },
         organizationModule: {
-          findMany: jest.fn(({ where }: { where: { organizationId: string } }) =>
-            Promise.resolve(
-              (modulesByOrg[where.organizationId] ?? []).map((module) => ({
-                module,
-              })),
-            ),
+          findMany: jest.fn(
+            ({ where }: { where: { organizationId: string } }) =>
+              Promise.resolve(
+                (modulesByOrg[where.organizationId] ?? []).map((module) => ({
+                  module,
+                })),
+              ),
           ),
         },
       };

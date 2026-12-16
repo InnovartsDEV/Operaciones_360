@@ -22,7 +22,7 @@ export const MODULE_OPTIONS: { code: OrganizationModuleCode; description: string
     { code: 'CUSTOMER_PORTAL', description: 'Invitar clientes y darles acceso a su propio portal.' },
     {
         code: 'RECEIVING',
-        description: 'Propuestas de entrega del cliente y ventanas de recibo en planta. Por ahora necesita Residuos.',
+        description: 'Propuestas de entrega del cliente y ventanas de recibo en planta.',
     },
     { code: 'WEIGHING', description: 'Básculas, pesajes y tiquetes. Pide ejes y tara en los vehículos.' },
     {
