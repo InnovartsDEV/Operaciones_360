@@ -169,7 +169,7 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
   },
   { test: /^La entrega (recurrente )?ya (está en curso o finalizada|terminó)/ },
   {
-    test: /^Solo puedes entregar los residuos de la solicitud de referencia\.$/,
+    test: /^Solo puedes entregar los ítems de la solicitud de referencia\.$/,
   },
   { test: /^Una o más unidades de medida no son válidas\.$/ },
   { test: /^No se puede cotizar: / },

@@ -56,7 +56,6 @@ describe('módulos por organización', () => {
       ]);
       expect(modulesForPermission('deliveryProposal', 'read')).toEqual([
         'RECEIVING',
-        'WASTE',
       ]);
     });
 

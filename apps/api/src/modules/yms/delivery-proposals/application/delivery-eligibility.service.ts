@@ -118,7 +118,7 @@ export class DeliveryEligibilityService {
       wastes.some((waste) => !reference.wasteTypeIds.has(waste.wasteTypeId))
     ) {
       throw new BadRequestException(
-        'Solo puedes entregar los residuos de la solicitud de referencia.',
+        'Solo puedes entregar los ítems de la solicitud de referencia.',
       );
     }
     if (

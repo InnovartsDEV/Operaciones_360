@@ -23,7 +23,7 @@ import {
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
-@RequiresModule('RECEIVING', 'WASTE')
+@RequiresModule('RECEIVING')
 @Controller('delivery-proposals')
 export class DeliveryProposalsController {
   constructor(private readonly service: DeliveryProposalsService) {}

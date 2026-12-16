@@ -22,6 +22,7 @@ import {
   formatProposedAt,
 } from "../../lib/delivery-proposal-review";
 import { usePermissions } from "../../lib/permissions";
+import { useBusinessTerms } from "../../lib/business-terms";
 import { useOnlineStatus } from "../../hooks/use-online-status";
 import { wasteRequestsQueryKey } from '../../lib/order-query-keys';
 import {
@@ -307,6 +308,7 @@ function ReviewBody({
   const isOnline = useOnlineStatus();
   const queryClient = useQueryClient();
   const { can } = usePermissions();
+  const terms = useBusinessTerms();
   const recurring = proposal.kind === "ENTREGA_RECURRENTE";
   const window = usesDeliveryWindow(proposal);
   const editable =
@@ -602,10 +604,10 @@ function ReviewBody({
               )}
               <CompareTable proposal={proposal} trip={trip} />
               <div className="flex flex-col gap-2">
-                <h4 className="text-sm font-medium text-foreground">Residuos</h4>
+                <h4 className="text-sm font-medium text-foreground">{terms.itemsTitle}</h4>
                 {trip.wastes.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Sin residuos indicados.
+                    Sin {terms.items} indicados.
                   </p>
                 ) : (
                   <ul className="flex flex-col gap-1 text-sm">

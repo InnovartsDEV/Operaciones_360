@@ -23,7 +23,7 @@ import {
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @Roles(['client'])
-@RequiresModule('CUSTOMER_PORTAL', 'RECEIVING', 'WASTE')
+@RequiresModule('CUSTOMER_PORTAL', 'RECEIVING')
 @Controller('customer-portal/organizations/:organizationId/deliveries')
 export class ClientPortalDeliveriesController {
   constructor(private readonly service: ClientPortalDeliveriesService) {}
