@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AlertCircle, Ban, CalendarPlus, Info, Package, Repeat, Send } from 'lucide-react';
-import { CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE } from '@repo/shared';
+import { CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE, portalDeliveriesEnabled } from '@repo/shared';
 import { apiClient, type ApiError } from '../../../../lib/api-client';
 import type { ClientPortalOrganization } from '../../../../lib/portal';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
@@ -49,11 +49,14 @@ export function PortalServicesPage() {
     const organization =
         organizations?.find((item) => item.organizationId === selectedOrganizationId) ?? organizations?.[0];
     const organizationId = organization?.organizationId ?? '';
+    const deliveriesEnabled = !!organization && portalDeliveriesEnabled(organization.enabledModules);
+    const activeTab: ServicesTab = deliveriesEnabled ? tab : 'servicios';
+    const activeDialog = deliveriesEnabled ? dialog : null;
 
-    const references = useDeliveryReferences(organizationId, !!organization);
-    const recurring = useRecurringDeliveries(organizationId, !!organization);
-    const proposals = useDeliveryProposals(organizationId, !!organization);
-    const carteraStatus = useDeliveryCarteraStatus(organizationId, !!organization && dialog !== null);
+    const references = useDeliveryReferences(organizationId, deliveriesEnabled);
+    const recurring = useRecurringDeliveries(organizationId, deliveriesEnabled);
+    const proposals = useDeliveryProposals(organizationId, deliveriesEnabled);
+    const carteraStatus = useDeliveryCarteraStatus(organizationId, deliveriesEnabled && activeDialog !== null);
     const carteraBlocked = carteraStatus.data?.blocked === true;
     const active = usePortalServices('activos');
     const done = usePortalServices('realizados');
@@ -63,7 +66,7 @@ export function PortalServicesPage() {
     const services = [...(active.data ?? []), ...(done.data ?? [])];
     const overdue = services.filter(isServiceOverdue).length;
     const hasReferences = (references.data?.length ?? 0) > 0;
-    const canSchedule = !!organization && hasReferences && isOnline;
+    const canSchedule = deliveriesEnabled && hasReferences && isOnline;
     const pendingProposals = proposals.data?.filter((proposal) => proposal.status === 'PENDIENTE').length ?? 0;
 
     return (
@@ -80,7 +83,17 @@ export function PortalServicesPage() {
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                     {organizations && organizations.length > 1 && organization && (
-                        <Select value={organization.organizationId} onValueChange={setSelectedOrganizationId}>
+                        <Select
+                            value={organization.organizationId}
+                            onValueChange={(value) => {
+                                setSelectedOrganizationId(value);
+                                const next = organizations.find((item) => item.organizationId === value);
+                                if (!next || !portalDeliveriesEnabled(next.enabledModules)) {
+                                    setTab('servicios');
+                                    setDialog(null);
+                                }
+                            }}
+                        >
                             <SelectTrigger className="w-full sm:w-56" aria-label="Organización">
                                 <SelectValue />
                             </SelectTrigger>
@@ -93,18 +106,22 @@ export function PortalServicesPage() {
                             </SelectContent>
                         </Select>
                     )}
-                    <Button variant="outline" disabled={!canSchedule} onClick={() => setDialog('recurring')}>
-                        <Repeat />
-                        Entregas recurrentes
-                    </Button>
-                    <Button disabled={!canSchedule} onClick={() => setDialog('single')}>
-                        <CalendarPlus />
-                        Solicitar entrega
-                    </Button>
+                    {deliveriesEnabled && (
+                        <>
+                            <Button variant="outline" disabled={!canSchedule} onClick={() => setDialog('recurring')}>
+                                <Repeat />
+                                Entregas recurrentes
+                            </Button>
+                            <Button disabled={!canSchedule} onClick={() => setDialog('single')}>
+                                <CalendarPlus />
+                                Solicitar entrega
+                            </Button>
+                        </>
+                    )}
                 </div>
             </div>
 
-            {organization && !references.isPending && !hasReferences && (
+            {deliveriesEnabled && !references.isPending && !hasReferences && (
                 <p className="flex items-start gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground">
                     <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     Podrás solicitar entregas en planta con tu propia flota cuando tengas una solicitud sin recogida
@@ -119,21 +136,21 @@ export function PortalServicesPage() {
                 </Alert>
             )}
 
-            <Tabs value={tab} onValueChange={(value) => setTab(value as ServicesTab)} className="gap-4">
+            <Tabs value={activeTab} onValueChange={(value) => setTab(value as ServicesTab)} className="gap-4">
                 <TabsList variant={'line'} className="w-full justify-start sm:w-fit">
                     <TabsTrigger value="servicios" className="flex-none px-3">
                         <Package aria-hidden="true" />
                         Servicios
                         <TabCount value={isPending ? undefined : services.length} />
                     </TabsTrigger>
-                    {organization && (
+                    {deliveriesEnabled && (
                         <TabsTrigger value="recurrentes" className="flex-none px-3">
                             <Repeat aria-hidden="true" />
                             Entregas recurrentes
                             <TabCount value={recurring.data?.length} />
                         </TabsTrigger>
                     )}
-                    {organization && (
+                    {deliveriesEnabled && (
                         <TabsTrigger value="programaciones" className="flex-none px-3">
                             <Send aria-hidden="true" />
                             Solicitudes de entrega
@@ -159,12 +176,12 @@ export function PortalServicesPage() {
                         <PortalServicesTable
                             services={services}
                             organizationId={organization?.organizationId}
-                            proposals={proposals.data}
+                            proposals={deliveriesEnabled ? proposals.data : undefined}
                         />
                     )}
                 </TabsContent>
 
-                {organization && (
+                {deliveriesEnabled && organization && (
                     <TabsContent value="recurrentes" className="flex flex-col gap-3">
                         <p className="text-sm text-muted-foreground">
                             Entregas que se repiten cada semana con tu flota. Desde el menú de cada fila puedes
@@ -182,7 +199,7 @@ export function PortalServicesPage() {
                     </TabsContent>
                 )}
 
-                {organization && (
+                {deliveriesEnabled && organization && (
                     <TabsContent value="programaciones" className="flex flex-col gap-3">
                         <p className="text-sm text-muted-foreground">
                             Solicitudes de entrega que enviaste. {organizationName} las revisa y las aprueba, ajusta o rechaza;
@@ -200,19 +217,19 @@ export function PortalServicesPage() {
                 )}
             </Tabs>
 
-            <ResponsiveDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+            <ResponsiveDialog open={activeDialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
                 <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-                    {dialog !== null && carteraStatus.isPending && (
+                    {activeDialog !== null && carteraStatus.isPending && (
                         <div className="flex flex-col gap-3">
                             <Skeleton className="h-6 w-1/2" />
                             <Skeleton className="h-24 w-full rounded-lg" />
                         </div>
                     )}
-                    {dialog !== null && carteraBlocked && (
+                    {activeDialog !== null && carteraBlocked && (
                         <>
                             <DialogHeader>
                                 <DialogTitle>
-                                    {dialog === 'recurring' ? 'Entregas recurrentes' : 'Solicitar entrega'}
+                                    {activeDialog === 'recurring' ? 'Entregas recurrentes' : 'Solicitar entrega'}
                                 </DialogTitle>
                                 <DialogDescription className="sr-only">
                                     Acción bloqueada por cartera vencida
@@ -231,14 +248,14 @@ export function PortalServicesPage() {
                             </DialogFooter>
                         </>
                     )}
-                    {dialog !== null && !carteraStatus.isPending && !carteraBlocked && dialog === 'single' && organization && references.data && (
+                    {activeDialog !== null && !carteraStatus.isPending && !carteraBlocked && activeDialog === 'single' && organization && references.data && (
                         <ClientDeliveryForm
                             organizationId={organization.organizationId}
                             references={references.data}
                             onDone={() => setDialog(null)}
                         />
                     )}
-                    {dialog !== null && !carteraStatus.isPending && !carteraBlocked && dialog === 'recurring' && organization && references.data && (
+                    {activeDialog !== null && !carteraStatus.isPending && !carteraBlocked && activeDialog === 'recurring' && organization && references.data && (
                         <ClientRecurringDeliveryForm
                             organizationId={organization.organizationId}
                             references={references.data}
