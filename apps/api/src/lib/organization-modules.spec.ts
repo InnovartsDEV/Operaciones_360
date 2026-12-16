@@ -6,6 +6,7 @@ import {
   resolveTransition,
   moduleForPermission,
   modulesForPermission,
+  portalDeliveriesEnabled,
   withCompanionModules,
 } from '@repo/shared';
 import {
@@ -167,6 +168,23 @@ describe('módulos por organización', () => {
         ],
         skipDuplicates: true,
       });
+    });
+  });
+
+  describe('portalDeliveriesEnabled', () => {
+    it('exige portal de clientes y citas de entrega', () => {
+      expect(portalDeliveriesEnabled(['CUSTOMER_PORTAL'])).toBe(false);
+      expect(portalDeliveriesEnabled(['RECEIVING'])).toBe(false);
+      expect(portalDeliveriesEnabled([])).toBe(false);
+      expect(
+        portalDeliveriesEnabled(['CUSTOMER_PORTAL', 'RECEIVING']),
+      ).toBe(true);
+      expect(
+        portalDeliveriesEnabled(['CUSTOMER_PORTAL', 'RECEIVING', 'WASTE']),
+      ).toBe(true);
+      expect(
+        portalDeliveriesEnabled(new Set(['CUSTOMER_PORTAL', 'RECEIVING'])),
+      ).toBe(true);
     });
   });
 

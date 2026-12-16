@@ -6,6 +6,7 @@ import {
 import {
   parseBranding,
   type ClientRespondWasteRequest,
+  type OrganizationModuleCode,
   type ProposeRequestDeliveryWindow,
   type RequestDeliveryWindowChange,
 } from '@repo/shared';
@@ -16,7 +17,7 @@ import { WasteRequestsService } from '../../waste-requests/application/waste-req
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
 import { QuoteAuthorizationDocumentsService } from '../../waste-requests/application/quote-authorization-documents.service';
-import { isModuleEnabled } from '../../../../lib/organization-modules';
+import { getEnabledModules } from '../../../../lib/organization-modules';
 
 @Injectable()
 export class ClientPortalService {
@@ -94,20 +95,19 @@ export class ClientPortalService {
     const siesaVerifiedByClient = new Map(
       clients.map((client) => [client.id, client.siesaVerified]),
     );
-    const wasteEnabledByOrg = new Map(
+    const modulesByOrg = new Map(
       await Promise.all(
-        organizations.map(
-          async (org) =>
-            [
-              org.id,
-              await isModuleEnabled(this.prisma, org.id, 'WASTE'),
-            ] as const,
-        ),
+        organizations.map(async (org) => {
+          const modules = await getEnabledModules(this.prisma, org.id);
+          const enabledModules: OrganizationModuleCode[] = [...modules].sort();
+          return [org.id, enabledModules] as const;
+        }),
       ),
     );
     return organizations.map((org) => {
       const branding = parseBranding(org.metadata);
       const clientId = clientIdByOrg.get(org.id) ?? null;
+      const enabledModules = modulesByOrg.get(org.id) ?? [];
       return {
         organizationId: org.id,
         organizationName: org.name,
@@ -116,7 +116,8 @@ export class ClientPortalService {
         clientSiesaVerified: clientId
           ? (siesaVerifiedByClient.get(clientId) ?? false)
           : false,
-        wasteEnabled: wasteEnabledByOrg.get(org.id) ?? false,
+        wasteEnabled: enabledModules.includes('WASTE'),
+        enabledModules,
         branding: { ...branding, logoUrl: org.logo ?? branding.logoUrl },
       };
     });

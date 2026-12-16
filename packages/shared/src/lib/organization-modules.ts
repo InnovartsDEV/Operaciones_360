@@ -110,6 +110,11 @@ export function isPermissionInEnabledModules(
     return required.every((module) => enabled.has(module));
 }
 
+export function portalDeliveriesEnabled(enabledModules: Iterable<string>): boolean {
+    const enabled = new Set<string>(enabledModules);
+    return enabled.has('CUSTOMER_PORTAL') && enabled.has('RECEIVING');
+}
+
 export function arePermissionsInEnabledModules(
     permissions: Record<string, readonly string[]>,
     enabledModules: Iterable<string>,

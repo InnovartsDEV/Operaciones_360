@@ -5,6 +5,7 @@ import type { WasteRequestCatalogsService } from '../../waste-requests/applicati
 import type { QuoteAuthorizationDocumentsService } from '../../waste-requests/application/quote-authorization-documents.service';
 import { ClientPortalService } from './client-portal.service';
 import { templateOffers } from '../../order-workflow/testing/template-workflow';
+import { invalidateOrganizationModules } from '../../../../lib/organization-modules';
 
 jest.mock('../../waste-requests/application/waste-requests.service', () => ({
   WasteRequestsService: class {},
@@ -117,6 +118,85 @@ describe('ClientPortalService', () => {
         'CONTRATO',
         file,
       );
+    });
+  });
+
+  describe('myOrganizations', () => {
+    const modulesByOrg: Record<string, string[]> = {
+      'org-sin-waste': ['CUSTOMER_PORTAL', 'RECEIVING'],
+      'org-con-waste': ['CUSTOMER_PORTAL', 'WASTE', 'RECEIVING'],
+    };
+
+    beforeEach(() => {
+      invalidateOrganizationModules('org-sin-waste');
+      invalidateOrganizationModules('org-con-waste');
+    });
+
+    it('devuelve módulos activos ordenados y wasteEnabled por organización', async () => {
+      const prisma = {
+        clientPortalAccount: {
+          findMany: jest.fn().mockResolvedValue([
+            { organizationId: 'org-sin-waste', clientId: 'client-1' },
+            { organizationId: 'org-con-waste', clientId: 'client-2' },
+          ]),
+        },
+        organization: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'org-sin-waste',
+              name: 'Sin residuos',
+              slug: 'sin',
+              logo: null,
+              metadata: null,
+            },
+            {
+              id: 'org-con-waste',
+              name: 'Con residuos',
+              slug: 'con',
+              logo: null,
+              metadata: null,
+            },
+          ]),
+        },
+        client: {
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'client-1', siesaVerified: true },
+            { id: 'client-2', siesaVerified: false },
+          ]),
+        },
+        organizationModule: {
+          findMany: jest.fn(({ where }: { where: { organizationId: string } }) =>
+            Promise.resolve(
+              (modulesByOrg[where.organizationId] ?? []).map((module) => ({
+                module,
+              })),
+            ),
+          ),
+        },
+      };
+      const service = new ClientPortalService(
+        prisma as unknown as PrismaService,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+
+      const organizations = await service.myOrganizations('user-1');
+
+      expect(organizations).toHaveLength(2);
+      expect(organizations[0]).toMatchObject({
+        organizationId: 'org-sin-waste',
+        enabledModules: ['CUSTOMER_PORTAL', 'RECEIVING'],
+        wasteEnabled: false,
+      });
+      expect(organizations[1]).toMatchObject({
+        organizationId: 'org-con-waste',
+        enabledModules: ['CUSTOMER_PORTAL', 'RECEIVING', 'WASTE'],
+        wasteEnabled: true,
+      });
     });
   });
 
