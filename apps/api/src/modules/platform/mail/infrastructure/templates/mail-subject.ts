@@ -26,6 +26,15 @@ const PROGRESS_NOTICE_SUBJECT: Record<WasteRequestProgressNotice, string> = {
   ALL_WEIGHED: 'Solicitud con todos los vehículos pesados',
 };
 
+const DRIVER_PROGRESS_NOTICE_SUBJECT: Record<
+  WasteRequestProgressNotice,
+  string
+> = {
+  ...PROGRESS_NOTICE_SUBJECT,
+  SHORTFALL: 'Solicitud con faltante sin servicios pendientes',
+  ALL_WEIGHED: 'Solicitud con todos los servicios completados',
+};
+
 export function getMailSubject(job: MailJobPayload): string {
   switch (job.type) {
     case 'sendVerificationEmail':
@@ -41,7 +50,11 @@ export function getMailSubject(job: MailJobPayload): string {
     case 'sendWasteRequestCarteraRetainedAlert':
       return `Solicitud retenida por cartera — ${job.details.folio}`;
     case 'sendWasteRequestProgressNotice':
-      return `${PROGRESS_NOTICE_SUBJECT[job.details.notice]} — ${job.details.folio}`;
+      return `${
+        job.details.measuredBy === 'DRIVER'
+          ? DRIVER_PROGRESS_NOTICE_SUBJECT[job.details.notice]
+          : PROGRESS_NOTICE_SUBJECT[job.details.notice]
+      } — ${job.details.folio}`;
     case 'sendWasteRequestPendingSiesaValidationAlert':
       return `Solicitud pendiente de validación de cartera — ${job.details.folio}`;
     case 'sendClientPortalInvitation':

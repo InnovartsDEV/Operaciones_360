@@ -406,6 +406,10 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       SHORTFALL: `Todos los vehículos de la solicitud ${details.folio} de ${details.clientName} ya se pesaron y todavía falta peso. Programa otro vehículo o ciérrala con motivo.`,
       ALL_WEIGHED: `Todos los vehículos de la solicitud ${details.folio} de ${details.clientName} ya se pesaron. Revisa el avance y ciérrala.`,
     };
+    if (details.measuredBy === 'DRIVER') {
+      intro.SHORTFALL = `Todos los servicios de la solicitud ${details.folio} de ${details.clientName} ya se completaron y todavía falta cantidad. Programa otro servicio o ciérrala con motivo.`;
+      intro.ALL_WEIGHED = `Todos los servicios de la solicitud ${details.folio} de ${details.clientName} ya se completaron. Revisa el avance y ciérrala.`;
+    }
     const lines = [
       intro[details.notice],
       `Solicitado: ${kg(details.requestedKg)}`,

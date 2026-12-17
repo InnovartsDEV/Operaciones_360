@@ -4,12 +4,14 @@ export type ServiceCompletionReason =
   | 'SALIDA_BASCULA'
   | 'DESCARGA_SIN_PESAJE_SALIDA'
   | 'INGRESO_TARA_SIN_DESCARGA'
-  | 'AJUSTE_REPARTO';
+  | 'AJUSTE_REPARTO'
+  | 'REGISTRO_CONDUCTOR'
+  | 'CIERRE_MANUAL';
 
 export interface ServicesCompleted {
   organizationId: string;
   serviceIds: string[];
-  tripId: string;
+  tripId: string | null;
   ticketNumber: number | null;
   reason: ServiceCompletionReason;
 }

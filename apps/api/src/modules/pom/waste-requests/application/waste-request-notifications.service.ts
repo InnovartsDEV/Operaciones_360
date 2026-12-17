@@ -80,6 +80,7 @@ export class WasteRequestNotificationsService {
         overageKg: number | null;
         tolerancePercent: number;
       };
+      measuredBy?: 'WEIGHING' | 'DRIVER';
     },
   ): Promise<void> {
     const { commercialEmails } = await this.getSettings(organizationId);
@@ -104,6 +105,7 @@ export class WasteRequestNotificationsService {
         overageKg: input.progress.overageKg,
         tolerancePercent: input.progress.tolerancePercent,
         requestUrl: `${webUrl}/orders`,
+        measuredBy: input.measuredBy,
       },
       { organizationId },
     );

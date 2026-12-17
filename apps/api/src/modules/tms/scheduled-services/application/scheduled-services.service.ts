@@ -72,6 +72,12 @@ import {
   SCHEDULED_SERVICE_CHANGE_PORT,
   type ScheduledServiceChangePort,
 } from '../../domain/ports/scheduled-service-change.port';
+import {
+  SERVICE_COMPLETION_PORT,
+  type ServiceCompletionPort,
+} from '../../domain/ports/service-completion.port';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
 import type { CrewMemberInput } from '../../fixed-routes/domain/ports/fixed-route.repository.port';
 import {
   SCHEDULED_SERVICE_RESULT_REPOSITORY,
@@ -166,12 +172,16 @@ export class ScheduledServicesService {
     @Inject(CLIENT_WASTE_TYPES_PORT)
     private readonly clientWasteTypesPort: ClientWasteTypesPort,
     private readonly assignmentNotifications: AssignmentNotificationsService,
+    private readonly prisma: PrismaService,
     @Optional()
     @Inject(SCHEDULING_NOTIFICATION_PORT)
     private readonly notificationPort?: SchedulingNotificationPort,
     @Optional()
     @Inject(SCHEDULED_SERVICE_CHANGE_PORT)
     private readonly changePort?: ScheduledServiceChangePort,
+    @Optional()
+    @Inject(SERVICE_COMPLETION_PORT)
+    private readonly serviceCompletion?: ServiceCompletionPort,
   ) {}
 
   async scheduleAdHoc(input: ScheduleAdHocInput): Promise<{
@@ -905,6 +915,14 @@ export class ScheduledServicesService {
         'El estado "Pendiente de ingreso" solo se asigna al registrar la recolección.',
       );
     }
+    const weighing = await isModuleEnabled(
+      this.prisma,
+      organizationId,
+      'WEIGHING',
+    );
+    if (!weighing) {
+      return this.updateStatusWithoutScale(service, status);
+    }
     if (service.status === 'PENDIENTE_INGRESO') {
       throw new ConflictException(
         'El servicio está pendiente de ingreso a báscula; su estado cambia al registrar el pesaje.',
@@ -943,6 +961,56 @@ export class ScheduledServicesService {
     return updated;
   }
 
+  private async updateStatusWithoutScale(
+    service: ScheduledService,
+    status: ScheduledServiceStatus,
+  ): Promise<ScheduledService> {
+    if (status === 'CANCELADO' && isRequestLinkedService(service)) {
+      return this.cancelRequestService(
+        service.id,
+        service.organizationId,
+        service.externalRequestId,
+      );
+    }
+    const completedAt =
+      status === 'EJECUTADO' ? (service.completedAt ?? new Date()) : null;
+    const updated = await this.scheduledServiceRepository.updateStatus(
+      service.id,
+      status,
+      completedAt,
+    );
+    if (service.status === 'CANCELADO' && isRequestLinkedService(updated)) {
+      await this.syncChange(updated);
+    }
+    if (
+      (status === 'EJECUTADO') !== (service.status === 'EJECUTADO') &&
+      isRequestLinkedService(updated)
+    ) {
+      await this.notifyServiceCompleted(updated);
+    }
+    return updated;
+  }
+
+  private async notifyServiceCompleted(
+    service: ScheduledService,
+  ): Promise<void> {
+    if (!this.serviceCompletion) return;
+    try {
+      await this.serviceCompletion.onServicesCompleted({
+        organizationId: service.organizationId,
+        serviceIds: [service.id],
+        tripId: null,
+        ticketNumber: null,
+        reason: 'CIERRE_MANUAL',
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudo notificar la finalización del servicio ${service.id}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
   async recordResult(
     id: string,
     organizationId: string,
@@ -972,7 +1040,7 @@ export class ScheduledServicesService {
       );
       if (eligibilityError) throw new BadRequestException(eligibilityError);
     }
-    return this.scheduledServiceResultRepository.upsert({
+    const result = await this.scheduledServiceResultRepository.upsert({
       organizationId,
       scheduledServiceId: id,
       executionResult: input.executionResult,
@@ -980,6 +1048,14 @@ export class ScheduledServicesService {
       discharges: input.discharges,
       recordedByUserId: actorUserId,
     });
+    if (
+      service.status === 'EJECUTADO' &&
+      isRequestLinkedService(service) &&
+      !(await isModuleEnabled(this.prisma, organizationId, 'WEIGHING'))
+    ) {
+      await this.notifyServiceCompleted(service);
+    }
+    return result;
   }
 
   async updatePriority(

@@ -121,6 +121,7 @@ export function ScheduledServiceResultForm({
         <ResultFormBody
             service={service}
             weighing={weighingEnabled ? (weighingQuery.data ?? null) : null}
+            weighingEnabled={weighingEnabled}
             onDone={onDone}
         />
     );
@@ -129,10 +130,12 @@ export function ScheduledServiceResultForm({
 function ResultFormBody({
     service,
     weighing,
+    weighingEnabled,
     onDone,
 }: {
     service: ScheduledService;
     weighing: ScheduledServiceWeighingInfo | null;
+    weighingEnabled: boolean;
     onDone: () => void;
 }) {
     const terms = useBusinessTerms();
@@ -180,7 +183,10 @@ function ResultFormBody({
         },
         onSuccess: async () => {
             let statusNotice: string | null = null;
-            if (!isNoExecuted && !isScheduledServiceCompleted(service.status)) {
+            const pendingCompletion = weighingEnabled
+                ? !isScheduledServiceCompleted(service.status)
+                : service.status !== 'EJECUTADO';
+            if (!isNoExecuted && pendingCompletion) {
                 try {
                     await apiClient.patch(`/api/trip-stops/${service.id}/status`, {
                         status: 'EJECUTADO',

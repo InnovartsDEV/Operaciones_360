@@ -15,6 +15,7 @@ export class WasteRequestCompletionAdapter implements ServiceCompletionPort {
       serviceIds: completion.serviceIds,
       tripId: completion.tripId,
       ticketNumber: completion.ticketNumber,
+      reason: completion.reason,
     });
   }
 }

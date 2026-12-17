@@ -79,6 +79,10 @@ import {
   type ServiceLocationPort,
 } from '../../domain/ports/service-location.port';
 import {
+  SERVICE_COMPLETION_PORT,
+  type ServiceCompletionPort,
+} from '../../domain/ports/service-completion.port';
+import {
   CLIENT_FINAL_DESTINATION_PORT,
   type ClientFinalDestinationPort,
 } from '../../domain/ports/client-final-destination.port';
@@ -314,6 +318,9 @@ export class DriverPortalService {
     @Optional()
     @Inject(SERVICE_LOCATION_PORT)
     private readonly serviceLocation?: ServiceLocationPort,
+    @Optional()
+    @Inject(SERVICE_COMPLETION_PORT)
+    private readonly serviceCompletion?: ServiceCompletionPort,
   ) {}
 
   async getProfile(userId: string): Promise<DriverProfile> {
@@ -1285,6 +1292,7 @@ export class DriverPortalService {
   ): Promise<DriverServiceDetail> {
     const files = photos ?? [];
     let organizationId: string;
+    let weighing = true;
     try {
       const { driver, scope } = await this.resolveContext(userId);
       organizationId = driver.organizationId;
@@ -1333,12 +1341,17 @@ export class DriverPortalService {
         driver.organizationId,
         parsed.data.discharges.map((d) => d.measurementUnitId),
       );
+      weighing = await isModuleEnabled(
+        this.prisma,
+        driver.organizationId,
+        'WEIGHING',
+      );
       const updated = await this.scheduledServiceRepository.completeWithResult({
         id: service.id,
         organizationId: driver.organizationId,
         driverId: driver.id,
         userId,
-        status: 'PENDIENTE_INGRESO',
+        status: weighing ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
         completedAt: occurredAt,
         manifestNumber: parsed.data.manifestNumber,
         photos: files.map((file) => ({
@@ -1350,10 +1363,12 @@ export class DriverPortalService {
       if (!updated) {
         throw new BadRequestException('El servicio ya no está en recolección.');
       }
-      await this.disposalTrips?.ensureOpenTripSafely(
-        driver.organizationId,
-        service.vehicleId,
-      );
+      if (weighing) {
+        await this.disposalTrips?.ensureOpenTripSafely(
+          driver.organizationId,
+          service.vehicleId,
+        );
+      }
     } catch (error) {
       await Promise.all(
         files
@@ -1363,7 +1378,31 @@ export class DriverPortalService {
       throw error;
     }
     await this.notifyCollectionRecorded(organizationId, serviceId);
+    if (!weighing) {
+      await this.notifyServiceCompleted(organizationId, serviceId);
+    }
     return this.getServiceDetail(userId, serviceId);
+  }
+
+  private async notifyServiceCompleted(
+    organizationId: string,
+    serviceId: string,
+  ): Promise<void> {
+    if (!this.serviceCompletion) return;
+    try {
+      await this.serviceCompletion.onServicesCompleted({
+        organizationId,
+        serviceIds: [serviceId],
+        tripId: null,
+        ticketNumber: null,
+        reason: 'REGISTRO_CONDUCTOR',
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudo notificar la finalización del servicio ${serviceId}`,
+        error,
+      );
+    }
   }
 
   private async notifyCollectionRecorded(

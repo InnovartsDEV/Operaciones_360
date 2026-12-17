@@ -41,6 +41,7 @@ export type WasteRequestProgressNoticeDetails = {
   overageKg: number | null;
   tolerancePercent: number;
   requestUrl: string;
+  measuredBy?: 'WEIGHING' | 'DRIVER';
 };
 
 export type WasteRequestPendingSiesaValidationAlertDetails = {

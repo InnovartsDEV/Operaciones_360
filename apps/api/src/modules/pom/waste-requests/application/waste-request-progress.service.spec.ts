@@ -1,4 +1,5 @@
 import { WasteRequestProgressService } from './waste-request-progress.service';
+import { invalidateOrganizationModules } from '../../../../lib/organization-modules';
 import {
   templateOffers,
   withTemplateStage,
@@ -30,7 +31,10 @@ function makeService(options: {
   active?: number;
   pending?: number;
   tolerance?: number | null;
+  modules?: string[];
+  collections?: { quantity: number; factor: number | null }[];
 }) {
+  invalidateOrganizationModules(ORG);
   const request =
     options.request === null
       ? null
@@ -84,6 +88,34 @@ function makeService(options: {
             ticketNumber: entry.ticketNumber ?? index + 1,
             plate: 'ABC123',
             serviceDate: new Date('2026-10-27T00:00:00.000Z'),
+          },
+        })),
+      ),
+    },
+    organizationModule: {
+      findMany: jest.fn().mockResolvedValue(
+        (options.modules ?? ['TMS_CORE', 'WEIGHING']).map((module) => ({
+          module,
+        })),
+      ),
+    },
+    stopCollection: {
+      findMany: jest.fn().mockResolvedValue(
+        (options.collections ?? []).map((collection, index) => ({
+          wasteTypeId: RESPEL,
+          quantity: collection.quantity,
+          measurementUnit: {
+            id: `mu-${index}`,
+            attributes:
+              collection.factor === null
+                ? {}
+                : { factor_conversion: collection.factor },
+          },
+          scheduledServiceResult: {
+            scheduledService: {
+              id: `ss-${index + 1}`,
+              serviceDate: new Date('2026-10-27T00:00:00.000Z'),
+            },
           },
         })),
       ),
@@ -159,6 +191,79 @@ function updateData(tx: { order: { updateMany: jest.Mock } }) {
 }
 
 describe('WasteRequestProgressService', () => {
+  describe('without the WEIGHING module', () => {
+    it('starts execution with the quantities the driver recorded', async () => {
+      const { service, prisma, tx } = makeService({
+        modules: ['TMS_CORE'],
+        collections: [{ quantity: 2, factor: 1000 }],
+        active: 2,
+        pending: 1,
+      });
+
+      await service.recompute(ORG, REQUEST_ID, {
+        reason: 'REGISTRO_CONDUCTOR',
+      });
+
+      expect(prisma.weighingEntry.findMany).not.toHaveBeenCalled();
+      expect(prisma.tripStop.count).toHaveBeenLastCalledWith({
+        where: {
+          externalRequestId: REQUEST_ID,
+          status: { notIn: ['CANCELADO', 'EJECUTADO'] },
+        },
+      });
+      expect(updateData(tx)).toMatchObject({
+        deliveredKg: 2000,
+        status: 'EN_EJECUCION',
+        statusReason: 'En ejecución: primer servicio completado',
+      });
+      expect(tx.orderLine.update).toHaveBeenCalledWith({
+        where: { id: 'item-1' },
+        data: { deliveredKg: 2000 },
+      });
+    });
+
+    it('ignores quantities whose unit has no kg factor', async () => {
+      const { service, tx } = makeService({
+        request: { status: 'EN_EJECUCION' },
+        modules: ['TMS_CORE'],
+        collections: [
+          { quantity: 3, factor: null },
+          { quantity: 500, factor: 1 },
+        ],
+        active: 2,
+        pending: 1,
+      });
+
+      await service.recompute(ORG, REQUEST_ID);
+
+      expect(updateData(tx)).toMatchObject({ deliveredKg: 500 });
+    });
+
+    it('warns about a shortfall in service terms once every service is completed', async () => {
+      const { service, notifications } = makeService({
+        request: { status: 'EN_EJECUCION' },
+        modules: ['TMS_CORE'],
+        collections: [{ quantity: 4000, factor: 1 }],
+        active: 2,
+        pending: 0,
+      });
+
+      await service.recompute(ORG, REQUEST_ID);
+
+      expect(notifications.notifyProgress).toHaveBeenCalledWith(
+        ORG,
+        expect.objectContaining({
+          notice: 'SHORTFALL',
+          measuredBy: 'DRIVER',
+          progress: expect.objectContaining({
+            deliveredKg: 4000,
+            trips: [],
+          }) as unknown,
+        }),
+      );
+    });
+  });
+
   it('moves the request to EN_EJECUCION after the first weighed vehicle and stores the kg', async () => {
     const { service, tx, auditLogService, notifications, transitions } =
       makeService({

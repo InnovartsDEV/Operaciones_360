@@ -3,6 +3,7 @@ import {
   DELIVERY_WINDOW_COMPLETED_REASON,
   WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
   ORDER_IN_PROGRESS_CATEGORIES,
+  unitFactor,
   type WasteRequestProgress,
   type WasteRequestProgressNotice,
 } from '@repo/shared';
@@ -13,8 +14,12 @@ import {
   computeProgress,
   decideProgressActions,
   progressFromTotals,
+  requestedKgOf,
   type ComputedProgress,
+  type ProgressEntryInput,
 } from '../domain/waste-request-progress';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
+import type { ServiceCompletionReason } from '../../../tms/domain/ports/service-completion.port';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
 import { DeliveryWindowsService } from '../../../tms/scheduled-services/application/delivery-windows.service';
 
@@ -36,11 +41,13 @@ type ProgressSnapshot = {
   progress: ComputedProgress;
   activeServices: number;
   pendingServices: number;
+  weighing: boolean;
 };
 
 export type ProgressRecomputeContext = {
   ticketNumber?: number | null;
   tripId?: string | null;
+  reason?: ServiceCompletionReason;
 };
 
 import {
@@ -64,8 +71,9 @@ export class WasteRequestProgressService {
   async recomputeForServices(input: {
     organizationId: string;
     serviceIds: string[];
-    tripId: string;
+    tripId: string | null;
     ticketNumber: number | null;
+    reason?: ServiceCompletionReason;
   }): Promise<void> {
     if (input.serviceIds.length === 0) return;
     const services = await this.prisma.tripStop.findMany({
@@ -83,6 +91,7 @@ export class WasteRequestProgressService {
       await this.recompute(input.organizationId, requestId, {
         ticketNumber: input.ticketNumber,
         tripId: input.tripId,
+        reason: input.reason,
       });
     }
   }
@@ -117,10 +126,8 @@ export class WasteRequestProgressService {
     });
     if (!request) return;
 
-    const { progress, activeServices, pendingServices } = await this.snapshot(
-      organizationId,
-      wasteRequestId,
-    );
+    const { progress, activeServices, pendingServices, weighing } =
+      await this.snapshot(organizationId, wasteRequestId);
     const activeWindows = await this.syncDeliveryWindows(
       organizationId,
       wasteRequestId,
@@ -151,8 +158,9 @@ export class WasteRequestProgressService {
       ? await this.startExecution(organizationId, request)
       : null;
     const startsExecution = execution !== null;
-    const executionReason =
-      context.ticketNumber !== null && context.ticketNumber !== undefined
+    const executionReason = !weighing
+      ? 'En ejecución: primer servicio completado'
+      : context.ticketNumber !== null && context.ticketNumber !== undefined
         ? `En ejecución: primer pesaje finalizado (tiquete N.º ${context.ticketNumber})`
         : 'En ejecución: primer pesaje finalizado';
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -236,7 +244,13 @@ export class WasteRequestProgressService {
     }
 
     for (const notice of decision.notify) {
-      await this.sendNotice(organizationId, request, notice, progress);
+      await this.sendNotice(
+        organizationId,
+        request,
+        notice,
+        progress,
+        weighing,
+      );
     }
   }
 
@@ -372,6 +386,11 @@ export class WasteRequestProgressService {
     organizationId: string,
     wasteRequestId: string,
   ): Promise<ProgressSnapshot> {
+    const weighing = await isModuleEnabled(
+      this.prisma,
+      organizationId,
+      'WEIGHING',
+    );
     const [items, entries, activeServices, pendingServices, tolerance] =
       await Promise.all([
         this.prisma.orderLine.findMany({
@@ -384,38 +403,28 @@ export class WasteRequestProgressService {
             wasteType: { select: { name: true } },
           },
         }),
-        this.prisma.weighingEntry.findMany({
+        weighing
+          ? this.weighedEntries(organizationId, wasteRequestId)
+          : this.driverRecordedEntries(organizationId, wasteRequestId),
+        this.prisma.tripStop.count({
           where: {
-            organizationId,
-            allocatedNetWeight: { not: null },
-            trip: { status: 'FINALIZADO' },
-            scheduledService: { externalRequestId: wasteRequestId },
+            externalRequestId: wasteRequestId,
+            status: { not: 'CANCELADO' },
           },
-          select: {
-            wasteTypeId: true,
-            allocatedNetWeight: true,
-            trip: {
-              select: {
-                id: true,
-                ticketNumber: true,
-                plate: true,
-                serviceDate: true,
+        }),
+        this.prisma.tripStop.count({
+          where: weighing
+            ? {
+                externalRequestId: wasteRequestId,
+                status: { not: 'CANCELADO' },
+                disposalTripEntries: {
+                  none: { trip: { status: 'FINALIZADO' } },
+                },
+              }
+            : {
+                externalRequestId: wasteRequestId,
+                status: { notIn: ['CANCELADO', 'EJECUTADO'] },
               },
-            },
-          },
-        }),
-        this.prisma.tripStop.count({
-          where: {
-            externalRequestId: wasteRequestId,
-            status: { not: 'CANCELADO' },
-          },
-        }),
-        this.prisma.tripStop.count({
-          where: {
-            externalRequestId: wasteRequestId,
-            status: { not: 'CANCELADO' },
-            disposalTripEntries: { none: { trip: { status: 'FINALIZADO' } } },
-          },
         }),
         this.tolerancePercent(organizationId),
       ]);
@@ -428,17 +437,102 @@ export class WasteRequestProgressService {
         requestedKg:
           item.requestedKg === null ? null : Number(item.requestedKg),
       })),
-      entries.map((entry) => ({
-        wasteTypeId: entry.wasteTypeId,
-        allocatedKg: Number(entry.allocatedNetWeight),
-        tripId: entry.trip.id,
-        ticketNumber: entry.trip.ticketNumber,
-        plate: entry.trip.plate,
-        serviceDate: entry.trip.serviceDate.toISOString().slice(0, 10),
-      })),
+      entries,
       tolerance,
     );
-    return { progress, activeServices, pendingServices };
+    return {
+      progress: weighing ? progress : { ...progress, trips: [] },
+      activeServices,
+      pendingServices,
+      weighing,
+    };
+  }
+
+  private async weighedEntries(
+    organizationId: string,
+    wasteRequestId: string,
+  ): Promise<ProgressEntryInput[]> {
+    const entries = await this.prisma.weighingEntry.findMany({
+      where: {
+        organizationId,
+        allocatedNetWeight: { not: null },
+        trip: { status: 'FINALIZADO' },
+        scheduledService: { externalRequestId: wasteRequestId },
+      },
+      select: {
+        wasteTypeId: true,
+        allocatedNetWeight: true,
+        trip: {
+          select: {
+            id: true,
+            ticketNumber: true,
+            plate: true,
+            serviceDate: true,
+          },
+        },
+      },
+    });
+    return entries.map((entry) => ({
+      wasteTypeId: entry.wasteTypeId,
+      allocatedKg: Number(entry.allocatedNetWeight),
+      tripId: entry.trip.id,
+      ticketNumber: entry.trip.ticketNumber,
+      plate: entry.trip.plate,
+      serviceDate: entry.trip.serviceDate.toISOString().slice(0, 10),
+    }));
+  }
+
+  private async driverRecordedEntries(
+    organizationId: string,
+    wasteRequestId: string,
+  ): Promise<ProgressEntryInput[]> {
+    const collections = await this.prisma.stopCollection.findMany({
+      where: {
+        organizationId,
+        scheduledServiceResult: {
+          scheduledService: {
+            externalRequestId: wasteRequestId,
+            status: 'EJECUTADO',
+          },
+        },
+      },
+      select: {
+        wasteTypeId: true,
+        quantity: true,
+        measurementUnit: { select: { id: true, attributes: true } },
+        scheduledServiceResult: {
+          select: {
+            scheduledService: {
+              select: { id: true, serviceDate: true },
+            },
+          },
+        },
+      },
+    });
+    return collections.flatMap((collection) => {
+      const factor = collection.measurementUnit
+        ? unitFactor({
+            id: collection.measurementUnit.id,
+            attributes: collection.measurementUnit.attributes as Record<
+              string,
+              unknown
+            > | null,
+          })
+        : null;
+      const kg = requestedKgOf(Number(collection.quantity), factor);
+      if (kg === null) return [];
+      const service = collection.scheduledServiceResult.scheduledService;
+      return [
+        {
+          wasteTypeId: collection.wasteTypeId,
+          allocatedKg: kg,
+          tripId: service.id,
+          ticketNumber: null,
+          plate: '',
+          serviceDate: service.serviceDate.toISOString().slice(0, 10),
+        },
+      ];
+    });
   }
 
   private async sendNotice(
@@ -446,6 +540,7 @@ export class WasteRequestProgressService {
     request: { id: string; folio: string; requesterName: string },
     notice: WasteRequestProgressNotice,
     progress: ComputedProgress,
+    weighing: boolean,
   ): Promise<void> {
     try {
       await this.notifications.notifyProgress(organizationId, {
@@ -453,6 +548,7 @@ export class WasteRequestProgressService {
         folio: request.folio,
         clientName: request.requesterName,
         progress,
+        measuredBy: weighing ? 'WEIGHING' : 'DRIVER',
       });
     } catch (error) {
       this.logger.warn(

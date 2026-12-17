@@ -25,6 +25,9 @@ import type { ClientWasteTypesPort } from '../../domain/ports/client-waste-types
 import type { SchedulingNotificationPort } from '../../domain/ports/scheduling-notification.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
 import type { ScheduledServiceChangePort } from '../../domain/ports/scheduled-service-change.port';
+import type { ServiceCompletionPort } from '../../domain/ports/service-completion.port';
+import type { PrismaService } from '../../../platform/prisma/prisma.service';
+import { invalidateOrganizationModules } from '../../../../lib/organization-modules';
 
 const existingService = {
   id: 'ss-1',
@@ -66,6 +69,8 @@ function makeService(overrides: {
   updateService?: jest.Mock;
   onServiceUpdated?: jest.Mock;
   findAllowedWasteTypes?: jest.Mock;
+  modules?: string[];
+  onServicesCompleted?: jest.Mock;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -210,11 +215,24 @@ function makeService(overrides: {
       }),
     } as unknown as ClientWasteTypesPort,
     assignmentNotifications,
+    {
+      organizationModule: {
+        findMany: jest.fn().mockResolvedValue(
+          (overrides.modules ?? ['TMS_CORE', 'WEIGHING']).map((module) => ({
+            module,
+          })),
+        ),
+      },
+    } as unknown as PrismaService,
     notificationPort,
     {
       onServiceUpdated:
         overrides.onServiceUpdated ?? jest.fn().mockResolvedValue(undefined),
     } as unknown as ScheduledServiceChangePort,
+    {
+      onServicesCompleted:
+        overrides.onServicesCompleted ?? jest.fn().mockResolvedValue(undefined),
+    } as unknown as ServiceCompletionPort,
   );
 }
 
@@ -783,6 +801,100 @@ describe('ScheduledServicesService', () => {
         service.updateStatus('ss-1', 'org-1', 'PENDIENTE_INGRESO'),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(updateStatus).not.toHaveBeenCalled();
+    });
+
+    describe('without the WEIGHING module', () => {
+      const ORG = 'org-sin-bascula';
+
+      beforeEach(() => invalidateOrganizationModules(ORG));
+
+      it.each(['EN_RUTA', 'RECOLECTANDO', 'PENDIENTE_INGRESO'] as const)(
+        'completes a service in %s and notifies its order',
+        async (from) => {
+          const findById = jest.fn().mockResolvedValue({
+            id: 'ss-1',
+            organizationId: ORG,
+            status: from,
+            completedAt: null,
+            externalRequestId: 'req-1',
+          });
+          const updateStatus = jest.fn().mockResolvedValue({
+            id: 'ss-1',
+            organizationId: ORG,
+            status: 'EJECUTADO',
+            externalRequestId: 'req-1',
+          });
+          const onServicesCompleted = jest.fn().mockResolvedValue(undefined);
+          const service = makeService({
+            findById,
+            updateStatus,
+            onServicesCompleted,
+            modules: ['TMS_CORE'],
+          });
+
+          await service.updateStatus('ss-1', ORG, 'EJECUTADO');
+
+          expect(updateStatus).toHaveBeenCalledWith(
+            'ss-1',
+            'EJECUTADO',
+            expect.any(Date),
+          );
+          expect(onServicesCompleted).toHaveBeenCalledWith({
+            organizationId: ORG,
+            serviceIds: ['ss-1'],
+            tripId: null,
+            ticketNumber: null,
+            reason: 'CIERRE_MANUAL',
+          });
+        },
+      );
+
+      it('does not notify the order for a service without one', async () => {
+        const findById = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: ORG,
+          status: 'EN_RUTA',
+          completedAt: null,
+          externalRequestId: null,
+        });
+        const updateStatus = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: ORG,
+          status: 'EJECUTADO',
+          externalRequestId: null,
+        });
+        const onServicesCompleted = jest.fn();
+        const service = makeService({
+          findById,
+          updateStatus,
+          onServicesCompleted,
+          modules: ['TMS_CORE'],
+        });
+
+        await service.updateStatus('ss-1', ORG, 'EJECUTADO');
+
+        expect(updateStatus).toHaveBeenCalled();
+        expect(onServicesCompleted).not.toHaveBeenCalled();
+      });
+
+      it('still rejects PENDIENTE_INGRESO as a manual target', async () => {
+        const findById = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: ORG,
+          status: 'EN_RUTA',
+        });
+        const updateStatus = jest.fn();
+        const service = makeService({
+          findById,
+          updateStatus,
+          modules: ['TMS_CORE'],
+        });
+
+        await expect(
+          service.updateStatus('ss-1', ORG, 'PENDIENTE_INGRESO'),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(updateStatus).not.toHaveBeenCalled();
+      });
     });
 
     it.each(['PROGRAMADO', 'EJECUTADO', 'CANCELADO'] as const)(

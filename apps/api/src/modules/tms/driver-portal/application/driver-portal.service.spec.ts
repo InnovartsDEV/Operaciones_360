@@ -30,6 +30,7 @@ import {
   type StartRouteDepartureInput,
 } from '../domain/ports/route-departure.repository.port';
 import { DriverPortalService } from './driver-portal.service';
+import { invalidateOrganizationModules } from '../../../../lib/organization-modules';
 
 jest.mock('fs/promises', () => ({
   ...jest.requireActual<typeof import('fs/promises')>('fs/promises'),
@@ -178,6 +179,8 @@ type BuildOptions = {
   departures?: RouteDeparture[];
   vehicleRequiresWeighing?: boolean;
   disposalTrips?: { ensureOpenTripSafely: jest.Mock };
+  modules?: string[];
+  serviceCompletion?: { onServicesCompleted: jest.Mock };
 };
 
 function makeDepartures(
@@ -227,6 +230,7 @@ function makeDepartures(
 }
 
 function build(initial: ScheduledService[], options: BuildOptions = {}) {
+  invalidateOrganizationModules(ORG);
   const { repo, store } = makeRepo(initial);
   const departures = makeDepartures(store, options.departures ?? []);
   const vehicleDepartures = {
@@ -292,6 +296,13 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     weighing: { findFirst: jest.fn().mockResolvedValue(null) },
     location: { findMany: jest.fn().mockResolvedValue([]) },
     order: { findMany: jest.fn().mockResolvedValue([]) },
+    organizationModule: {
+      findMany: jest.fn().mockResolvedValue(
+        (options.modules ?? ['TMS_CORE', 'WEIGHING']).map((module) => ({
+          module,
+        })),
+      ),
+    },
   };
   const service = new DriverPortalService(
     prisma as never,
@@ -316,6 +327,11 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     undefined,
     undefined,
     options.disposalTrips as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    options.serviceCompletion as never,
   );
   return {
     service,
@@ -709,6 +725,49 @@ describe('DriverPortalService stages', () => {
       expect(repo.completeWithResult).not.toHaveBeenCalled();
       expect(store.get('s-1')?.status).toBe('RECOLECTANDO');
       expect(unlinkMock).toHaveBeenCalledWith(photo.path);
+    });
+
+    it('opens a scale trip and leaves the service pending entry with WEIGHING', async () => {
+      const disposalTrips = { ensureOpenTripSafely: jest.fn() };
+      const serviceCompletion = { onServicesCompleted: jest.fn() };
+      const { service, repo } = build(
+        [makeService({ status: 'RECOLECTANDO' })],
+        { disposalTrips, serviceCompletion },
+      );
+
+      await service.recordCollection('u', 's-1', validInput, [photo]);
+
+      expect(repo.completeWithResult).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'PENDIENTE_INGRESO' }),
+      );
+      expect(disposalTrips.ensureOpenTripSafely).toHaveBeenCalled();
+      expect(serviceCompletion.onServicesCompleted).not.toHaveBeenCalled();
+    });
+
+    it('completes the service and notifies its order without WEIGHING', async () => {
+      const disposalTrips = { ensureOpenTripSafely: jest.fn() };
+      const serviceCompletion = {
+        onServicesCompleted: jest.fn().mockResolvedValue(undefined),
+      };
+      const { service, repo, store } = build(
+        [makeService({ status: 'RECOLECTANDO' })],
+        { disposalTrips, serviceCompletion, modules: ['TMS_CORE'] },
+      );
+
+      await service.recordCollection('u', 's-1', validInput, [photo]);
+
+      expect(repo.completeWithResult).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'EJECUTADO' }),
+      );
+      expect(store.get('s-1')?.status).toBe('EJECUTADO');
+      expect(disposalTrips.ensureOpenTripSafely).not.toHaveBeenCalled();
+      expect(serviceCompletion.onServicesCompleted).toHaveBeenCalledWith({
+        organizationId: ORG,
+        serviceIds: ['s-1'],
+        tripId: null,
+        ticketNumber: null,
+        reason: 'REGISTRO_CONDUCTOR',
+      });
     });
 
     it('persists the measurement unit and returns its name', async () => {
