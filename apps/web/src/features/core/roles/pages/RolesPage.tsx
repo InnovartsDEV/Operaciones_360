@@ -200,13 +200,13 @@ export function RolesPage() {
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
+                <ResponsiveDialogContent size="wide" fixedChrome className="sm:max-w-4xl">
                     <RoleForm onDone={() => setShowForm(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-                <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
+                <ResponsiveDialogContent size="wide" fixedChrome className="sm:max-w-4xl">
                     {editTarget && <RoleForm role={editTarget} onDone={() => setEditTarget(null)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

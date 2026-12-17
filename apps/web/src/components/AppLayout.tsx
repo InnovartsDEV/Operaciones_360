@@ -50,7 +50,7 @@ export function AppLayout({
     fullBleed?: boolean;
 }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
-    const { canAny, hasModule, isSuperAdmin, role } = usePermissions();
+    const { can, canAny, hasModule, isSuperAdmin, role } = usePermissions();
     useApplyBranding();
 
     const canSeeProposals = canAny('deliveryProposal');
@@ -74,11 +74,12 @@ export function AppLayout({
             if (link.adminOnly) return isOrgAdmin;
             if (link.resource) {
                 const resources = Array.isArray(link.resource) ? link.resource : [link.resource];
+                if (link.action) return resources.some((resource) => can(resource, link.action!));
                 return resources.some((resource) => canAny(resource));
             }
             return true;
         },
-        [canAny, isSuperAdmin, isOrgAdmin],
+        [can, canAny, isSuperAdmin, isOrgAdmin],
     );
 
     const wasteEnabled = hasModule('WASTE');

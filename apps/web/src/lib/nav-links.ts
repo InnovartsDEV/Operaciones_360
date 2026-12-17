@@ -37,6 +37,7 @@ export type NavLink = {
   icon: LucideIcon;
   withoutWaste?: { label: string; icon: LucideIcon };
   resource?: string | string[];
+  action?: string;
   superadminOnly?: boolean;
   superadminOrResource?: boolean;
   adminOnly?: boolean;
@@ -98,7 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Administración",
     items: [
       { to: "/members", label: "Miembros", icon: UserCircle, resource: "member" },
-      { to: "/roles", label: "Roles", icon: ShieldCheck, resource: "ac" },
+      { to: "/roles", label: "Roles", icon: ShieldCheck, resource: "role", action: "read" },
       { to: "/reports", label: "Reportes", icon: BarChart3, resource: "reports" },
       { to: "/audit-log", label: "Auditoría", icon: History, resource: "auditLog" },
       { to: "/notifications", label: "Correos enviados", icon: Mail, resource: "notification" },

@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Patch,
+  Post,
 } from '@nestjs/common';
 import {
   MemberHasPermission,
@@ -17,6 +18,16 @@ import { RolesService } from '../../application/roles.service';
 import { isBuiltInRoleName } from '../../../../../lib/role-permissions';
 import { SetRoleActiveDto } from './dto/set-role-active.dto';
 import { UpdateBuiltInRolePermissionDto } from './dto/update-built-in-role-permission.dto';
+import { CreateCustomRoleDto } from './dto/create-custom-role.dto';
+import { UpdateCustomRoleDto } from './dto/update-custom-role.dto';
+
+function actorOf(session: UserSession) {
+  const userRole = session.user.role ?? '';
+  const isSuperAdmin = Array.isArray(userRole)
+    ? userRole.includes('superadmin')
+    : userRole.split(',').includes('superadmin');
+  return { userId: session.user.id, isSuperAdmin };
+}
 
 @RequireActiveOrg()
 @Controller('roles')
@@ -26,6 +37,34 @@ export class RolesController {
   @Get()
   findAll(@Session() session: UserSession) {
     return this.rolesService.findAll(session.session.activeOrganizationId!);
+  }
+
+  @Audited('Role')
+  @Post()
+  createCustom(
+    @Session() session: UserSession,
+    @Body() dto: CreateCustomRoleDto,
+  ) {
+    return this.rolesService.createCustomRole(
+      session.session.activeOrganizationId!,
+      dto,
+      actorOf(session),
+    );
+  }
+
+  @Audited('Role')
+  @Patch(':id')
+  updateCustom(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomRoleDto,
+  ) {
+    return this.rolesService.updateCustomRole(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      actorOf(session),
+    );
   }
 
   @Audited('Role')

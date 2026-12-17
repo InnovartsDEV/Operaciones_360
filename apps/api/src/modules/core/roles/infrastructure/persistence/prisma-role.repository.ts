@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { Role } from '../../domain/entities/role.entity';
-import { RoleRepositoryPort } from '../../domain/ports/role.repository.port';
+import {
+  RoleRepositoryPort,
+  type RoleCreateInput,
+  type RoleUpdateInput,
+} from '../../domain/ports/role.repository.port';
 
 interface OrganizationRoleRow {
   id: string;
@@ -29,6 +33,37 @@ export class PrismaRoleRepository implements RoleRepositoryPort {
       where: { id },
     });
     return row ? this.toDomain(row) : null;
+  }
+
+  async findByName(organizationId: string, name: string): Promise<Role | null> {
+    const row = await this.prisma.organizationRole.findFirst({
+      where: { organizationId, role: name },
+    });
+    return row ? this.toDomain(row) : null;
+  }
+
+  async create(organizationId: string, input: RoleCreateInput): Promise<Role> {
+    const row = await this.prisma.organizationRole.create({
+      data: {
+        organizationId,
+        role: input.name,
+        permission: JSON.stringify(input.permission),
+      },
+    });
+    return this.toDomain(row);
+  }
+
+  async update(id: string, input: RoleUpdateInput): Promise<Role> {
+    const row = await this.prisma.organizationRole.update({
+      where: { id },
+      data: {
+        ...(input.name !== undefined ? { role: input.name } : {}),
+        ...(input.permission !== undefined
+          ? { permission: JSON.stringify(input.permission) }
+          : {}),
+      },
+    });
+    return this.toDomain(row);
   }
 
   async setActive(id: string, active: boolean): Promise<Role> {

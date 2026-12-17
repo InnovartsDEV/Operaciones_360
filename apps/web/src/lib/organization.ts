@@ -94,7 +94,9 @@ async function homePathForOrganization(
 
     const firstAllowed = FLAT_NAV_LINKS.find((link) => {
         const resources = Array.isArray(link.resource) ? link.resource : [link.resource!];
-        return resources.some(hasResource);
+        return resources.some((resource) =>
+            link.action ? granted.has(`${resource}:${link.action}`) : hasResource(resource),
+        );
     });
     return firstAllowed?.to ?? '/organizations';
 }
