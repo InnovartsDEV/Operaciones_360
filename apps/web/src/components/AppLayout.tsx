@@ -156,7 +156,7 @@ export function AppLayout({
                         </BreadcrumbList>
                     </Breadcrumb>
                     <div className="ml-auto">
-                        <HelpButton />
+                        <HelpButton visible={wasteEnabled} />
                     </div>
                 </header>
                 <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden md:px-6">

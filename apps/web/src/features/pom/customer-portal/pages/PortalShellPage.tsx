@@ -59,7 +59,7 @@ export function PortalShell() {
                         {breadcrumbPart}
                     </p>
                     <div className="ml-auto flex items-center gap-1">
-                        <HelpButton />
+                        <HelpButton visible={!!organizations?.some((organization) => organization.wasteEnabled)} />
                         <PortalNotificationsBell />
                     </div>
                 </header>

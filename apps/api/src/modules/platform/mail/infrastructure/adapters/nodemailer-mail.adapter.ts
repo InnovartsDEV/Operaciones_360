@@ -31,6 +31,11 @@ import {
 } from '../templates/email-layout';
 import { sanitizeEmailHtml } from '../templates/sanitize-email-html';
 import { getMailSubject } from '../templates/mail-subject';
+import {
+  currentBrandName,
+  currentMailBrand,
+  formatFrom,
+} from '../templates/mail-brand';
 
 const LOGO_CID = 'logo';
 
@@ -129,7 +134,6 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
   private readonly logger = new Logger('App - Mail');
   private readonly transporter: Transporter;
   private readonly from: string;
-  private readonly logoUrl = `cid:${LOGO_CID}`;
   private readonly logoBuffer: Buffer;
 
   constructor(private readonly config: ConfigService) {
@@ -170,6 +174,31 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       });
   }
 
+  private get logoUrl(): string {
+    const brand = currentMailBrand();
+    if (!brand) return `cid:${LOGO_CID}`;
+    if (!brand.logo) return '';
+    return brand.logo.kind === 'url' ? brand.logo.url : `cid:${LOGO_CID}`;
+  }
+
+  private logoAttachments() {
+    const brand = currentMailBrand();
+    if (!brand) {
+      return [
+        { filename: 'logo.png', content: this.logoBuffer, cid: LOGO_CID },
+      ];
+    }
+    if (brand.logo?.kind !== 'inline') return [];
+    return [
+      {
+        filename: `logo.${brand.logo.extension}`,
+        content: brand.logo.content,
+        contentType: brand.logo.contentType,
+        cid: LOGO_CID,
+      },
+    ];
+  }
+
   private async send(
     to: string | string[],
     subject: string,
@@ -179,18 +208,12 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     const recipients = Array.isArray(to) ? to.join(', ') : to;
     try {
       const info = await this.transporter.sendMail({
-        from: this.from,
+        from: formatFrom(this.from, currentBrandName()),
         to,
         subject,
         html,
         text,
-        attachments: [
-          {
-            filename: 'logo.png',
-            content: this.logoBuffer,
-            cid: LOGO_CID,
-          },
-        ],
+        attachments: this.logoAttachments(),
       });
       this.logger.log(
         `Sent "${subject}" to ${recipients} (messageId: ${info.messageId}, response: ${info.response})`,

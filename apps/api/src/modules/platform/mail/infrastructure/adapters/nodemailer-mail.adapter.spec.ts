@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport } from 'nodemailer';
 import type { AssignmentNoticeDetails } from '../../domain/ports/mail.port';
 import { NodemailerMailAdapter } from './nodemailer-mail.adapter';
+import { parseBrandLogo, runWithMailBrand } from '../templates/mail-brand';
 
 jest.mock('nodemailer', () => ({
   createTransport: jest.fn(),
@@ -145,5 +146,67 @@ describe('NodemailerMailAdapter.sendWorkflowNotice', () => {
     const mail = (sendMail.mock.calls as unknown[][])[0][0] as SentMail;
     expect(mail.html).toContain('<!doctype html>');
     expect(mail.html).toContain('Texto de respaldo');
+  });
+});
+
+describe('NodemailerMailAdapter brand', () => {
+  type BrandedMail = SentMail & {
+    from: string;
+    attachments: { cid: string; contentType?: string; filename: string }[];
+  };
+  const PNG_DATA_URL =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const sent = () => (sendMail.mock.calls as unknown[][])[0][0] as BrandedMail;
+
+  it('uses the Operations360 brand without an organization', async () => {
+    const adapter = build();
+
+    await adapter.sendAssignmentNotice('ana@x.co', details());
+
+    const mail = sent();
+    expect(mail.from).toBe('"Operations360" <no-reply@operations360.local>');
+    expect(mail.html).toContain('alt="Operations360"');
+    expect(mail.text).toContain('© 2026 Operations360');
+    expect(mail.attachments).toEqual([
+      expect.objectContaining({ cid: 'logo', filename: 'logo.png' }),
+    ]);
+  });
+
+  it('uses the organization name and inline logo', async () => {
+    const adapter = build();
+
+    await runWithMailBrand(
+      { name: 'Gan Dynamic S.A.S.', logo: parseBrandLogo(PNG_DATA_URL) },
+      () => adapter.sendAssignmentNotice('ana@x.co', details()),
+    );
+
+    const mail = sent();
+    expect(mail.from).toBe(
+      '"Gan Dynamic S.A.S." <no-reply@operations360.local>',
+    );
+    expect(mail.html).toContain('alt="Gan Dynamic S.A.S."');
+    expect(mail.html).toContain('src="cid:logo"');
+    expect(mail.html).not.toContain('Operations360');
+    expect(mail.text).toContain('© 2026 Gan Dynamic S.A.S.');
+    expect(mail.attachments).toEqual([
+      expect.objectContaining({
+        cid: 'logo',
+        filename: 'logo.png',
+        contentType: 'image/png',
+      }),
+    ]);
+  });
+
+  it('shows the organization name instead of a logo when it has none', async () => {
+    const adapter = build();
+
+    await runWithMailBrand({ name: 'Terew', logo: null }, () =>
+      adapter.sendAssignmentNotice('ana@x.co', details()),
+    );
+
+    const mail = sent();
+    expect(mail.html).not.toContain('<img');
+    expect(mail.html).toContain('>Terew</span>');
+    expect(mail.attachments).toEqual([]);
   });
 });

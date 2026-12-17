@@ -18,12 +18,16 @@ export class MailSchedulingNotificationAdapter implements SchedulingNotification
     to: string,
     details: UpcomingServiceNotification,
   ): Promise<void> {
-    await this.mailPort.sendUpcomingServiceReminder(to, {
-      serviceNumber: details.serviceNumber,
-      serviceDate: details.serviceDate.toISOString().slice(0, 10),
-      pickupTime: details.pickupTime,
-      label: details.label,
-    });
+    await this.mailPort.sendUpcomingServiceReminder(
+      to,
+      {
+        serviceNumber: details.serviceNumber,
+        serviceDate: details.serviceDate.toISOString().slice(0, 10),
+        pickupTime: details.pickupTime,
+        label: details.label,
+      },
+      { organizationId: details.organizationId },
+    );
   }
 
   async notifyUrgentServiceToCrew(

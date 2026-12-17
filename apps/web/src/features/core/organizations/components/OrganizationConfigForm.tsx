@@ -25,6 +25,7 @@ import { Checkbox } from '../../../../components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { Label } from '../../../../components/ui/label';
 import { cn } from '@/lib/utils';
+import { OrganizationReadinessPanel } from './OrganizationReadinessPanel';
 
 function OptionRow({
     id,
@@ -114,6 +115,7 @@ export function OrganizationConfigForm({
                 queryClient.invalidateQueries({
                     queryKey: organizationConfigQueryOptions(organization.id).queryKey,
                 }),
+                queryClient.invalidateQueries({ queryKey: ['organization-readiness'] }),
                 queryClient.invalidateQueries({ queryKey: organizationModulesQueryKey(organization.id) }),
             ]),
     });
@@ -184,6 +186,7 @@ export function OrganizationConfigForm({
                         );
                     })}
                 </div>
+                <OrganizationReadinessPanel organizationId={organization.id} scope="admin" canLoadCatalogs />
             </div>
             {turnedOff.length > 0 && (
                 <div className="shrink-0 px-4 pb-3">

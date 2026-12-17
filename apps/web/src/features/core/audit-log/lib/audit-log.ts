@@ -16,6 +16,7 @@ const ENTITY_TYPE_LABEL: Record<string, string> = {
     ParameterType: 'Tipo de parámetro',
     Member: 'Miembro',
     Role: 'Rol',
+    OrganizationCatalogs: 'Catálogos básicos de la organización',
     OrganizationSupportAccess: 'Acceso de soporte',
     OrganizationBranding: 'Marca de la organización',
     User: 'Usuario',

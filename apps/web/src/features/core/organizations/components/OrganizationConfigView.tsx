@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Badge } from '../../../../components/ui/badge';
 import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { OrganizationReadinessPanel } from './OrganizationReadinessPanel';
 
 type Item = { key: string; label: string; description: string; on: boolean };
 
@@ -76,6 +77,7 @@ export function OrganizationConfigView({ organization }: { organization: { id: s
                 onLabel="Activo"
                 offLabel="Inactivo"
             />
+            <OrganizationReadinessPanel organizationId={organization.id} scope="active" />
         </>
     );
 }

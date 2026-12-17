@@ -44,6 +44,8 @@ export * from './entities/scheduling';
 export * from './entities/assignment-notification';
 export * from './entities/form';
 export * from './const/waste-request-catalogs';
+export * from './const/standard-catalogs';
+export * from './entities/organization-readiness';
 export * from './const/colombia-divipola';
 export * from './const/vehicle-documents';
 export * from './const/vehicle-technical-sheet';

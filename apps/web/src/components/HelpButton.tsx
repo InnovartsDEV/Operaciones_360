@@ -4,8 +4,9 @@ import { manualHref } from '../lib/manual-links';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
-export function HelpButton() {
+export function HelpButton({ visible }: { visible: boolean }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
+    if (!visible) return null;
     return (
         <Tooltip>
             <TooltipTrigger asChild>

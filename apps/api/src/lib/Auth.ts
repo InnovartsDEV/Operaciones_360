@@ -17,6 +17,7 @@ import {
   driverRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
+import { ensureStandardCatalogs } from './standard-catalogs';
 import { ensureStandardMeasurementUnits } from './measurement-units';
 import { ensureOrderWorkflow } from '../modules/pom/order-workflow/infrastructure/order-workflow-provisioning';
 import {
@@ -80,6 +81,20 @@ async function isExternalAccount(
     prisma.clientPortalAccount.count({ where: { userId: user.id } }),
   );
   return portalAccounts > 0;
+}
+
+async function singleClientOrganization(
+  prisma: PrismaClient,
+  userId: string,
+): Promise<string | null> {
+  const accounts = await withoutOrganizationScope(() =>
+    prisma.clientPortalAccount.findMany({
+      where: { userId },
+      select: { organizationId: true },
+    }),
+  );
+  const organizations = new Set(accounts.map((row) => row.organizationId));
+  return organizations.size === 1 ? [...organizations][0] : null;
 }
 
 async function assertNotExternalAccount(
@@ -225,7 +240,9 @@ export function createAuth(
       sendResetPassword: async ({ user, url }) => {
         const role = (user as { role?: string | null }).role ?? '';
         if (role.split(',').includes('client')) {
-          await mailer.sendClientPasswordReset(user.email, url);
+          await mailer.sendClientPasswordReset(user.email, url, {
+            organizationId: await singleClientOrganization(prisma, user.id),
+          });
         } else {
           await mailer.sendResetPassword(user.email, url);
         }
@@ -392,6 +409,7 @@ export function createAuth(
           },
           afterCreateOrganization: async ({ organization: org }) => {
             await ensureStandardMeasurementUnits(prisma, org.id);
+            await ensureStandardCatalogs(prisma, org.id);
             await ensureDefaultModules(prisma, org.id);
             await ensureOrderWorkflow(prisma, org.id);
           },
@@ -419,10 +437,11 @@ export function createAuth(
           const role = (user as { role?: string | null }).role ?? '';
           return role.split(',').includes('superadmin');
         },
-        sendInvitationEmail: async ({ email, id }) => {
+        sendInvitationEmail: async ({ email, id, organization }) => {
           await mailer.sendInvitationEmail(
             email,
             `${webUrl}/accept-invitation?id=${id}`,
+            { organizationId: organization.id },
           );
         },
       }),

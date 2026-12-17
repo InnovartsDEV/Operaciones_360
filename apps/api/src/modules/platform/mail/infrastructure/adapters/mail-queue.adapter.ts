@@ -28,6 +28,13 @@ import type {
   WorkflowNoticeDetails,
 } from '../../domain/ports/mail.port';
 import { getMailSubject } from '../templates/mail-subject';
+import { currentOrganizationScope } from '../../../../../common/organization-scope/organization-scope.context';
+
+const ACCOUNT_MAILS: ReadonlySet<MailJobPayload['type']> = new Set([
+  'sendVerificationEmail',
+  'sendResetPassword',
+  'sendClientPasswordReset',
+]);
 
 @Injectable()
 export class MailQueueAdapter implements MailPort {
@@ -43,6 +50,14 @@ export class MailQueueAdapter implements MailPort {
     context?: MailJobContext,
   ): Promise<void> {
     const to = Array.isArray(payload.to) ? payload.to.join(', ') : payload.to;
+    context = {
+      ...context,
+      organizationId:
+        context?.organizationId ??
+        (ACCOUNT_MAILS.has(payload.type)
+          ? null
+          : (currentOrganizationScope()?.organizationId ?? null)),
+    };
     let emailLogId: string | undefined;
     try {
       const emailLog = await this.prisma.emailLog.create({

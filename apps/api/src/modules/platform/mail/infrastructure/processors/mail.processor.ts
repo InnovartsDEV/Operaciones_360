@@ -5,6 +5,17 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { MAIL_QUEUE, type MailJob } from '../../domain/mail-job';
 import type { MailSendResult } from '../../domain/ports/mail.port';
 import { NodemailerMailAdapter } from '../adapters/nodemailer-mail.adapter';
+import { parseBranding } from '@repo/shared';
+import {
+  parseBrandLogo,
+  runWithMailBrand,
+  type MailBrand,
+} from '../templates/mail-brand';
+
+const PLATFORM_ACCOUNT_MAILS: ReadonlySet<MailJob['type']> = new Set([
+  'sendVerificationEmail',
+  'sendResetPassword',
+]);
 
 @Processor(MAIL_QUEUE, { concurrency: 5 })
 export class MailProcessor extends WorkerHost {
@@ -24,6 +35,36 @@ export class MailProcessor extends WorkerHost {
       `Processing job ${job.id} (${data.type}) attempt ${job.attemptsMade + 1}/${job.opts.attempts} to ${to || '(sin destinatarios)'}`,
     );
 
+    const brand = await this.resolveBrand(data);
+    const info = await runWithMailBrand(brand, () => this.deliver(data));
+    await this.markSent(data, info);
+  }
+
+  private async resolveBrand(data: MailJob): Promise<MailBrand | null> {
+    if (PLATFORM_ACCOUNT_MAILS.has(data.type)) return null;
+    const organizationId = data.context?.organizationId;
+    if (!organizationId) return null;
+    try {
+      const organization = await this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { name: true, logo: true, metadata: true },
+      });
+      if (!organization) return null;
+      return {
+        name: organization.name,
+        logo: parseBrandLogo(
+          organization.logo ?? parseBranding(organization.metadata).logoUrl,
+        ),
+      };
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo leer la marca de la organización ${organizationId}: ${(error as Error).message}`,
+      );
+      return null;
+    }
+  }
+
+  private async deliver(data: MailJob): Promise<MailSendResult | void> {
     let info: MailSendResult | void;
     switch (data.type) {
       case 'sendVerificationEmail':
@@ -138,8 +179,7 @@ export class MailProcessor extends WorkerHost {
         info = await this.mailer.sendWorkflowNotice(data.to, data.details);
         break;
     }
-
-    await this.markSent(data, info);
+    return info;
   }
 
   private async markSent(data: MailJob, info: MailSendResult | void) {

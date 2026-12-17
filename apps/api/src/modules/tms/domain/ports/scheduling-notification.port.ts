@@ -3,6 +3,7 @@ export const SCHEDULING_NOTIFICATION_PORT = Symbol(
 );
 
 export interface UpcomingServiceNotification {
+  organizationId: string;
   serviceNumber: string | null;
   serviceDate: Date;
   pickupTime: string | null;

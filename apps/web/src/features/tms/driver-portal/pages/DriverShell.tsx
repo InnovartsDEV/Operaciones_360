@@ -46,7 +46,7 @@ export function DriverShell() {
                         {breadcrumbFor(pathname)}
                     </p>
                     <div className="ml-auto">
-                        <HelpButton />
+                        <HelpButton visible={profile?.organization.wasteEnabled ?? false} />
                     </div>
                 </header>
                 <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden md:px-6">

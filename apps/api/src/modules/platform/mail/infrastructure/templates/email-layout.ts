@@ -1,3 +1,5 @@
+import { currentBrandName } from './mail-brand';
+
 export type EmailAccent = 'green' | 'amber' | 'red';
 
 export type EmailCta = { label: string; url: string };
@@ -44,6 +46,10 @@ export function renderEmailLayout(opts: {
   const accent = opts.accent ?? 'green';
   const { from, to } = ACCENT_COLORS[accent];
   const ctaHtml = opts.cta ? renderButton(opts.cta, accent) : '';
+  const brandName = escapeHtml(currentBrandName());
+  const header = opts.logoUrl
+    ? `<img src="${escapeHtml(opts.logoUrl)}" alt="${brandName}" width="160" style="display:inline-block;background-color:#ffffff;border-radius:12px;padding:12px 16px 0;max-width:160px;height:auto;border:0;">`
+    : `<span style="display:inline-block;font-size:22px;line-height:1.3;font-weight:700;color:#ffffff;">${brandName}</span>`;
 
   return `<!doctype html>
 <html lang="es">
@@ -59,7 +65,7 @@ export function renderEmailLayout(opts: {
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;">
           <tr>
             <td style="background:linear-gradient(135deg,${from} 0%,${to} 100%);border-radius:14px 14px 0 0;padding:28px 32px;text-align:center;">
-              <img src="${escapeHtml(opts.logoUrl)}" alt="Operations360" width="160" style="display:inline-block;background-color:#ffffff;border-radius:12px;padding:12px 16px 0;max-width:160px;height:auto;border:0;">
+              ${header}
             </td>
           </tr>
           <tr>
@@ -71,7 +77,7 @@ export function renderEmailLayout(opts: {
           </tr>
           <tr>
             <td style="background-color:#ffffff;border:1px solid #e4e4e7;border-top:1px solid #e4e4e7;border-radius:0 0 14px 14px;padding:20px 32px;text-align:center;">
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">© 2026 Operations360 · Este es un correo automático, no respondas a esta dirección.</p>
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">© 2026 ${brandName} · Este es un correo automático, no respondas a esta dirección.</p>
             </td>
           </tr>
         </table>
@@ -91,6 +97,6 @@ export function renderEmailText(opts: {
   if (opts.cta) {
     parts.push('', `${opts.cta.label}: ${opts.cta.url}`);
   }
-  parts.push('', '© 2026 Operations360');
+  parts.push('', `© 2026 ${currentBrandName()}`);
   return parts.join('\n');
 }

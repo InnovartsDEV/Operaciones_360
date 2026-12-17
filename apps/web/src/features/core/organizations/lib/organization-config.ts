@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { OrganizationModuleCode, OrganizationModules } from '@repo/shared';
+import type { OrganizationModuleCode, OrganizationModules, OrganizationReadiness } from '@repo/shared';
 import { apiClient } from '../../../../lib/api-client';
 
 export const MODULE_OPTIONS: { code: OrganizationModuleCode; description: string; required?: boolean }[] = [
@@ -44,5 +44,17 @@ export function organizationConfigQueryOptions(organizationId: string) {
             );
             return { modules };
         },
+    });
+}
+
+export function organizationReadinessQueryOptions(organizationId: string, scope: 'admin' | 'active') {
+    return queryOptions({
+        queryKey: ['organization-readiness', scope, organizationId] as const,
+        queryFn: () =>
+            apiClient.get<OrganizationReadiness>(
+                scope === 'admin'
+                    ? `/api/admin/organizations/${organizationId}/readiness`
+                    : '/api/organization/readiness',
+            ),
     });
 }

@@ -40,6 +40,7 @@ export class UpcomingServiceAlertsService {
         await this.notificationPort.notifyUpcomingService(
           service.notificationEmail,
           {
+            organizationId: service.organizationId,
             serviceNumber: service.serviceNumber,
             serviceDate: service.serviceDate,
             pickupTime: service.pickupTime,
