@@ -3,7 +3,7 @@ import type { Zone } from '@repo/shared';
 import { motion } from 'motion/react';
 import { fadeUp } from '../../../../lib/motion';
 import { Badge } from '../../../../components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
+import { Card, CardHeader, CardTitle } from '../../../../components/ui/card';
 
 export function ZoneHierarchy({ zones }: { zones: Zone[] }) {
     const { byParent, roots } = useMemo(() => {
@@ -66,15 +66,9 @@ function ZoneNode({ zone }: { zone: Zone }) {
                     <span className="truncate">{zone.name}</span>
                 </CardTitle>
                 <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] text-muted-foreground">{zone.code}</span>
                     <Badge variant={zone.active ? 'default' : 'outline'}>{zone.active ? 'Activa' : 'Inactiva'}</Badge>
                 </div>
             </CardHeader>
-            {zone.description && (
-                <CardContent>
-                    <p className="text-xs text-muted-foreground">{zone.description}</p>
-                </CardContent>
-            )}
         </Card>
     );
 }

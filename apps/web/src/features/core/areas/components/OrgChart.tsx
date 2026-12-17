@@ -243,7 +243,6 @@ function AreaNode({
                     <span className="truncate">{area.name}</span>
                 </CardTitle>
                 <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] text-muted-foreground">{area.code}</span>
                     <Badge variant={area.active ? 'default' : 'outline'}>{area.active ? 'Activa' : 'Inactiva'}</Badge>
                 </div>
             </CardHeader>

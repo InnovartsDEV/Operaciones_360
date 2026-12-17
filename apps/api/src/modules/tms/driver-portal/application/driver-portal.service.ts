@@ -341,8 +341,12 @@ export class DriverPortalService {
         select: { id: true, name: true, logo: true, metadata: true },
       }),
       route?.zoneId
-        ? this.prisma.zone.findFirst({
-            where: { id: route.zoneId, deletedAt: null },
+        ? this.prisma.nodo.findFirst({
+            where: {
+              id: route.zoneId,
+              categoria: 'ZONA',
+              deletedAt: null,
+            },
             select: { id: true, name: true },
           })
         : Promise.resolve(null),
@@ -438,8 +442,11 @@ export class DriverPortalService {
       .filter((route) => routeRunsOnDate(route, today))
       .flatMap((route) => route.stops.map((stop) => stop.id));
     const [zones, vehicles, departures, exclusions] = await Promise.all([
-      this.prisma.zone.findMany({
-        where: { id: { in: zoneIds } },
+      this.prisma.nodo.findMany({
+        where: {
+          id: { in: zoneIds },
+          categoria: 'ZONA',
+        },
         select: { id: true, name: true },
       }),
       this.prisma.vehicle.findMany({
@@ -512,8 +519,12 @@ export class DriverPortalService {
       exclusions,
     ] = await Promise.all([
       route.zoneId
-        ? this.prisma.zone.findFirst({
-            where: { id: route.zoneId, deletedAt: null },
+        ? this.prisma.nodo.findFirst({
+            where: {
+              id: route.zoneId,
+              categoria: 'ZONA',
+              deletedAt: null,
+            },
             select: { id: true, name: true },
           })
         : Promise.resolve(null),

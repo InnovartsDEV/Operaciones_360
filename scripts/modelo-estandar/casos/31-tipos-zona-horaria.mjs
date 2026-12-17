@@ -26,10 +26,10 @@ check('La base rechaza una hora sin cero inicial', sqlFails(`update trip_stops s
 const before = Date.now();
 const session = await login(ADMIN.email, ADMIN.password, ORG);
 const slug = `hora-${before}`;
-const area = await call(session, 'POST', 'areas', { code: slug.toUpperCase(), name: slug });
+const area = await call(session, 'POST', 'areas', { name: slug });
 const created = new Date(area.data?.createdAt).getTime();
 check('Un registro nuevo guarda el instante real', area.ok && Math.abs(created - before) < 60000, `${area.status} ${area.data?.createdAt}`);
-const [[stored]] = sql(`select extract(epoch from created_at) * 1000 from areas where id = '${area.data?.id}'`);
+const [[stored]] = sql(`select extract(epoch from created_at) * 1000 from nodos where id = '${area.data?.id}'`);
 check('La API y la base coinciden en el instante', Math.abs(Number(stored) - created) < 2, `${Number(stored) - created} ms`);
 await call(session, 'DELETE', `areas/${area.data?.id}`);
 const me = await call(session, 'GET', 'auth/get-session');

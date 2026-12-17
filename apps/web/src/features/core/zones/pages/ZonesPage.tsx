@@ -186,9 +186,7 @@ export function ZonesPage() {
                                     <RecordCard
                                         key={zone.id}
                                         title={zone.name}
-                                        subtitle={<span className="font-mono text-xs">{zone.code}</span>}
                                         badge={renderZoneStatus(zone)}
-                                        fields={[{ label: 'Descripción', value: zone.description ?? '—' }]}
                                         actions={renderZoneActions(zone)}
                                     />
                                 ))}
@@ -198,9 +196,7 @@ export function ZonesPage() {
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>Acciones</TableHead>
-                                            <TableHead>Código</TableHead>
                                             <TableHead>Nombre</TableHead>
-                                            <TableHead>Descripción</TableHead>
                                             <TableHead>Estado</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -208,11 +204,7 @@ export function ZonesPage() {
                                         {zones.map((zone) => (
                                             <MotionTableRow variants={rowFade} key={zone.id}>
                                                 <TableCell>{renderZoneActions(zone)}</TableCell>
-                                                <TableCell className="font-mono text-xs">{zone.code}</TableCell>
                                                 <TableCell>{zone.name}</TableCell>
-                                                <TableCell className="text-muted-foreground">
-                                                    {zone.description ?? '—'}
-                                                </TableCell>
                                                 <TableCell>{renderZoneStatus(zone)}</TableCell>
                                             </MotionTableRow>
                                         ))}

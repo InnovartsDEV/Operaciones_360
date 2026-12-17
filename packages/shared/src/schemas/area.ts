@@ -3,9 +3,7 @@ import { patchSchemaOf } from '../lib/patch-schema';
 
 
 export const createAreaSchema = z.object({
-    code: z.string().min(1),
     name: z.string().min(1),
-    description: z.string().nullish(),
     parentId: z.string().nullish(),
     active: z.boolean().default(true),
 });

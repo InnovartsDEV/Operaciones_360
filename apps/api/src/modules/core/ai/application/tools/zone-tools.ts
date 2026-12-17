@@ -14,7 +14,7 @@ export class ZoneTools implements AiToolCollection {
     {
       name: 'listar_zonas',
       description:
-        'Lista las zonas geográficas de la organización activa con su código, nombre, descripción, zona padre y si están activas. Parámetro opcional: activasSolo (boolean).',
+        'Lista las zonas geográficas de la organización activa con su nombre, zona padre y si están activas. Parámetro opcional: activasSolo (boolean).',
       parameters: {
         type: 'object',
         properties: {
@@ -32,9 +32,7 @@ export class ZoneTools implements AiToolCollection {
           .filter((z) => !args.activasSolo || z.active)
           .map((z) => ({
             id: z.id,
-            codigo: z.code,
             nombre: z.name,
-            descripcion: z.description,
             activa: z.active,
             zonaPadre: z.parentId ? (byId.get(z.parentId)?.name ?? null) : null,
             numeroSubzonas: zones.filter((x) => x.parentId === z.id).length,
@@ -44,7 +42,7 @@ export class ZoneTools implements AiToolCollection {
     {
       name: 'detalle_zona',
       description:
-        'Busca una zona por id o por nombre y devuelve todos sus datos, incluida su delimitación. Devuelve null si no existe.',
+        'Busca una zona por id o por nombre y devuelve todos sus datos. Devuelve null si no existe.',
       parameters: {
         type: 'object',
         properties: {
@@ -68,10 +66,7 @@ export class ZoneTools implements AiToolCollection {
         if (!zone) return null;
         return {
           id: zone.id,
-          codigo: zone.code,
           nombre: zone.name,
-          descripcion: zone.description,
-          delimitacion: zone.boundary,
           zonaPadreId: zone.parentId,
           activa: zone.active,
           numeroSubzonas: zones.filter((x) => x.parentId === zone.id).length,
@@ -81,32 +76,23 @@ export class ZoneTools implements AiToolCollection {
     {
       name: 'crear_zona',
       description:
-        'Crea una zona nueva en la organización activa. Requiere el permiso zone:create. El código debe ser único.',
+        'Crea una zona nueva en la organización activa. Requiere el permiso zone:create.',
       parameters: {
         type: 'object',
         properties: {
-          codigo: { type: 'string', description: 'Código único de la zona' },
           nombre: { type: 'string', description: 'Nombre de la zona' },
-          descripcion: { type: 'string', description: 'Descripción opcional' },
-          delimitacion: {
-            type: 'string',
-            description: 'Delimitación geográfica opcional',
-          },
           zonaPadreId: {
             type: 'string',
             description: 'Id de la zona padre, si es una subzona',
           },
           activa: { type: 'boolean', description: 'Si la zona nace activa' },
         },
-        required: ['codigo', 'nombre'],
+        required: ['nombre'],
         additionalProperties: false,
       },
       execute: async (
         args: {
-          codigo: string;
           nombre: string;
-          descripcion?: string;
-          delimitacion?: string;
           zonaPadreId?: string;
           activa?: boolean;
         },
@@ -114,10 +100,7 @@ export class ZoneTools implements AiToolCollection {
       ) => {
         await this.permissionGate.require(ctx.headers, { zone: ['create'] });
         return this.zonesService.create(ctx.organizationId, {
-          code: args.codigo,
           name: args.nombre,
-          description: args.descripcion ?? null,
-          boundary: args.delimitacion ?? null,
           parentId: args.zonaPadreId ?? null,
           active: args.activa ?? true,
         });
@@ -131,10 +114,7 @@ export class ZoneTools implements AiToolCollection {
         type: 'object',
         properties: {
           id: { type: 'string', description: 'Id de la zona a actualizar' },
-          codigo: { type: 'string', description: 'Nuevo código' },
           nombre: { type: 'string', description: 'Nuevo nombre' },
-          descripcion: { type: 'string', description: 'Nueva descripción' },
-          delimitacion: { type: 'string', description: 'Nueva delimitación' },
           zonaPadreId: { type: 'string', description: 'Nueva zona padre' },
         },
         required: ['id'],
@@ -143,24 +123,14 @@ export class ZoneTools implements AiToolCollection {
       execute: async (
         args: {
           id: string;
-          codigo?: string;
           nombre?: string;
-          descripcion?: string;
-          delimitacion?: string;
           zonaPadreId?: string;
         },
         ctx,
       ) => {
         await this.permissionGate.require(ctx.headers, { zone: ['update'] });
         return this.zonesService.update(args.id, ctx.organizationId, {
-          ...(args.codigo !== undefined && { code: args.codigo }),
           ...(args.nombre !== undefined && { name: args.nombre }),
-          ...(args.descripcion !== undefined && {
-            description: args.descripcion,
-          }),
-          ...(args.delimitacion !== undefined && {
-            boundary: args.delimitacion,
-          }),
           ...(args.zonaPadreId !== undefined && { parentId: args.zonaPadreId }),
         });
       },

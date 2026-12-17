@@ -14,7 +14,7 @@ const OTHER = 'org-b';
 
 describe('organization scope rules', () => {
   it('covers organization tables and leaves library and global tables out', () => {
-    expect(ORGANIZATION_SCOPED_MODELS.has('Area')).toBe(true);
+    expect(ORGANIZATION_SCOPED_MODELS.has('Nodo')).toBe(true);
     expect(ORGANIZATION_SCOPED_MODELS.has('Order')).toBe(true);
     expect(ORGANIZATION_SCOPED_MODELS.has('Member')).toBe(false);
     expect(ORGANIZATION_SCOPED_MODELS.has('User')).toBe(false);
@@ -28,7 +28,7 @@ describe('organization scope rules', () => {
 
   it('adds the active organization to a lookup by id', () => {
     const decision = applyOrganizationScope(
-      'Area',
+      'Nodo',
       'findUnique',
       { where: { id: 'a1' } },
       ORG,
@@ -42,7 +42,7 @@ describe('organization scope rules', () => {
   it('adds the active organization to updates, deletes and lists without a filter', () => {
     expect(
       applyOrganizationScope(
-        'Area',
+        'Nodo',
         'update',
         { where: { id: 'a1' }, data: { name: 'x' } },
         ORG,
@@ -51,7 +51,7 @@ describe('organization scope rules', () => {
       kind: 'allow',
       args: { where: { id: 'a1', organizationId: ORG }, data: { name: 'x' } },
     });
-    expect(applyOrganizationScope('Area', 'deleteMany', {}, ORG)).toEqual({
+    expect(applyOrganizationScope('Nodo', 'deleteMany', {}, ORG)).toEqual({
       kind: 'allow',
       args: { where: { organizationId: ORG } },
     });
@@ -86,7 +86,7 @@ describe('organization scope rules', () => {
   it('rejects a filter or new row with another organization', () => {
     expect(
       applyOrganizationScope(
-        'Area',
+        'Nodo',
         'findMany',
         { where: { organizationId: OTHER } },
         ORG,
@@ -94,7 +94,7 @@ describe('organization scope rules', () => {
     ).toBe('violation');
     expect(
       applyOrganizationScope(
-        'Area',
+        'Nodo',
         'findMany',
         { where: { organizationId: { in: [ORG, OTHER] } } },
         ORG,
@@ -102,7 +102,7 @@ describe('organization scope rules', () => {
     ).toBe('violation');
     expect(
       applyOrganizationScope(
-        'Area',
+        'Nodo',
         'create',
         { data: { organizationId: OTHER, name: 'x' } },
         ORG,
@@ -112,12 +112,12 @@ describe('organization scope rules', () => {
 
   it('rejects new rows without organization', () => {
     expect(
-      applyOrganizationScope('Area', 'create', { data: { name: 'x' } }, ORG)
+      applyOrganizationScope('Nodo', 'create', { data: { name: 'x' } }, ORG)
         .kind,
     ).toBe('violation');
     expect(
       applyOrganizationScope(
-        'Area',
+        'Nodo',
         'createMany',
         { data: [{ organizationId: ORG }, { name: 'x' }] },
         ORG,
@@ -125,7 +125,7 @@ describe('organization scope rules', () => {
     ).toBe('violation');
     expect(
       applyOrganizationScope(
-        'Area',
+        'Nodo',
         'upsert',
         { where: { id: 'a1' }, create: { name: 'x' }, update: {} },
         ORG,
@@ -135,7 +135,7 @@ describe('organization scope rules', () => {
 
   it('rejects a query without organization when there is no active organization', () => {
     expect(
-      applyOrganizationScope('Area', 'findMany', { where: {} }, null).kind,
+      applyOrganizationScope('Nodo', 'findMany', { where: {} }, null).kind,
     ).toBe('violation');
   });
 

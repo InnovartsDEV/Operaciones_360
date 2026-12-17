@@ -221,9 +221,7 @@ export function AreasPage() {
                                 <RecordCard
                                     key={area.id}
                                     title={area.name}
-                                    subtitle={<span className="font-mono text-xs">{area.code}</span>}
                                     badge={renderAreaStatus(area)}
-                                    fields={[{ label: 'Descripción', value: area.description ?? '—' }]}
                                     actions={renderAreaActions(area)}
                                 />
                             ))}
@@ -236,9 +234,7 @@ export function AreasPage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Acciones</TableHead>
-                                        <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
-                                        <TableHead>Descripción</TableHead>
                                         <TableHead>Estado</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -246,11 +242,7 @@ export function AreasPage() {
                                     {areas.map((area) => (
                                         <MotionTableRow variants={rowFade} key={area.id}>
                                             <TableCell>{renderAreaActions(area)}</TableCell>
-                                            <TableCell className="font-mono text-xs">{area.code}</TableCell>
                                             <TableCell>{area.name}</TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {area.description ?? '—'}
-                                            </TableCell>
                                             <TableCell>{renderAreaStatus(area)}</TableCell>
                                         </MotionTableRow>
                                     ))}

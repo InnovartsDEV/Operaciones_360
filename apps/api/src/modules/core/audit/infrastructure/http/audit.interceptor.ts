@@ -59,6 +59,8 @@ const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
   WasteRequestDocument: 'orderDocument',
   WasteRequestDraft: 'orderDraft',
   WasteRequestNotificationSettings: 'orderNotificationSettings',
+  Area: 'nodo',
+  Zone: 'nodo',
   FixedRoute: 'routeTemplate',
   RouteExclusion: 'routeException',
   ScheduledService: 'tripStop',

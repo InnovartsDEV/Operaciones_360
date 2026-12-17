@@ -44,13 +44,15 @@ check(
   biogerTypes.length > 0 && biogerTypes.every((r) => (dataOf(r.body)?.items?.length ?? 0) > 0),
 );
 
-for (const [table, path] of [
-  ['areas', 'areas'],
-  ['zones', 'zones'],
-  ['vehicles', 'vehicles'],
-  ['clients', 'clients'],
+for (const [categoria, path] of [
+  ['AREA', 'areas'],
+  ['ZONA', 'zones'],
+  [null, 'vehicles'],
+  [null, 'clients'],
 ]) {
-  const id = first(`select id from ${table} where organization_id = '${ORG}' limit 1`);
+  const id = categoria
+    ? first(`select id from nodos where organization_id = '${ORG}' and categoria = '${categoria}' limit 1`)
+    : first(`select id from ${path} where organization_id = '${ORG}' limit 1`);
   if (!id) continue;
   const r = await call(other, 'GET', `${path}/${id}`);
   check(`La otra empresa no abre ${path}/:id de BIOGER (404)`, r.status === 404, String(r.status));

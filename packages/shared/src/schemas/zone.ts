@@ -2,10 +2,7 @@ import { z } from 'zod';
 import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createZoneSchema = z.object({
-    code: z.string().min(1),
     name: z.string().min(1),
-    description: z.string().nullish(),
-    boundary: z.string().nullish(),
     parentId: z.string().nullish(),
     active: z.boolean().default(true),
 });

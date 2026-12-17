@@ -65,11 +65,11 @@ const wasteType = await call(bioger, 'PATCH', `items/${wasteTypeId}`, { name: wa
 const [[hazardousAfter]] = sql(`select hazardous::text from item_type_waste_profiles where item_type_id = '${wasteTypeId}'`);
 check('Editar solo el nombre de un tipo de residuo peligroso lo deja peligroso (H12)', wasteType.ok && hazardousAfter === hazardousBefore, `${wasteType.status} ${hazardousBefore} → ${hazardousAfter}`);
 
-const createdArea = await call(bioger, 'POST', 'areas', { code: `PRUEBA-${Date.now().toString(36)}`, name: 'Área de prueba de edición parcial' });
+const createdArea = await call(bioger, 'POST', 'areas', { name: 'Área de prueba de edición parcial' });
 const areaId = createdArea.data?.id;
 const areaOff = areaId ? await call(bioger, 'PATCH', `areas/${areaId}/active`, { active: false }) : createdArea;
 const area = areaId ? await call(bioger, 'PATCH', `areas/${areaId}`, { name: 'Área de prueba editada' }) : createdArea;
-const [[areaActive] = ['sin área']] = areaId ? sql(`select active::text from areas where id = '${areaId}'`) : [];
+const [[areaActive] = ['sin área']] = areaId ? sql(`select active::text from nodos where id = '${areaId}'`) : [];
 check('Editar solo el nombre de un área inactiva no la reactiva', createdArea.ok && areaOff.ok && area.ok && areaActive === 'false', `${area.status} activa=${areaActive}`);
 if (areaId) await call(bioger, 'DELETE', `areas/${areaId}`);
 

@@ -166,8 +166,7 @@ model Organization {
   parameters                       Parameter[]
   axleConfigurations               AxleConfiguration[]
   itemTypes                        ItemType[]
-  areas                            Area[]
-  zones                            Zone[]
+  nodos                            Nodo[]
   disposalSites                    Location[]
   scales                           Scale[]
   clients                          Client[]
@@ -318,7 +317,7 @@ model Member {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   areaId String? @map("area_id") @db.Uuid
-  area   Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  area   Nodo? @relation(fields: [areaId], references: [id], onDelete: SetNull)
 
   assignedClients       Client[]
   assignedWasteRequests Order[]
@@ -521,28 +520,34 @@ model ItemTypeWasteProfile {
   @@map("item_type_waste_profiles")
 }
 
-model Area {
-  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId String    @map("organization_id") @db.Uuid
-  code           String
+enum NodoCategoria {
+  AREA
+  ZONA
+}
+
+model Nodo {
+  id             String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name           String
-  description    String?
-  active         Boolean   @default(true)
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  organizationId String        @map("org_id") @db.Uuid
+  parentId       String?       @map("nodo_parent") @db.Uuid
+  categoria      NodoCategoria
+  active         Boolean       @default(true)
+  deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  parentId String? @map("parent_id") @db.Uuid
-  parent   Area?   @relation("AreaHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children Area[]  @relation("AreaHierarchy")
-
-  members Member[]
+  parent         Nodo?         @relation("NodoHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children       Nodo[]        @relation("NodoHierarchy")
+  members        Member[]
+  routeTemplates RouteTemplate[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@index([organizationId])
+  @@index([name])
+  @@index([organizationId, categoria, name])
   @@index([parentId])
-  @@map("areas")
+  @@map("nodos")
 }
 
 /**
@@ -550,31 +555,6 @@ model Area {
  * PARAMETERS (BIOGER 360)
  * *************************************************
  */
-
-model Zone {
-  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId String    @map("organization_id") @db.Uuid
-  code           String
-  name           String
-  description    String?
-  boundary       String?
-  active         Boolean   @default(true)
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  parentId String? @map("parent_id") @db.Uuid
-  parent   Zone?   @relation("ZoneHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children Zone[]  @relation("ZoneHierarchy")
-
-  fixedRoutes RouteTemplate[]
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@index([organizationId])
-  @@index([parentId])
-  @@map("zones")
-}
 
 /// Tipo de lugar del modelo estándar: planta o celda propia, sede del cliente, base u otro.
 enum LocationKind {
@@ -1552,7 +1532,7 @@ model RouteTemplate {
   disposalSiteId          String?   @map("disposal_site_id") @db.Uuid
   disposalSite            Location? @relation(fields: [disposalSiteId], references: [id])
   zoneId                  String?   @map("zone_id") @db.Uuid
-  zone                    Zone?     @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  zone                    Nodo?     @relation(fields: [zoneId], references: [id], onDelete: Restrict)
   name                    String?   @map("name")
   clientId                String?   @map("client_id") @db.Uuid
   client                  Client?   @relation("RouteTemplateClient", fields: [clientId], references: [id], onDelete: Restrict)

@@ -9,13 +9,11 @@ export class PrismaZoneRepository implements ZoneRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   create(organizationId: string, dto: CreateZone): Promise<Zone> {
-    return this.prisma.zone.create({
+    return this.prisma.nodo.create({
       data: {
         organizationId,
-        code: dto.code,
+        categoria: 'ZONA',
         name: dto.name,
-        description: dto.description,
-        boundary: dto.boundary,
         parentId: dto.parentId ?? null,
         active: dto.active,
       },
@@ -23,30 +21,27 @@ export class PrismaZoneRepository implements ZoneRepositoryPort {
   }
 
   findAll(organizationId: string): Promise<Zone[]> {
-    return this.prisma.zone.findMany({
-      where: { organizationId, deletedAt: null },
+    return this.prisma.nodo.findMany({
+      where: {
+        organizationId,
+        categoria: 'ZONA',
+        deletedAt: null,
+      },
       orderBy: { createdAt: 'asc' },
     });
   }
 
   findById(id: string): Promise<Zone | null> {
-    return this.prisma.zone.findUnique({ where: { id, deletedAt: null } });
-  }
-
-  findByCode(organizationId: string, code: string): Promise<Zone | null> {
-    return this.prisma.zone.findFirst({
-      where: { organizationId, code, deletedAt: null },
+    return this.prisma.nodo.findFirst({
+      where: { id, categoria: 'ZONA', deletedAt: null },
     });
   }
 
   update(id: string, dto: UpdateZone): Promise<Zone> {
-    return this.prisma.zone.update({
+    return this.prisma.nodo.update({
       where: { id },
       data: {
-        code: dto.code,
         name: dto.name,
-        description: dto.description,
-        boundary: dto.boundary,
         parentId: dto.parentId,
         active: dto.active,
       },
@@ -55,11 +50,11 @@ export class PrismaZoneRepository implements ZoneRepositoryPort {
 
   remove(id: string): Promise<Zone> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.zone.updateMany({
+      await tx.nodo.updateMany({
         where: { parentId: id },
         data: { parentId: null },
       });
-      return tx.zone.update({
+      return tx.nodo.update({
         where: { id },
         data: { deletedAt: new Date() },
       });

@@ -4,7 +4,6 @@ import type { Area, CreateArea } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
-import { codeFromName } from '../../../../lib/code-from-name';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
@@ -22,7 +21,7 @@ import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
 export const areasQueryKey = ['areas'] as const;
 
-const emptyForm: CreateArea = { code: '', name: '', description: '', parentId: null, active: true };
+const emptyForm: CreateArea = { name: '', parentId: null, active: true };
 
 export function AreaForm({
     area,
@@ -38,9 +37,7 @@ export function AreaForm({
     const [form, setForm] = useState<CreateArea>(
         area
             ? {
-                  code: area.code,
                   name: area.name,
-                  description: area.description ?? '',
                   parentId: area.parentId,
                   active: area.active,
               }
@@ -84,29 +81,17 @@ export function AreaForm({
                             </AlertDescription>
                         </Alert>
                     )}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="area-code">Código</Label>
-                            <Input
-                                id="area-code"
-                                required
-                                value={form.code}
-                                onChange={(e) => setForm({ ...form, code: e.target.value })}
-                            />
-                        </div>
+                    <div className="grid gap-4">
                         <div className="grid gap-2">
                             <Label htmlFor="area-name">Nombre</Label>
                             <Input
                                 id="area-name"
                                 required
                                 value={form.name}
-                                onChange={(e) => {
-                                    const name = e.target.value;
-                                    setForm((prev) => ({ ...prev, name, code: codeFromName(name) }));
-                                }}
+                                onChange={(e) => setForm({ ...form, name: e.target.value })}
                             />
                         </div>
-                        <div className="grid gap-2 sm:col-span-2">
+                        <div className="grid gap-2">
                             <Label htmlFor="area-parent">Área padre</Label>
                             <Select
                                 value={form.parentId ?? 'none'}
@@ -128,14 +113,6 @@ export function AreaForm({
                                         ))}
                                 </SelectContent>
                             </Select>
-                        </div>
-                        <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="area-description">Descripción</Label>
-                            <Input
-                                id="area-description"
-                                value={form.description ?? ''}
-                                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                            />
                         </div>
                     </div>
                     <div className="flex items-center gap-2">

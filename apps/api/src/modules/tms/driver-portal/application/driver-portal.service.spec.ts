@@ -279,7 +279,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
         ),
       ),
     },
-    zone: { findMany: jest.fn().mockResolvedValue([]) },
+    nodo: { findMany: jest.fn().mockResolvedValue([]) },
     routeException: { findMany: jest.fn().mockResolvedValue([]) },
     vehicle: {
       findMany: jest.fn().mockResolvedValue([{ id: 'v-1', plate: 'ABC123' }]),

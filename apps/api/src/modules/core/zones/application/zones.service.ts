@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -20,22 +19,8 @@ export class ZonesService {
   ) {}
 
   async create(organizationId: string, dto: CreateZone) {
-    await this.assertUniqueCode(organizationId, dto.code);
     await this.assertValidParent(organizationId, null, dto.parentId);
     return this.zoneRepository.create(organizationId, dto);
-  }
-
-  private async assertUniqueCode(
-    organizationId: string,
-    code: string,
-    excludeId?: string,
-  ) {
-    const existing = await this.zoneRepository.findByCode(organizationId, code);
-    if (existing && existing.id !== excludeId) {
-      throw new ConflictException(
-        `Ya existe una zona con el código "${code}".`,
-      );
-    }
   }
 
   findAll(organizationId: string) {
@@ -58,9 +43,6 @@ export class ZonesService {
 
   async update(id: string, organizationId: string, dto: UpdateZone) {
     await this.findOwned(id, organizationId);
-    if (dto.code) {
-      await this.assertUniqueCode(organizationId, dto.code, id);
-    }
     await this.assertValidParent(organizationId, id, dto.parentId);
     return this.zoneRepository.update(id, dto);
   }

@@ -89,7 +89,7 @@ export class CompanyTools implements AiToolCollection {
     {
       name: 'listar_areas',
       description:
-        'Lista las áreas de la organización activa con su código, nombre, descripción, si están activas, su área padre y el número de subáreas. Parámetro opcional: activasSolo (boolean) para filtrar solo áreas activas.',
+        'Lista las áreas de la organización activa con su nombre, si están activas, su área padre y el número de subáreas. Parámetro opcional: activasSolo (boolean) para filtrar solo áreas activas.',
       parameters: {
         type: 'object',
         properties: {
@@ -107,9 +107,7 @@ export class CompanyTools implements AiToolCollection {
           .filter((a) => !args.activasSolo || a.active)
           .map((a) => ({
             id: a.id,
-            codigo: a.code,
             nombre: a.name,
-            descripcion: a.description,
             activa: a.active,
             areaPadre: a.parentId ? (byId.get(a.parentId)?.name ?? null) : null,
             numeroSubareas: areas.filter((x) => x.parentId === a.id).length,
@@ -144,9 +142,7 @@ export class CompanyTools implements AiToolCollection {
         const members = await this.membersService.findAll(ctx.organizationId);
         return {
           id: area.id,
-          codigo: area.code,
           nombre: area.name,
-          descripcion: area.description,
           activa: area.active,
           areaPadre: area.parentId,
           numeroMiembros: members.filter((m) => m.areaId === area.id).length,

@@ -4,7 +4,6 @@ import type { Zone, CreateZone } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
-import { codeFromName } from '../../../../lib/code-from-name';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
@@ -22,7 +21,7 @@ import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
 export const zonesQueryKey = ['zones'] as const;
 
-const emptyForm: CreateZone = { code: '', name: '', description: '', boundary: '', parentId: null, active: true };
+const emptyForm: CreateZone = { name: '', parentId: null, active: true };
 
 export function ZoneForm({
     zone,
@@ -38,10 +37,7 @@ export function ZoneForm({
     const [form, setForm] = useState<CreateZone>(
         zone
             ? {
-                  code: zone.code,
                   name: zone.name,
-                  description: zone.description ?? '',
-                  boundary: zone.boundary ?? '',
                   parentId: zone.parentId,
                   active: zone.active,
               }
@@ -85,29 +81,17 @@ export function ZoneForm({
                             </AlertDescription>
                         </Alert>
                     )}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="zone-code">Código</Label>
-                            <Input
-                                id="zone-code"
-                                required
-                                value={form.code}
-                                onChange={(e) => setForm({ ...form, code: e.target.value })}
-                            />
-                        </div>
+                    <div className="grid gap-4">
                         <div className="grid gap-2">
                             <Label htmlFor="zone-name">Nombre</Label>
                             <Input
                                 id="zone-name"
                                 required
                                 value={form.name}
-                                onChange={(e) => {
-                                    const name = e.target.value;
-                                    setForm((prev) => ({ ...prev, name, code: codeFromName(name) }));
-                                }}
+                                onChange={(e) => setForm({ ...form, name: e.target.value })}
                             />
                         </div>
-                        <div className="grid gap-2 sm:col-span-2">
+                        <div className="grid gap-2">
                             <Label htmlFor="zone-parent">Zona padre</Label>
                             <Select
                                 value={form.parentId ?? 'none'}
@@ -129,22 +113,6 @@ export function ZoneForm({
                                         ))}
                                 </SelectContent>
                             </Select>
-                        </div>
-                        <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="zone-description">Descripción</Label>
-                            <Input
-                                id="zone-description"
-                                value={form.description ?? ''}
-                                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                            />
-                        </div>
-                        <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="zone-boundary">Referencia / límite</Label>
-                            <Input
-                                id="zone-boundary"
-                                value={form.boundary ?? ''}
-                                onChange={(e) => setForm({ ...form, boundary: e.target.value })}
-                            />
                         </div>
                     </div>
                     <div className="flex items-center gap-2">

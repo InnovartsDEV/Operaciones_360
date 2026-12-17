@@ -69,7 +69,7 @@ const form = first(`select id from forms where organization_id = ${B} order by c
 const formVersion = form ? first(`select id from form_versions where form_id = '${form}' limit 1`) : null;
 const weighing = first(`select id from weighings where organization_id = ${B} order by created_at desc limit 1`);
 const ids = {
-  areas: first(`select id from areas where organization_id = ${B} limit 1`),
+  areas: first(`select id from nodos where organization_id = ${B} and categoria = 'AREA' limit 1`),
   clients: client,
   clientVehicle: first(`select id from vehicles where client_id = '${client}' limit 1`),
   clientDriver: first(`select id from drivers where client_id = '${client}' limit 1`),
@@ -95,7 +95,7 @@ const ids = {
   parameters: first(`select id from parameters where organization_id = ${B} limit 1`),
   scales: first(`select id from scales where organization_id = ${B} limit 1`),
   itemTypes: first(`select id from item_types where organization_id = ${B} limit 1`),
-  zones: first(`select id from zones where organization_id = ${B} limit 1`),
+  zones: first(`select id from nodos where organization_id = ${B} and categoria = 'ZONA' limit 1`),
   roles: first(`select id from organization_role where organization_id = ${B} limit 1`),
   vehicles: first(`select id from vehicles where organization_id = ${B} and client_id is null limit 1`),
   weighings: weighing,

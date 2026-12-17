@@ -36,9 +36,9 @@ if (!state.carrierId) {
 
 // Zona con subzona.
 if (!state.zoneId) {
-  const z = await step('zona', admin, 'POST', 'zones', { code: 'Z-NORTE', name: 'Zona Norte (prueba)' });
+  const z = await step('zona', admin, 'POST', 'zones', { name: 'Zona Norte (prueba)' });
   save('zoneId', z.data.id);
-  const s = await step('subzona', admin, 'POST', 'zones', { code: 'Z-NORTE-1', name: 'Norte 1 (prueba)', parentId: z.data.id });
+  const s = await step('subzona', admin, 'POST', 'zones', { name: 'Norte 1 (prueba)', parentId: z.data.id });
   save('subzoneId', s.data.id);
 }
 
