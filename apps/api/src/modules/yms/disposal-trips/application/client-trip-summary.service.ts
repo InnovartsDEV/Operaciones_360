@@ -65,6 +65,7 @@ export class ClientTripSummaryService {
     );
     if (!trip || trip.entryWeight === null) return null;
     return {
+      organizationId: trip.organizationId,
       tripId: trip.id,
       ticketNumber: trip.ticketNumber,
       status: trip.status,

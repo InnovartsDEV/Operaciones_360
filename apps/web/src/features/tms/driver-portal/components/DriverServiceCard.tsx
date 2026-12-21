@@ -39,6 +39,7 @@ export function DriverServiceCard({
     distanceKm?: number | null;
 }) {
     const title = service.clientName ?? service.label ?? 'Servicio';
+    const kindLabel = service.kind === 'DELIVERY' ? 'Entregar en' : 'Recoger en';
     const slot = service.pickupTime;
     const originMeta = ORIGIN_META[service.origin];
     const OriginIcon = originMeta.icon;
@@ -90,8 +91,10 @@ export function DriverServiceCard({
                         {service.address && (
                             <div className="flex items-start gap-1.5">
                                 <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                                <dt className="sr-only">Dirección</dt>
-                                <dd className="line-clamp-2">{service.address}</dd>
+                                <div className="min-w-0">
+                                    <dt className="text-[11px] font-medium text-muted-foreground">{kindLabel}</dt>
+                                    <dd className="line-clamp-2">{service.address}</dd>
+                                </div>
                             </div>
                         )}
                         <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">

@@ -10,7 +10,10 @@ import {
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import {
+  FileFieldsInterceptor,
+  FileInterceptor,
+} from '@nestjs/platform-express';
 import { DRIVER_COLLECTION_PHOTO_MAX_COUNT } from '@repo/shared';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
@@ -156,16 +159,27 @@ export class DriverPortalController {
 
   @Post('services/:id/collection')
   @UseInterceptors(
-    FilesInterceptor('photos', DRIVER_COLLECTION_PHOTO_MAX_COUNT + 1),
+    FileFieldsInterceptor([
+      { name: 'photos', maxCount: DRIVER_COLLECTION_PHOTO_MAX_COUNT + 1 },
+      { name: 'signature', maxCount: 1 },
+    ]),
   )
   collection(
     @Session() session: UserSession,
     @Param('id') id: string,
-    @UploadedFiles() photos: Express.Multer.File[] | undefined,
+    @UploadedFiles()
+    files:
+      | {
+          photos?: Express.Multer.File[];
+          signature?: Express.Multer.File[];
+        }
+      | undefined,
     @Body()
     body: {
       manifestNumber?: unknown;
       discharges?: unknown;
+      receivedByName?: unknown;
+      receivedByDocument?: unknown;
       occurredAt?: unknown;
     },
   ) {
@@ -175,9 +189,12 @@ export class DriverPortalController {
       {
         manifestNumber: body.manifestNumber,
         discharges: body.discharges,
+        receivedByName: body.receivedByName,
+        receivedByDocument: body.receivedByDocument,
         occurredAt: body.occurredAt,
       },
-      photos,
+      files?.photos,
+      files?.signature?.[0],
     );
   }
 

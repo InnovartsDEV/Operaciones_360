@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { WORKFLOW_CODE_PATTERN, type WorkflowRequirementKind, type WorkflowStateCategory } from './definition';
+import type { OrderWorkflowStateRef } from './order-stage';
 
 export const applyOrderTransitionSchema = z.object({
     action: z.string().regex(WORKFLOW_CODE_PATTERN, 'Acción no válida.'),
@@ -39,6 +40,8 @@ export type OrderWorkflowView = {
     readonly name: string;
     readonly category: WorkflowStateCategory;
     readonly workflowVersionId: string;
+    readonly stages: readonly OrderWorkflowStateRef[];
+    readonly offeredActions: readonly string[];
     readonly requirements: readonly OrderWorkflowRequirementView[];
     readonly actions: readonly OrderWorkflowActionView[];
 };

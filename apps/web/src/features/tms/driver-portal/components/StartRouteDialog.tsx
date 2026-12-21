@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { DriverRouteDetail } from '@repo/shared';
+import type { DriverAppChecklistItem, DriverRouteDetail } from '@repo/shared';
 import { CheckCircle2, Loader2, MapPin, UsersRound } from 'lucide-react';
 import { formatTime, initials, useStartDriverRoute } from '../lib/driver-portal';
+import { useDriverChecklist } from '../lib/driver-terms';
 import { cn } from '../../../../lib/utils';
 import { Button } from '../../../../components/ui/button';
 import { Checkbox } from '../../../../components/ui/checkbox';
@@ -11,8 +12,8 @@ import { DepartureChecklist } from './DepartureChecklist';
 import {
     CHECKED_BOX_CLASS as CHECKED_BOX,
     CHECKED_ROW_CLASS as CHECKED_ROW,
-    EMPTY_DEPARTURE_CHECKLIST,
-    FULL_DEPARTURE_CHECKLIST,
+    emptyDepartureChecklist,
+    fullDepartureChecklist,
     isDepartureChecklistComplete,
 } from '../lib/departure-checklist';
 
@@ -25,22 +26,36 @@ export function StartRouteDialog({
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
+    const items = useDriverChecklist();
+    const itemsKey = items.map((item) => `${item.key}:${item.label}`).join('|');
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[40rem]">
-                {open && <StartRouteForm route={route} onDone={() => onOpenChange(false)} />}
+                {open && (
+                    <StartRouteForm key={itemsKey} route={route} items={items} onDone={() => onOpenChange(false)} />
+                )}
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     );
 }
 
-function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: () => void }) {
+function StartRouteForm({
+    route,
+    items,
+    onDone,
+}: {
+    route: DriverRouteDetail;
+    items: readonly DriverAppChecklistItem[];
+    onDone: () => void;
+}) {
     const [crewConfirmed, setCrewConfirmed] = useState(false);
     const vehicleDeparture = route.vehicleDeparture;
-    const [checklist, setChecklist] = useState(vehicleDeparture ? FULL_DEPARTURE_CHECKLIST : EMPTY_DEPARTURE_CHECKLIST);
+    const [checklist, setChecklist] = useState(() =>
+        vehicleDeparture ? fullDepartureChecklist(items) : emptyDepartureChecklist(items),
+    );
     const start = useStartDriverRoute(route);
 
-    const ready = crewConfirmed && (!!vehicleDeparture || isDepartureChecklistComplete(checklist));
+    const ready = crewConfirmed && (!!vehicleDeparture || isDepartureChecklistComplete(checklist, items));
     const busy = start.isBusy;
 
     function handleStart() {
@@ -48,7 +63,7 @@ function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: (
         void start.start(
             {
                 crewConfirmed: true,
-                ...(vehicleDeparture ? {} : { checklist: { documents: true, maintenance: true, fuel: true, safetyKit: true } }),
+                ...(vehicleDeparture ? {} : { checklist: { ...checklist } }),
             },
             onDone,
         );
@@ -121,7 +136,12 @@ function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: (
                         {vehicleDeparture.source === 'VEHICULO' ? ' en Mi vehículo' : ''}.
                     </p>
                 )}
-                <DepartureChecklist value={checklist} onChange={setChecklist} disabled={!!vehicleDeparture} />
+                <DepartureChecklist
+                    items={items}
+                    value={checklist}
+                    onChange={setChecklist}
+                    disabled={!!vehicleDeparture}
+                />
             </section>
 
             <p className="flex items-start gap-2 text-xs text-muted-foreground">

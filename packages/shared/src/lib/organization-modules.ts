@@ -62,6 +62,7 @@ export const RESOURCE_MODULE: Readonly<Record<string, ModuleRequirement>> = {
     vehicle: 'TMS_CORE',
     driver: 'TMS_CORE',
     transportationCompany: 'TMS_CORE',
+    organizationSettings: 'TMS_CORE',
     vehicleAssignment: 'TMS_CORE',
     axleConfiguration: 'WEIGHING',
     fixedRoute: 'TMS_CORE',

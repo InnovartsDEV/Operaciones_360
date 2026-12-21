@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { DisposalTripConflictError } from '../../domain/ports/disposal-trip.repository.port';
 import { PrismaDisposalTripRepository } from './prisma-disposal-trip.repository';
 
@@ -76,9 +77,15 @@ function makePrisma() {
   const weighingEntryWaste = {
     createMany: jest.fn().mockResolvedValue({ count: 2 }),
   };
-  // Consecutivo de tiquetes: tabla genérica sequence_counters (scope WEIGHING_TICKET).
   const disposalTripTicketCounter = {
-    upsert: jest.fn().mockResolvedValue({ lastValue: 7 }),
+    upsert: jest.fn(),
+  };
+  const ticketCounterQuery = jest.fn<
+    Promise<Array<{ last_value: number }>>,
+    [Prisma.Sql]
+  >(() => Promise.resolve([{ last_value: 7 }]));
+  const organizationSetting = {
+    findUnique: jest.fn().mockResolvedValue(null),
   };
   const vehicle = {
     findFirst: jest.fn().mockResolvedValue(null),
@@ -95,6 +102,8 @@ function makePrisma() {
     weighingEntry,
     weighingEntryWaste,
     sequenceCounter: disposalTripTicketCounter,
+    organizationSetting,
+    $queryRaw: ticketCounterQuery,
   };
   const prisma = {
     ...tx,
@@ -112,6 +121,8 @@ function makePrisma() {
     weighingEntry,
     weighingEntryWaste,
     disposalTripTicketCounter,
+    ticketCounterQuery,
+    organizationSetting,
     vehicle,
     parameter,
     itemType,
@@ -488,26 +499,16 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('registerEntry', () => {
     it('assigns the next ticket number of the organization', async () => {
-      const { repository, weighing, disposalTripTicketCounter } = makePrisma();
+      const { repository, weighing, ticketCounterQuery } = makePrisma();
 
       await repository.registerEntry(entryInput);
 
-      expect(disposalTripTicketCounter.upsert).toHaveBeenCalledWith(
-        containing({
-          where: {
-            organizationId_scope_scopeKey: {
-              organizationId: 'org-1',
-              scope: 'WEIGHING_TICKET',
-              scopeKey: '',
-            },
-          },
-          create: {
-            organizationId: 'org-1',
-            scope: 'WEIGHING_TICKET',
-            lastValue: 1,
-          },
-          update: { lastValue: { increment: 1 } },
-        }),
+      expect(ticketCounterQuery).toHaveBeenCalledTimes(1);
+      const query = ticketCounterQuery.mock.calls[0][0] as unknown as {
+        values: unknown[];
+      };
+      expect(query.values).toEqual(
+        expect.arrayContaining(['org-1', 'WEIGHING_TICKET', '', 1]),
       );
       expect(weighing.updateMany).toHaveBeenCalledWith(
         containing({ data: containing({ ticketNumber: 7 }) }),
@@ -781,23 +782,23 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('ensureTicketNumber', () => {
     it('keeps the number a trip already has', async () => {
-      const { repository, weighing, disposalTripTicketCounter } = makePrisma();
+      const { repository, weighing, ticketCounterQuery } = makePrisma();
       weighing.findFirst.mockResolvedValue({ ticketNumber: 3 });
 
       await expect(
         repository.ensureTicketNumber('org-1', 'trip-1'),
       ).resolves.toBe(3);
-      expect(disposalTripTicketCounter.upsert).not.toHaveBeenCalled();
+      expect(ticketCounterQuery).not.toHaveBeenCalled();
     });
 
     it('assigns the next number to a trip that has none', async () => {
-      const { repository, weighing, disposalTripTicketCounter } = makePrisma();
+      const { repository, weighing, ticketCounterQuery } = makePrisma();
       weighing.findFirst.mockResolvedValue({ ticketNumber: null });
 
       await expect(
         repository.ensureTicketNumber('org-1', 'trip-1'),
       ).resolves.toBe(7);
-      expect(disposalTripTicketCounter.upsert).toHaveBeenCalled();
+      expect(ticketCounterQuery).toHaveBeenCalled();
       expect(weighing.updateMany).toHaveBeenCalledWith({
         where: { id: 'trip-1', organizationId: 'org-1', ticketNumber: null },
         data: { ticketNumber: 7 },

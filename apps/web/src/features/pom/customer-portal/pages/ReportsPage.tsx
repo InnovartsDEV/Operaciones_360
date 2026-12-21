@@ -279,7 +279,7 @@ export function ReportsPage() {
                                 tone={totals.difference < 0 ? 'negative' : totals.difference > 0 ? 'positive' : undefined}
                             />
                         </div>
-                        <PortalWeighingReportTable rows={rows} />
+                        <PortalWeighingReportTable rows={rows} organizationId={organizationId} />
                     </>
                 )
             )}

@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Scale } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, PlugZap, Receipt } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, PlugZap } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
 import { AppLayout } from '../../../../components/AppLayout';
 import { ScaleForm, scalesQueryKey } from '../components/ScaleForm';
 import { ScaleAgentSettingsForm } from '../../weighing-settings/components/ScaleAgentSettingsForm';
-import { TicketHeaderSettingsForm } from '../../weighing-settings/components/TicketHeaderSettingsForm';
 import { StatStrip } from '../../../../components/StatStrip';
 import { WeighingTab } from '../../weighing/components/WeighingTab';
 import { Button } from '../../../../components/ui/button';
@@ -59,19 +58,12 @@ export function ScalesPage() {
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Scale | null>(null);
     const [showAgentSettings, setShowAgentSettings] = useState(false);
-    const [showTicketHeader, setShowTicketHeader] = useState(false);
     const canConfigureAgent = can('organization', 'update');
 
     const agentSettingsButton = canConfigureAgent && (
         <Button variant="outline" disabled={!isOnline} onClick={() => setShowAgentSettings(true)}>
             <PlugZap />
             Conexión de báscula
-        </Button>
-    );
-    const ticketHeaderButton = canConfigureAgent && (
-        <Button variant="outline" disabled={!isOnline} onClick={() => setShowTicketHeader(true)}>
-            <Receipt />
-            Encabezado del tiquete
         </Button>
     );
 
@@ -176,7 +168,6 @@ export function ScalesPage() {
                         {activeTab === 'scales' && (
                             <div className="flex flex-wrap gap-2">
                                 {agentSettingsButton}
-                                {ticketHeaderButton}
                                 {can('scale', 'create') && (
                                     <Button disabled={!isOnline} onClick={startCreate}>
                                         <Plus />
@@ -215,7 +206,6 @@ export function ScalesPage() {
                         <h1 className="text-2xl font-semibold text-foreground">Básculas</h1>
                         <div className="flex flex-wrap gap-2">
                             {agentSettingsButton}
-                                {ticketHeaderButton}
                             {can('scale', 'create') && (
                                 <Button disabled={!isOnline} onClick={startCreate}>
                                     <Plus />
@@ -241,12 +231,6 @@ export function ScalesPage() {
                         scale={editingScale ?? undefined}
                         onDone={() => setShowForm(false)}
                     />
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>
-
-            <ResponsiveDialog open={showTicketHeader} onOpenChange={setShowTicketHeader}>
-                <ResponsiveDialogContent size="form">
-                    {showTicketHeader && <TicketHeaderSettingsForm onDone={() => setShowTicketHeader(false)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 

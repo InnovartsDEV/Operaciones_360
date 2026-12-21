@@ -17,6 +17,7 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
   let counter = counterStart;
   let photoRows: {
     id: string;
+    kind: 'PHOTO' | 'SIGNATURE';
     storagePath: string;
     mimeType: string;
     position: number;
@@ -28,6 +29,8 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
     executionResult: 'EJECUTADO',
     servicesAttendedCount: 1,
     manifestNumber: 'MAN-1',
+    receivedByName: null as string | null,
+    receivedByDocument: null as string | null,
     recordedAt: new Date(),
     recordedByMemberId: null,
     createdAt: new Date(),
@@ -35,47 +38,66 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
   const tx = {
     member: { findUnique: jest.fn().mockResolvedValue({ id: 'm-1' }) },
     tripStopResult: {
-      upsert: jest.fn().mockResolvedValue(result),
+      upsert: jest.fn(
+        ({
+          create,
+          update,
+        }: {
+          create: Record<string, unknown>;
+          update: Record<string, unknown>;
+        }) => {
+          Object.assign(result, create, update);
+          return Promise.resolve(result);
+        },
+      ),
       findUniqueOrThrow: jest.fn(() =>
         Promise.resolve({ ...result, discharges: rows, photos: photoRows }),
       ),
     },
     stopEvidence: {
-      deleteMany: jest.fn(() => {
-        photoRows = [];
-        return Promise.resolve({ count: 0 });
-      }),
+      deleteMany: jest.fn(
+        ({
+          where,
+        }: {
+          where: { scheduledServiceResultId: string; kind: string };
+        }) => {
+          photoRows = photoRows.filter((row) => row.kind !== where.kind);
+          return Promise.resolve({ count: 0 });
+        },
+      ),
       createMany: jest.fn(
         ({
           data,
         }: {
           data: {
             scheduledServiceResultId: string;
+            kind: 'PHOTO' | 'SIGNATURE';
             storagePath: string;
             mimeType: string;
             position: number;
           }[];
         }) => {
-          photoRows = data.map((item, i) => ({ ...item, id: `ph-${i}` }));
-          return Promise.resolve({ count: photoRows.length });
+          photoRows = [
+            ...photoRows,
+            ...data.map((item, i) => ({ ...item, id: `ph-${i}` })),
+          ];
+          return Promise.resolve({ count: data.length });
         },
       ),
-    },
-    // Consecutivo de descargas: tabla genérica sequence_counters (scope DISCHARGE).
-    sequenceCounter: {
-      upsert: jest.fn(
+      create: jest.fn(
         ({
-          update,
-          create,
+          data,
         }: {
-          update: { lastValue: { increment: number } };
-          create: { lastValue: number };
+          data: {
+            scheduledServiceResultId: string;
+            kind: 'PHOTO' | 'SIGNATURE';
+            storagePath: string;
+            mimeType: string;
+            position: number;
+          };
         }) => {
-          counter =
-            counter === 0
-              ? create.lastValue
-              : counter + update.lastValue.increment;
-          return Promise.resolve({ lastValue: counter });
+          photoRows = [...photoRows, { ...data, id: 'sig-1' }];
+          return Promise.resolve(photoRows[photoRows.length - 1]);
         },
       ),
     },
@@ -108,6 +130,13 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
         },
       ),
     },
+    $queryRaw: jest.fn((query: Prisma.Sql) => {
+      const values = (query as unknown as { values: unknown[] }).values;
+      const target = Number(values[3]);
+      const step = Number(values[4]);
+      counter = counter === 0 ? target : Math.max(counter + step, target);
+      return Promise.resolve([{ last_value: counter }]);
+    }),
   };
   return tx;
 }
@@ -140,6 +169,7 @@ describe('upsertResultInTx', () => {
         position: 1,
       },
     ]);
+    expect(result.signature).toBeNull();
   });
 
   it('keeps existing photos when none are provided', async () => {
@@ -147,6 +177,41 @@ describe('upsertResultInTx', () => {
     await upsertResultInTx(tx as never, { ...baseInput, discharges: [] });
     expect(tx.stopEvidence.deleteMany).not.toHaveBeenCalled();
     expect(tx.stopEvidence.createMany).not.toHaveBeenCalled();
+  });
+
+  it('stores signature separately and preserves it when photos are replaced', async () => {
+    const tx = makeTx([]);
+    const result = await upsertResultInTx(tx as never, {
+      ...baseInput,
+      discharges: [],
+      receivedByName: 'Laura',
+      receivedByDocument: 'CC 123',
+      signature: { storagePath: 'sig.png', mimeType: 'image/png' },
+      photos: [{ storagePath: 'a.jpg', mimeType: 'image/jpeg' }],
+    });
+    expect(result.signature).toEqual({
+      id: 'sig-1',
+      storagePath: 'sig.png',
+      mimeType: 'image/png',
+      position: 0,
+    });
+    expect(result.photos).toEqual([
+      { id: 'ph-0', storagePath: 'a.jpg', mimeType: 'image/jpeg', position: 0 },
+    ]);
+    expect(result.receivedByName).toBe('Laura');
+    expect(result.receivedByDocument).toBe('CC 123');
+
+    const updated = await upsertResultInTx(tx as never, {
+      ...baseInput,
+      discharges: [],
+      photos: [{ storagePath: 'b.jpg', mimeType: 'image/jpeg' }],
+    });
+    expect(updated.signature).toEqual(result.signature);
+    expect(updated.receivedByName).toBe('Laura');
+    expect(updated.receivedByDocument).toBe('CC 123');
+    expect(updated.photos).toEqual([
+      { id: 'ph-0', storagePath: 'b.jpg', mimeType: 'image/jpeg', position: 0 },
+    ]);
   });
 
   it('keeps the driver measurement unit when a staff save omits it', async () => {
@@ -233,18 +298,13 @@ describe('upsertResultInTx', () => {
       ],
     });
     expect(result.discharges.map((d) => d.consecutive)).toEqual([21, 22]);
-    expect(tx.sequenceCounter.upsert).toHaveBeenCalledTimes(1);
-    expect(tx.sequenceCounter.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          organizationId_scope_scopeKey: {
-            organizationId: 'org-1',
-            scope: 'DISCHARGE',
-            scopeKey: '',
-          },
-        },
-        update: { lastValue: { increment: 2 } },
-      }),
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    const query = (tx.$queryRaw as unknown as jest.Mock<unknown, [Prisma.Sql]>)
+      .mock.calls[0][0] as unknown as {
+      values: unknown[];
+    };
+    expect(query.values).toEqual(
+      expect.arrayContaining(['org-1', 'DISCHARGE', '', 2]),
     );
   });
 
@@ -278,7 +338,7 @@ describe('upsertResultInTx', () => {
       discharges: [{ wasteTypeId: 'wt-1', quantity: 40 }],
     });
     expect(result.discharges.map((d) => d.consecutive)).toEqual([3]);
-    expect(tx.sequenceCounter.upsert).not.toHaveBeenCalled();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('does not reuse the consecutive of a removed discharge', async () => {

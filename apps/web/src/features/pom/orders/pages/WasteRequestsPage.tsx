@@ -3,10 +3,10 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { orderStageDisplay, type Member, type TreatmentWithWasteTypes, type WasteRequest } from '@repo/shared';
+import { ORDER_STAGE_CATEGORY_ORDER, orderDisplayStages, orderStageDisplay, type Member, type OrderWorkflowStateRef, type TreatmentWithWasteTypes, type WasteRequest } from '@repo/shared';
 import { Plus, AlertCircle, Download, Truck, Settings, Columns3 } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
-import { usePermissions } from '../../../../lib/permissions';
+import { useHasModule, usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../../../../lib/waste-request-catalogs';
@@ -32,7 +32,7 @@ import { useOrderWorkflowStages } from '../api/workflow';
 import { stageOffers } from '../lib/order-stage';
 import { WasteRequestDetail } from '../components/WasteRequestDetail';
 import { WasteRequestsListFilters } from '../components/WasteRequestsListFilters';
-import { type ClientStatusFilterValue, FILTER_ALL, HIDDEN_COLUMNS_STORAGE_KEY, type RequiresTransportFilterValue, STATUS_FILTER_ALL, type StatusFilterValue, statusColumns, statusFilterOptions, type WasteRequestsResponse, buildBoardPath, buildExportPath, buildListPath, currencyFormatter, loadHiddenColumns } from '../lib/orders-list';
+import { type ClientStatusFilterValue, FILTER_ALL, HIDDEN_COLUMNS_STORAGE_KEY, type RequiresTransportFilterValue, STATUS_FILTER_ALL, type StatusFilterValue, statusFilterOptions, type WasteRequestsResponse, buildBoardPath, buildExportPath, buildListPath, currencyFormatter, loadHiddenColumns } from '../lib/orders-list';
 import { WasteRequestFlags, WasteRequestsTable } from '../components/WasteRequestsTable';
 
 const routeApi = getRouteApi('/orders');
@@ -43,6 +43,7 @@ const PickupRequestsMap = lazy(() =>
 
 export function WasteRequestsPage() {
     const { can } = usePermissions();
+    const quotesEnabled = useHasModule('QUOTES');
     const terms = useBusinessTerms();
     const isOnline = useOnlineStatus();
     const workflowStages = useOrderWorkflowStages();
@@ -162,7 +163,21 @@ export function WasteRequestsPage() {
         (wr) => wr.requiresTransport && wr.pickupLat !== null && wr.pickupLng !== null,
     );
 
-    const columns = statusColumns(workflowStages.data);
+    const defaultStages = (workflowStages.data?.states ?? []).filter(
+        (stage) => quotesEnabled || (stage.category !== 'QUOTING' && stage.category !== 'QUOTED'),
+    );
+    const seenStageCodes = new Set(defaultStages.map((stage) => stage.code));
+    const legacyStages: OrderWorkflowStateRef[] = [];
+    for (const wr of [...(boardRequests ?? []), ...(listRequests ?? [])]) {
+        const stage = wr.workflowState;
+        if (seenStageCodes.has(stage.code)) continue;
+        seenStageCodes.add(stage.code);
+        legacyStages.push(stage);
+    }
+    const mergedStages = [...defaultStages, ...legacyStages].sort(
+        (a, b) => ORDER_STAGE_CATEGORY_ORDER.indexOf(a.category) - ORDER_STAGE_CATEGORY_ORDER.indexOf(b.category),
+    );
+    const columns = orderDisplayStages(mergedStages);
     const columnLabel = (key: string) => columns.find((column) => column.key === key)?.label ?? key;
     const stageKey = (wr: WasteRequest) => orderStageDisplay(wr).key;
     const hiddenWithRequests = columns

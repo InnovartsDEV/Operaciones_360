@@ -7,7 +7,6 @@ import {
 } from '@repo/shared';
 import { cn } from '@/lib/utils';
 import { useHasModule } from '../../../../lib/permissions';
-import { useOrderWorkflowStages } from '../api/workflow';
 import { orderStageToneClasses } from './waste-request-status-badge';
 
 const OFF_PATH: readonly WorkflowStateCategory[] = ['BLOCKED', 'CANCELLED'];
@@ -39,11 +38,16 @@ function railSteps(states: readonly OrderWorkflowStateRef[], current: OrderWorkf
     return steps;
 }
 
-export function OrderStageRail({ stage }: { stage: OrderWorkflowStateRef }) {
-    const { data } = useOrderWorkflowStages();
+export function OrderStageRail({
+    stage,
+    stages,
+}: {
+    stage: OrderWorkflowStateRef;
+    stages?: readonly OrderWorkflowStateRef[];
+}) {
     const quotesEnabled = useHasModule('QUOTES');
-    if (!data || data.states.length === 0) return null;
-    const steps = railSteps(data.states, stage, quotesEnabled);
+    if (!stages || stages.length === 0) return null;
+    const steps = railSteps(stages, stage, quotesEnabled);
     const currentAt = steps.findIndex((step) => step.current);
     const cancelled = stage.category === 'CANCELLED';
     const tone = orderStageToneClasses(asOrderStageTone(stage.color));

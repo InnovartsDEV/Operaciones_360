@@ -242,7 +242,7 @@ function useMapLayersContext() {
 }
 
 function MapTileLayer({
-    name = "Default",
+    name = "Predeterminado",
     url,
     attribution,
     darkUrl,
@@ -443,8 +443,8 @@ function MapLayers({
 }
 
 function MapLayersControl({
-    tileLayersLabel = "Map Type",
-    layerGroupsLabel = "Layers",
+    tileLayersLabel = "Tipo de mapa",
+    layerGroupsLabel = "Capas",
     position = "top-1 right-1",
     className,
     ...props
@@ -493,8 +493,8 @@ function MapLayersControl({
                     type="button"
                     variant="secondary"
                     size="icon-sm"
-                    aria-label="Select layers"
-                    title="Select layers"
+                    aria-label="Seleccionar capas"
+                    title="Seleccionar capas"
                     className={cn(
                         "absolute z-1000 border",
                         position,
@@ -783,14 +783,14 @@ function MapZoomControl({
         <MapControlContainer className={cn(position, className)}>
             <ButtonGroup
                 orientation="vertical"
-                aria-label="Zoom controls"
+                aria-label="Controles de zoom"
                 {...props}>
                 <Button
                     type="button"
                     size="icon-sm"
                     variant="secondary"
-                    aria-label="Zoom in"
-                    title="Zoom in"
+                    aria-label="Acercar"
+                    title="Acercar"
                     className="border"
                     disabled={zoomLevel >= map.getMaxZoom()}
                     onClick={() => map.zoomIn()}>
@@ -800,8 +800,8 @@ function MapZoomControl({
                     type="button"
                     size="icon-sm"
                     variant="secondary"
-                    aria-label="Zoom out"
-                    title="Zoom out"
+                    aria-label="Alejar"
+                    title="Alejar"
                     className="border"
                     disabled={zoomLevel <= map.getMinZoom()}
                     onClick={() => map.zoomOut()}>
@@ -854,9 +854,9 @@ function MapFullscreenControl({
                 variant="secondary"
                 onClick={() => map.toggleFullscreen()}
                 aria-label={
-                    isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                    isFullscreen ? "Salir de pantalla completa" : "Entrar a pantalla completa"
                 }
-                title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                title={isFullscreen ? "Salir de pantalla completa" : "Entrar a pantalla completa"}
                 className="border"
                 {...props}>
                 {isFullscreen ? <MinimizeIcon /> : <MaximizeIcon />}
@@ -925,17 +925,17 @@ function MapLocateControl({
                 disabled={isLocating}
                 title={
                     isLocating
-                        ? "Locating..."
+                        ? "Ubicando…"
                         : location
-                          ? "Stop tracking"
-                          : "Track location"
+                          ? "Detener seguimiento"
+                          : "Seguir ubicación"
                 }
                 aria-label={
                     isLocating
-                        ? "Locating..."
+                        ? "Ubicando…"
                         : location
-                          ? "Stop location tracking"
-                          : "Start location tracking"
+                          ? "Detener seguimiento de ubicación"
+                          : "Iniciar seguimiento de ubicación"
                 }
                 className="border"
                 {...props}>
@@ -967,6 +967,13 @@ function MapSearchControl({
 type MapDrawShape = "marker" | "polyline" | "circle" | "rectangle" | "polygon"
 type MapDrawAction = "edit" | "delete"
 type MapDrawMode = MapDrawShape | MapDrawAction | null
+const DRAW_MODE_LABEL: Record<MapDrawShape, string> = {
+    marker: "marcador",
+    polyline: "línea",
+    circle: "círculo",
+    rectangle: "rectángulo",
+    polygon: "polígono",
+}
 interface MapDrawContextType {
     readonly featureGroup: L.FeatureGroup | null
     activeMode: MapDrawMode
@@ -1101,8 +1108,8 @@ function MapDrawShapeButton<T extends Draw.Feature>({
         <Button
             type="button"
             size="icon-sm"
-            aria-label={`Draw ${drawMode}`}
-            title={`Draw ${drawMode}`}
+            aria-label={`Dibujar ${DRAW_MODE_LABEL[drawMode]}`}
+            title={`Dibujar ${DRAW_MODE_LABEL[drawMode]}`}
             className={cn("border", className)}
             variant={isActive ? "default" : "secondary"}
             disabled={activeMode === "edit" || activeMode === "delete"}
@@ -1300,8 +1307,8 @@ function MapDrawActionButton<T extends EditToolbar.Edit | EditToolbar.Delete>({
         <Button
             type="button"
             size="icon-sm"
-            aria-label={`${drawAction === "edit" ? "Edit" : "Remove"} shapes`}
-            title={`${drawAction === "edit" ? "Edit" : "Remove"} shapes`}
+            aria-label={drawAction === "edit" ? "Editar figuras" : "Eliminar figuras"}
+            title={drawAction === "edit" ? "Editar figuras" : "Eliminar figuras"}
             variant={isActive ? "default" : "secondary"}
             disabled={!hasFeatures}
             onClick={handleClick}
@@ -1343,11 +1350,11 @@ function MapDrawEdit({
             touchResizeIcon: mapDrawHandleIcon,
         })
         L.drawLocal.edit.handlers.edit.tooltip = {
-            text: "Drag handles or markers to edit.",
+            text: "Arrastra los controles o marcadores para editar.",
             subtext: "",
         }
         L.drawLocal.edit.handlers.remove.tooltip = {
-            text: "Click on a shape to remove.",
+            text: "Haz clic en una figura para eliminarla.",
         }
     }, [mapDrawHandleIcon])
 
@@ -1415,8 +1422,20 @@ function MapDrawUndo({ className, ...props }: React.ComponentProps<"button">) {
             type="button"
             size="icon-sm"
             variant="secondary"
-            aria-label={`Undo ${activeMode}`}
-            title={`Undo ${activeMode}`}
+            aria-label={
+                activeMode === "edit"
+                    ? "Deshacer edición"
+                    : activeMode === "delete"
+                      ? "Deshacer eliminación"
+                      : "Deshacer"
+            }
+            title={
+                activeMode === "edit"
+                    ? "Deshacer edición"
+                    : activeMode === "delete"
+                      ? "Deshacer eliminación"
+                      : "Deshacer"
+            }
             onClick={handleUndo}
             disabled={!isActive}
             className={cn("border", className)}

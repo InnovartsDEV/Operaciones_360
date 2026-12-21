@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { WasteTypeSelect } from '@/features/tms/items/components/WasteTypeSelect';
 import { formatWeighingTime, formatWeightKg } from '@/lib/weighing';
+import { useTicketNumberFormatter } from '@/lib/ticket-number';
 import { WasteTypeCombobox } from '@/features/tms/items/components/WasteTypeCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,8 +63,9 @@ function initialDischarges(
 }
 
 function WeighingSummary({ weighing }: { weighing: ScheduledServiceWeighingInfo }) {
+    const formatTicket = useTicketNumberFormatter();
     const items = [
-        { label: 'Tiquete', value: weighing.ticketNumber ? `#${weighing.ticketNumber}` : '—' },
+        { label: 'Tiquete', value: weighing.ticketNumber ? `#${formatTicket(weighing.ticketNumber)}` : '—' },
         { label: 'Placa', value: weighing.plate },
         { label: 'Peso neto', value: formatWeightKg(weighing.netWeight) },
         { label: 'Peso de entrada', value: formatWeightKg(weighing.entryWeight) },

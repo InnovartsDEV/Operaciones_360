@@ -3,13 +3,13 @@ import {
   STANDARD_CATALOGS,
   WASTE_REQUEST_CATALOG_CODES,
   parseBranding,
-  parseWeighingSettings,
   type OrganizationReadiness,
   type OrganizationReadinessItem,
   type StandardCatalogsResult,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { getEnabledModules } from '../../../../lib/organization-modules';
+import { getOrganizationSettings } from '../../../../lib/organization-settings';
 import { ensureStandardCatalogs } from '../../../../lib/standard-catalogs';
 
 const filled = (value: string | null | undefined) => !!value?.trim();
@@ -67,6 +67,10 @@ export class OrganizationReadinessService {
     const counted = (
       item: Omit<OrganizationReadinessItem, 'ready'>,
     ): OrganizationReadinessItem => ({ ...item, ready: (item.count ?? 0) > 0 });
+    const ticketHeader = modules.has('WEIGHING')
+      ? (await getOrganizationSettings(this.prisma, organizationId, 'TICKET'))
+          .header
+      : null;
 
     const entries: OrganizationReadinessItem[] = [
       counted({
@@ -192,10 +196,8 @@ export class OrganizationReadinessService {
               description:
                 'Razón social y NIT que imprime el tiquete de báscula.',
               required: true,
-              ready: ((header) =>
-                filled(header.legalName) && filled(header.taxId))(
-                parseWeighingSettings(organization.metadata).ticketHeader,
-              ),
+              ready:
+                filled(ticketHeader?.legalName) && filled(ticketHeader?.taxId),
             },
           ]
         : []),

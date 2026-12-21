@@ -1,12 +1,14 @@
 import { Controller, Get, Param, Res } from '@nestjs/common';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
+import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { PublicParameterFilesService } from '../../application/public-parameter-files.service';
 import { streamFile } from '../../../../../common/http/stream-file';
 
 @AllowAnonymous()
+@CrossOrganization()
 @Controller('public/form-templates')
 export class PublicParameterFilesController {
   constructor(

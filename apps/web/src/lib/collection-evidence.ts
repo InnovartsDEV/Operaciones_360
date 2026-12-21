@@ -29,6 +29,10 @@ export function portalWeighingPhotoUrl(tripId: string, serviceId: string, photoI
     return `${import.meta.env.VITE_API_URL}/api/customer-portal/weighings/${encodeURIComponent(tripId)}/services/${encodeURIComponent(serviceId)}/photos/${encodeURIComponent(photoId)}`;
 }
 
+export function scheduleEvidencePhotoUrl(serviceId: string, photoId: string) {
+    return `${import.meta.env.VITE_API_URL}/api/schedule/services/${encodeURIComponent(serviceId)}/collection/photos/${encodeURIComponent(photoId)}`;
+}
+
 const EXTENSION_BY_MIME: Record<string, string> = {
     'image/jpeg': 'jpg',
     'image/png': 'png',

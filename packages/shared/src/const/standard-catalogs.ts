@@ -1,4 +1,5 @@
 import { MEASUREMENT_UNIT_FACTOR_ATTRIBUTE, STANDARD_MEASUREMENT_UNITS } from '../lib/measurement-units';
+import { VEHICLE_DOCUMENT_CATALOG_CODE } from './vehicle-documents';
 import { WASTE_REQUEST_CATALOG_CODES } from './waste-request-catalogs';
 
 export type StandardCatalogEntry = {
@@ -54,6 +55,22 @@ export const STANDARD_CATALOGS: readonly StandardCatalog[] = [
             { code: 'SEMANAL', name: 'Semanal' },
             { code: 'QUINCENAL', name: 'Quincenal' },
             { code: 'MENSUAL', name: 'Mensual' },
+        ],
+    },
+    {
+        typeCode: VEHICLE_DOCUMENT_CATALOG_CODE,
+        label: 'Documentos de vehículo',
+        entries: [
+            {
+                code: 'SOAT',
+                name: 'SOAT',
+                attributes: { requiresExpiry: true, required: true },
+            },
+            {
+                code: 'TECNOMECANICA',
+                name: 'Revisión técnico-mecánica',
+                attributes: { requiresExpiry: true, required: true },
+            },
         ],
     },
 ];

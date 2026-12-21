@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type {
   Prisma,
   RouteTemplateRun as PrismaRouteDeparture,
 } from '@prisma/client';
-import { DEPARTURE_CHECKLIST_KEYS } from '@repo/shared';
+import { departureChecklistError } from '@repo/shared';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
+import { getOrganizationSettings } from '../../../../../lib/organization-settings';
 import {
   RouteDepartureAlreadyExistsError,
   type RouteDeparture,
@@ -41,12 +42,14 @@ function toCrew(raw: unknown): RouteDepartureCrewSnapshot[] {
 
 function toChecklist(raw: unknown): RouteDepartureChecklist {
   const source =
-    typeof raw === 'object' && raw !== null
+    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
       ? (raw as Record<string, unknown>)
       : {};
   return Object.fromEntries(
-    DEPARTURE_CHECKLIST_KEYS.map((key) => [key, source[key] === true]),
-  ) as RouteDepartureChecklist;
+    Object.entries(source).filter(
+      (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+    ),
+  );
 }
 
 function toRouteDeparture(row: PrismaRouteDeparture): RouteDeparture {
@@ -82,6 +85,16 @@ export class PrismaRouteDepartureRepository implements RouteDepartureRepositoryP
   }
 
   async startRoute(input: StartRouteDepartureInput): Promise<RouteDeparture> {
+    const driverApp = await getOrganizationSettings(
+      this.prisma,
+      input.organizationId,
+      'DRIVER_APP',
+    );
+    const checklistError = departureChecklistError(
+      input.checklist,
+      driverApp.checklist,
+    );
+    if (checklistError) throw new BadRequestException(checklistError);
     try {
       const row = await this.prisma.$transaction(async (tx) => {
         const created = await tx.routeTemplateRun.create({

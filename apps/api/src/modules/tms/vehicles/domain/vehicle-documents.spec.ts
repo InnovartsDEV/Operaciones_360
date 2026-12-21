@@ -8,6 +8,22 @@ import {
 
 const TODAY = new Date(Date.UTC(2026, 8, 26));
 
+const CATALOG = [
+  { code: 'SOAT', label: 'SOAT', required: true, requiresExpiry: true },
+  {
+    code: 'TECNOMECANICA',
+    label: 'Revisión técnico-mecánica',
+    required: true,
+    requiresExpiry: true,
+  },
+  {
+    code: 'POLIZA_AMBIENTAL',
+    label: 'Póliza ambiental',
+    required: true,
+    requiresExpiry: true,
+  },
+];
+
 function stored(expiresAt: string): StoredVehicleDocument {
   return {
     storagePath: 'file.pdf',
@@ -80,8 +96,12 @@ describe('bogotaCalendarDate', () => {
 });
 
 describe('toVehicleDocumentViews', () => {
-  it('always returns the three types, missing ones as SIN_DOCUMENTO', () => {
-    const views = toVehicleDocumentViews({ SOAT: stored('2026-10-10') }, TODAY);
+  it('returns one view per active catalog document, missing ones as SIN_DOCUMENTO', () => {
+    const views = toVehicleDocumentViews(
+      { SOAT: stored('2026-10-10') },
+      TODAY,
+      CATALOG,
+    );
     expect(views.map((v) => v.type)).toEqual([
       'SOAT',
       'TECNOMECANICA',
@@ -90,6 +110,8 @@ describe('toVehicleDocumentViews', () => {
     expect(views[0]).toEqual({
       type: 'SOAT',
       label: 'SOAT',
+      required: true,
+      requiresExpiry: true,
       status: 'POR_VENCER',
       hasFile: true,
       fileName: 'soat.pdf',
@@ -102,6 +124,8 @@ describe('toVehicleDocumentViews', () => {
     expect(views[1]).toEqual({
       type: 'TECNOMECANICA',
       label: 'Revisión técnico-mecánica',
+      required: true,
+      requiresExpiry: true,
       status: 'SIN_DOCUMENTO',
       hasFile: false,
       fileName: null,
@@ -113,10 +137,40 @@ describe('toVehicleDocumentViews', () => {
     });
     expect(views[2].label).toBe('Póliza ambiental');
   });
+
+  it('supports optional documents without expiry', () => {
+    const views = toVehicleDocumentViews(
+      {
+        OTRO: {
+          ...stored('2026-10-10'),
+          expiresAt: null,
+        },
+      },
+      TODAY,
+      [
+        {
+          code: 'OTRO',
+          label: 'Otro documento',
+          required: false,
+          requiresExpiry: false,
+        },
+      ],
+    );
+    expect(views[0]).toMatchObject({
+      type: 'OTRO',
+      label: 'Otro documento',
+      required: false,
+      requiresExpiry: false,
+      status: 'VIGENTE',
+      hasFile: true,
+      expiresAt: null,
+      daysRemaining: null,
+    });
+  });
 });
 
 describe('parseStoredVehicleDocuments', () => {
-  it('drops unknown keys and malformed entries', () => {
+  it('keeps valid documents of any catalog code and drops malformed entries', () => {
     expect(
       parseStoredVehicleDocuments({
         SOAT: stored('2026-10-10'),
@@ -124,7 +178,10 @@ describe('parseStoredVehicleDocuments', () => {
         TECNOMECANICA: { storagePath: 'x.pdf', expiresAt: 'mañana' },
         POLIZA_AMBIENTAL: 'nope',
       }),
-    ).toEqual({ SOAT: stored('2026-10-10') });
+    ).toEqual({
+      SOAT: stored('2026-10-10'),
+      OTRO: stored('2026-10-10'),
+    });
     expect(parseStoredVehicleDocuments(null)).toEqual({});
     expect(parseStoredVehicleDocuments([])).toEqual({});
   });

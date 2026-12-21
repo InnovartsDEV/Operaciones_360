@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { DEFAULT_DRIVER_APP_CHECKLIST } from '@repo/shared';
 import type {
     DriverDisposal,
+    DriverProfile,
     DriverRouteDeparture,
     DriverRouteDetail,
     DriverRouteSummary,
@@ -24,6 +26,9 @@ export type RecordCollectionVariables = DriverActionBase & {
     serviceId: string;
     photos: File[];
     manifestNumber: string;
+    receivedByName: string;
+    receivedByDocument: string;
+    signature: File | null;
     discharges: { wasteTypeId: string; quantity: number; measurementUnitId: string }[];
 };
 
@@ -38,6 +43,7 @@ export type VehicleDepartureVariables = DriverActionBase & {
     vehicleId: string;
     lat: number | null;
     lng: number | null;
+    checklist: Record<string, boolean>;
 };
 
 export type ConfirmUnloadVariables = DriverActionBase & {
@@ -46,7 +52,11 @@ export type ConfirmUnloadVariables = DriverActionBase & {
     lng: number | null;
 };
 
-const FULL_CHECKLIST = { documents: true, maintenance: true, fuel: true, safetyKit: true } as const;
+function fullChecklistFor(queryClient: QueryClient): Record<string, boolean> {
+    const profile = queryClient.getQueryData<DriverProfile>(driverPortalKeys.profile());
+    const items = profile?.organization.driverApp?.checklist ?? DEFAULT_DRIVER_APP_CHECKLIST;
+    return Object.fromEntries(items.map((item) => [item.key, true]));
+}
 
 export const NEXT_SERVICE_STATUS: Partial<Record<ServiceStatus, ServiceStatus>> = {
     PROGRAMADO: 'CONFIRMADO',
@@ -177,7 +187,10 @@ export function registerDriverMutationDefaults(queryClient: QueryClient) {
                 () => {
                     const formData = new FormData();
                     variables.photos.forEach((photo) => formData.append('photos', photo));
-                    formData.append('manifestNumber', variables.manifestNumber);
+                    formData.append('manifestNumber', variables.manifestNumber ?? '');
+                    formData.append('receivedByName', variables.receivedByName ?? '');
+                    formData.append('receivedByDocument', variables.receivedByDocument ?? '');
+                    if (variables.signature) formData.append('signature', variables.signature);
                     formData.append('discharges', JSON.stringify(variables.discharges));
                     formData.append('occurredAt', variables.occurredAt);
                     return apiClient.postForm<DriverServiceDetail>(
@@ -195,8 +208,10 @@ export function registerDriverMutationDefaults(queryClient: QueryClient) {
             ),
         onMutate: async (variables: RecordCollectionVariables) => {
             await cancelDriverQueries();
+            const modules = queryClient.getQueryData<DriverProfile>(driverPortalKeys.profile())?.organization.modules;
+            const weighingEnabled = modules ? modules.includes('WEIGHING') : true;
             patchServices(queryClient, [variables.serviceId], () => ({
-                status: 'PENDIENTE_INGRESO',
+                status: weighingEnabled ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
                 completedAt: variables.occurredAt,
             }));
         },
@@ -253,7 +268,7 @@ export function registerDriverMutationDefaults(queryClient: QueryClient) {
                               departure: {
                                   departedAt: variables.occurredAt,
                                   source: 'RUTA_FIJA',
-                                  checklist: { ...FULL_CHECKLIST },
+                                  checklist: variables.input.checklist ?? fullChecklistFor(queryClient),
                               },
                           }
                         : status,
@@ -275,7 +290,7 @@ export function registerDriverMutationDefaults(queryClient: QueryClient) {
                     apiClient.post<DriverVehicleDepartureStatus>(
                         `/api/driver-portal/vehicle/${variables.vehicleId}/departure`,
                         {
-                            checklist: { ...FULL_CHECKLIST },
+                            checklist: variables.checklist,
                             occurredAt: variables.occurredAt,
                             ...(variables.lat !== null && variables.lng !== null
                                 ? { lat: variables.lat, lng: variables.lng }
@@ -299,7 +314,7 @@ export function registerDriverMutationDefaults(queryClient: QueryClient) {
                               departure: status.departure ?? {
                                   departedAt: variables.occurredAt,
                                   source: 'VEHICULO',
-                                  checklist: { ...FULL_CHECKLIST },
+                                  checklist: variables.checklist,
                               },
                           }
                         : status,

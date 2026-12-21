@@ -76,7 +76,7 @@ export function SystemSettingsPage() {
                 <TabsList variant="line">
                     {canManageSystem && <TabsTrigger value="security">Seguridad</TabsTrigger>}
                     {canManageSystem && (
-                        <TabsTrigger value="login">Personalización de login</TabsTrigger>
+                        <TabsTrigger value="login">Personalización de inicio de sesión</TabsTrigger>
                     )}
                     {canManageAppearance && (
                         <TabsTrigger value="appearance">Apariencia de la organización</TabsTrigger>
@@ -120,7 +120,7 @@ export function SystemSettingsPage() {
                         <p className="text-xs text-muted-foreground">
                             Solo los administradores de la organización pueden modificar la apariencia.
                             {isSuperAdmin &&
-                                ' Como superadmin, ya cuentas con rol admin en la organización activa.'}
+                                ' Como superadministrador, ya cuentas con rol de administrador en la organización activa.'}
                         </p>
                     </TabsContent>
                 )}

@@ -17,6 +17,7 @@ import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, PackageCheck, S
 import { apiClient } from '../lib/api-client';
 import { formatDateOnly } from '../lib/date-only';
 import { formatWeighingTime, formatWeightKg, tripUsesTare, weighingKeys } from '../lib/weighing';
+import { useTicketNumberFormatter } from '../lib/ticket-number';
 import { DisposalTripStatusBadge, UnloadPendingBadge } from './disposal-trip-status-badge';
 import { ParkEntryTypeBadge, ParkEntryTypeBadges } from './park-entry-type-badge';
 import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
@@ -164,6 +165,7 @@ function UpcomingList({ services }: { services: PlateUpcomingService[] }) {
 }
 
 function HistoryRows({ items }: { items: PlateHistoryItem[] }) {
+    const formatTicket = useTicketNumberFormatter();
     if (items.length === 0) {
         return <p className="text-sm text-muted-foreground">Sin pesajes registrados.</p>;
     }
@@ -175,7 +177,7 @@ function HistoryRows({ items }: { items: PlateHistoryItem[] }) {
                         <span className="font-medium">{formatDateOnly(item.serviceDate)}</span>
                         <span className="text-muted-foreground">Viaje {item.tripNumber}</span>
                         {item.ticketNumber !== null && (
-                            <span className="text-muted-foreground">Tiquete {item.ticketNumber}</span>
+                            <span className="text-muted-foreground">Tiquete {formatTicket(item.ticketNumber)}</span>
                         )}
                         <ParkEntryTypeBadges types={item.parkEntryTypes} emptyLabel={null} />
                         <span className="tabular-nums text-muted-foreground">
@@ -304,6 +306,7 @@ function LookupResult({
         clientDeliveries,
         deliveryWindow,
     } = result;
+    const formatTicket = useTicketNumberFormatter();
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const effectiveId =
         pendingServices.length === 1
@@ -474,7 +477,7 @@ function LookupResult({
                         <span className="text-muted-foreground">
                             {formatDateOnly(lastWeighing.serviceDate)}
                             {lastWeighing.exitAt && ` ${formatWeighingTime(lastWeighing.exitAt)}`}
-                            {lastWeighing.ticketNumber !== null && ` · Tiquete ${lastWeighing.ticketNumber}`}
+                            {lastWeighing.ticketNumber !== null && ` · Tiquete ${formatTicket(lastWeighing.ticketNumber)}`}
                         </span>
                     </p>
                 ) : (

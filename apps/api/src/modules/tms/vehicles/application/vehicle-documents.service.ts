@@ -8,15 +8,10 @@ import {
 } from '@nestjs/common';
 import type {
   DriverVehicle,
-  VehicleDocumentType,
   VehicleDocumentUploader,
   VehicleDocumentView,
 } from '@repo/shared';
-import {
-  VEHICLE_DOCUMENT_LABELS,
-  isVehicleDocumentType,
-  uploadVehicleDocumentSchema,
-} from '@repo/shared';
+import { uploadVehicleDocumentSchema } from '@repo/shared';
 import {
   ALLOWED_DOCUMENT_MIME_TYPES,
   FileStorageService,
@@ -32,6 +27,10 @@ import {
   toVehicleDocumentViews,
   type StoredVehicleDocument,
 } from '../domain/vehicle-documents';
+import {
+  VehicleDocumentCatalogService,
+  type VehicleDocumentCatalogItem,
+} from './vehicle-document-catalog.service';
 
 export type VehicleResponse = Omit<Vehicle, 'documents'> & {
   documents: VehicleDocumentView[];
@@ -61,22 +60,53 @@ export class VehicleDocumentsService {
     @Inject(VEHICLE_REPOSITORY)
     private readonly vehicleRepository: VehicleRepositoryPort,
     private readonly fileStorage: FileStorageService,
+    private readonly catalog: VehicleDocumentCatalogService,
   ) {}
 
-  toViews(vehicle: Vehicle, now: Date = new Date()): VehicleDocumentView[] {
-    return toVehicleDocumentViews(vehicle.documents, bogotaCalendarDate(now));
+  async toViews(
+    vehicle: Vehicle,
+    now: Date = new Date(),
+    catalog?: VehicleDocumentCatalogItem[],
+  ): Promise<VehicleDocumentView[]> {
+    const items =
+      catalog ?? (await this.catalog.findActive(vehicle.organizationId));
+    return toVehicleDocumentViews(
+      vehicle.documents,
+      bogotaCalendarDate(now),
+      items,
+    );
   }
 
-  toResponse(vehicle: Vehicle, now: Date = new Date()): VehicleResponse {
-    return { ...vehicle, documents: this.toViews(vehicle, now) };
+  async toResponse(
+    vehicle: Vehicle,
+    now: Date = new Date(),
+    catalog?: VehicleDocumentCatalogItem[],
+  ): Promise<VehicleResponse> {
+    return { ...vehicle, documents: await this.toViews(vehicle, now, catalog) };
   }
 
-  toDriverVehicle(vehicle: Vehicle, now: Date = new Date()): DriverVehicle {
+  async toResponses(
+    vehicles: Vehicle[],
+    now: Date = new Date(),
+  ): Promise<VehicleResponse[]> {
+    if (vehicles.length === 0) return [];
+    const catalog = await this.catalog.findActive(vehicles[0].organizationId);
+    const today = bogotaCalendarDate(now);
+    return vehicles.map((vehicle) => ({
+      ...vehicle,
+      documents: toVehicleDocumentViews(vehicle.documents, today, catalog),
+    }));
+  }
+
+  async toDriverVehicle(
+    vehicle: Vehicle,
+    now: Date = new Date(),
+  ): Promise<DriverVehicle> {
     return {
       id: vehicle.id,
       plate: vehicleLabel(vehicle),
       name: vehicle.name,
-      documents: this.toViews(vehicle, now),
+      documents: await this.toViews(vehicle, now),
     };
   }
 
@@ -93,7 +123,6 @@ export class VehicleDocumentsService {
     let previous: StoredVehicleDocument | null;
     let vehicle: Vehicle;
     try {
-      const type = this.parseType(input.type);
       if (!file) {
         throw new BadRequestException(
           'Debes adjuntar el archivo del documento.',
@@ -104,21 +133,29 @@ export class VehicleDocumentsService {
           'El documento debe ser un archivo PDF, JPG o PNG.',
         );
       }
-      const parsed = uploadVehicleDocumentSchema.safeParse({
-        expiresAt: input.expiresAt,
-      });
-      if (!parsed.success) {
-        throw new BadRequestException(parsed.error.issues[0].message);
+      const entry = await this.findCatalogEntry(
+        input.organizationId,
+        input.type,
+        true,
+      );
+      if (!entry) {
+        throw new BadRequestException(
+          'Tipo de documento de vehículo no válido.',
+        );
       }
+      const expiresAt = this.parseExpiresAt(
+        input.expiresAt,
+        entry.requiresExpiry,
+      );
       await this.findOwned(input.vehicleId, input.organizationId);
       const change = await this.vehicleRepository.setDocument(
         input.vehicleId,
-        type,
+        entry.code,
         {
           storagePath: file.filename,
           fileName: safeFileName(file.originalname),
           mimeType: file.mimetype,
-          expiresAt: parsed.data.expiresAt,
+          expiresAt,
           uploadedAt: new Date().toISOString(),
           uploadedBy: input.uploadedBy,
           uploadedByUserId: input.userId,
@@ -142,12 +179,18 @@ export class VehicleDocumentsService {
     organizationId: string,
     rawType: string,
   ): Promise<Vehicle> {
-    const type = this.parseType(rawType);
+    const entry = await this.findCatalogEntry(organizationId, rawType, false);
+    if (!entry) {
+      throw new BadRequestException('Tipo de documento de vehículo no válido.');
+    }
     const owned = await this.findOwned(vehicleId, organizationId);
-    if (!owned.documents[type]) {
+    if (!owned.documents[entry.code]) {
       throw new NotFoundException('Documento no encontrado.');
     }
-    const change = await this.vehicleRepository.removeDocument(vehicleId, type);
+    const change = await this.vehicleRepository.removeDocument(
+      vehicleId,
+      entry.code,
+    );
     if (!change) throw new NotFoundException(VEHICLE_NOT_FOUND_MESSAGE);
     if (change.previous) {
       await this.deleteStoredFile(change.previous.storagePath);
@@ -160,27 +203,69 @@ export class VehicleDocumentsService {
     organizationId: string,
     rawType: string,
   ): Promise<VehicleDocumentFile> {
-    const type = this.parseType(rawType);
+    const entry = await this.findCatalogEntry(organizationId, rawType, false);
+    if (!entry) {
+      throw new BadRequestException('Tipo de documento de vehículo no válido.');
+    }
     const vehicle = await this.findOwned(vehicleId, organizationId);
-    return this.fileOf(vehicle, type);
+    return this.fileOfEntry(vehicle, entry);
   }
 
-  fileOf(vehicle: Vehicle, rawType: string): VehicleDocumentFile {
-    const type = this.parseType(rawType);
-    const stored = vehicle.documents[type];
+  async fileOf(
+    vehicle: Vehicle,
+    rawType: string,
+  ): Promise<VehicleDocumentFile> {
+    const entry = await this.findCatalogEntry(
+      vehicle.organizationId,
+      rawType,
+      false,
+    );
+    if (!entry) {
+      throw new BadRequestException('Tipo de documento de vehículo no válido.');
+    }
+    return this.fileOfEntry(vehicle, entry);
+  }
+
+  private fileOfEntry(
+    vehicle: Vehicle,
+    entry: VehicleDocumentCatalogItem,
+  ): VehicleDocumentFile {
+    const stored = vehicle.documents[entry.code];
     if (!stored) throw new NotFoundException('Documento no encontrado.');
     return {
       absolutePath: this.fileStorage.resolvePath(stored.storagePath),
       mimeType: stored.mimeType,
-      fileName: stored.fileName || VEHICLE_DOCUMENT_LABELS[type],
+      fileName: stored.fileName || entry.label,
     };
   }
 
-  private parseType(raw: string): VehicleDocumentType {
-    if (!isVehicleDocumentType(raw)) {
-      throw new BadRequestException('Tipo de documento de vehículo no válido.');
+  private parseExpiresAt(raw: unknown, requiresExpiry: boolean): string | null {
+    const value = typeof raw === 'string' ? raw.trim() : raw;
+    if (value === undefined || value === null || value === '') {
+      if (requiresExpiry) {
+        throw new BadRequestException(
+          'La fecha de vencimiento es obligatoria.',
+        );
+      }
+      return null;
     }
-    return raw;
+    const parsed = uploadVehicleDocumentSchema.safeParse({ expiresAt: value });
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues[0].message);
+    }
+    return parsed.data.expiresAt;
+  }
+
+  private async findCatalogEntry(
+    organizationId: string,
+    rawType: string,
+    activeOnly: boolean,
+  ): Promise<VehicleDocumentCatalogItem | null> {
+    const code = rawType.trim();
+    const entries = activeOnly
+      ? await this.catalog.findActive(organizationId)
+      : await this.catalog.findAll(organizationId);
+    return entries.find((entry) => entry.code === code) ?? null;
   }
 
   private async deleteStoredFile(storagePath: string): Promise<void> {

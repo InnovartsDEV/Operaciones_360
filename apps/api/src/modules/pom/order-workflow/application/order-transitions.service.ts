@@ -331,6 +331,20 @@ export class OrderTransitions {
       name: state.name,
       category: state.category,
       workflowVersionId: input.workflowVersionId,
+      stages: definition.states.map((candidate) => ({
+        code: candidate.code,
+        name: candidate.name,
+        clientName: candidate.clientName ?? null,
+        category: candidate.category,
+        color: candidate.color ?? null,
+      })),
+      offeredActions: [
+        ...new Set(
+          definition.transitions
+            .filter((transition) => transition.from === input.status)
+            .map((transition) => transition.action),
+        ),
+      ],
       requirements,
       actions,
     };

@@ -19,7 +19,10 @@ export interface RecordScheduledServiceResultInput {
   }[];
   recordedByUserId: string | null;
   manifestNumber?: string | null;
+  receivedByName?: string | null;
+  receivedByDocument?: string | null;
   photos?: { storagePath: string; mimeType: string }[];
+  signature?: { storagePath: string; mimeType: string } | null;
 }
 
 export interface ScheduledServiceResultRepositoryPort {

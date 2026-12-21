@@ -1,7 +1,8 @@
 import type { ScheduledServiceExecutionResult, ScheduledServiceSource, ScheduledServiceStatus } from './fixed-route';
 import type { OrganizationBranding } from './organization-branding';
+import type { OrganizationModuleCode } from '../lib/organization-modules';
 import type { DisposalTripStatus } from './disposal-trip';
-import type { DepartureChecklistKey } from '../const/vehicle-documents';
+import type { DriverAppSettings } from './organization-settings';
 
 export type DriverDailyKpis = {
     date: string;
@@ -24,7 +25,9 @@ export type DriverProfile = {
         id: string;
         name: string;
         logoUrl: string | null;
+        modules: OrganizationModuleCode[];
         wasteEnabled: boolean;
+        driverApp: DriverAppSettings;
         branding: OrganizationBranding;
     };
     route: { id: string; name: string | null } | null;
@@ -33,6 +36,7 @@ export type DriverProfile = {
 };
 
 export type DriverServiceOrigin = 'FIXED_ROUTE' | 'AD_HOC' | 'WASTE_REQUEST';
+export type DriverServiceKind = 'PICKUP' | 'DELIVERY';
 
 export type DriverServiceItem = {
     id: string;
@@ -42,6 +46,7 @@ export type DriverServiceItem = {
     status: ScheduledServiceStatus;
     sourceType: ScheduledServiceSource;
     origin: DriverServiceOrigin;
+    kind: DriverServiceKind;
     clientName: string | null;
     label: string | null;
     address: string | null;
@@ -135,7 +140,7 @@ export type DriverRouteVehicleDeparture = {
 export type DriverVehicleDeparture = {
     departedAt: string;
     source: VehicleDepartureSource;
-    checklist: Record<DepartureChecklistKey, boolean>;
+    checklist: Record<string, boolean>;
 };
 
 export type DriverVehicleDepartureStatus = {
@@ -204,6 +209,9 @@ export type DriverCollectionPhoto = {
 
 export type DriverServiceCollection = {
     manifestNumber: string | null;
+    receivedByName: string | null;
+    receivedByDocument: string | null;
+    signature: DriverCollectionPhoto | null;
     photos: DriverCollectionPhoto[];
     discharges: DriverCollectionDischarge[];
 };

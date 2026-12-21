@@ -4,6 +4,7 @@ import { NET_WEIGHT_METHOD_LABEL, PARK_ENTRY_TYPE_LABEL, type ClientPortalWeighi
 import { AlertCircle, ArrowRight, ChevronLeft, Download, Info, SearchX } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { portalDateTime, portalWeight } from '../../../../lib/portal';
+import { usePortalTicketNumberFormatter } from '../../../../lib/ticket-number';
 import { portalWeighingPhotoUrl } from '../../../../lib/collection-evidence';
 import { portalWeighingTicketUrl } from '../lib/portal-services';
 import { Row, Section } from '../components/PortalDetailParts';
@@ -36,6 +37,7 @@ export function PortalWeighingPage() {
             apiClient.get<ClientPortalWeighing>(`/api/customer-portal/weighings/${encodeURIComponent(tripId)}`),
         retry: (failureCount, err) => (err as ApiError).statusCode !== 404 && failureCount < 2,
     });
+    const formatTicket = usePortalTicketNumberFormatter(weighing?.organizationId);
 
     if (error) {
         if ((error as ApiError).statusCode === 404) return <WeighingNotFound />;
@@ -79,7 +81,7 @@ export function PortalWeighingPage() {
                     <div className="flex flex-wrap items-center gap-2">
                         <h1 className="text-xl font-semibold tracking-tight">
                             {weighing.ticketNumber !== null
-                                ? `No. ${weighing.ticketNumber.toLocaleString('es-CO')}`
+                                ? `No. ${formatTicket(weighing.ticketNumber)}`
                                 : 'Sin número'}
                         </h1>
                         <Badge variant={finalized ? 'default' : 'secondary'}>{STATUS_LABEL[weighing.status]}</Badge>

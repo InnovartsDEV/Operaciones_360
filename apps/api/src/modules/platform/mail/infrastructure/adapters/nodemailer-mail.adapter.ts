@@ -1108,6 +1108,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       to,
       details,
     });
+    const wasteEnabled = details.wasteEnabled !== false;
     const cta = { label: 'Ver reporte', url: details.portalUrl };
     const recordedAt = collectionDateTime.format(new Date(details.recordedAt));
     const greeting = details.clientName
@@ -1120,20 +1121,39 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     }));
     const cell =
       'padding:6px 8px;border-bottom:1px solid #e4e4e7;text-align:left';
+    const productLabel = wasteEnabled ? 'Tipo de residuo' : 'Producto';
     const tableHtml = rows.length
-      ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="${cell}">Tipo de residuo</th><th style="${cell}">Celda de disposición</th><th style="${cell};text-align:right">Cantidad</th></tr></thead><tbody>${rows
+      ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="${cell}">${productLabel}</th>${wasteEnabled ? `<th style="${cell}">Celda de disposición</th>` : ''}<th style="${cell};text-align:right">Cantidad</th></tr></thead><tbody>${rows
           .map(
             (row) =>
-              `<tr><td style="${cell}">${escapeHtml(row.wasteTypeName)}</td><td style="${cell}">${escapeHtml(row.disposalCellName)}</td><td style="${cell};text-align:right;white-space:nowrap">${escapeHtml(row.quantity)}</td></tr>`,
+              `<tr><td style="${cell}">${escapeHtml(row.wasteTypeName)}</td>${wasteEnabled ? `<td style="${cell}">${escapeHtml(row.disposalCellName)}</td>` : ''}<td style="${cell};text-align:right;white-space:nowrap">${escapeHtml(row.quantity)}</td></tr>`,
           )
           .join('')}</tbody></table>`
       : '';
-    const bodyHtml = `<p>${escapeHtml(greeting)} Registramos la recolección de tu servicio.</p>
+    const intro = wasteEnabled
+      ? 'Registramos la recolección de tu servicio.'
+      : 'Registramos la prestación de tu servicio.';
+    const dateLabel = wasteEnabled
+      ? 'Fecha y hora de recolección'
+      : 'Fecha y hora del servicio';
+    const documentLabel =
+      details.documentLabel === undefined
+        ? 'Número de manifiesto'
+        : details.documentLabel;
+    const documentHtml =
+      documentLabel === null
+        ? ''
+        : `<li>${escapeHtml(documentLabel)}: ${escapeHtml(details.manifestNumber ?? 'N/A')}</li>`;
+    const documentText =
+      documentLabel === null
+        ? []
+        : [`${documentLabel}: ${details.manifestNumber ?? 'N/A'}`];
+    const bodyHtml = `<p>${escapeHtml(greeting)} ${escapeHtml(intro)}</p>
        <ul>
          <li>Número de servicio: ${escapeHtml(details.serviceNumber ?? 'N/A')}</li>
          ${details.folio ? `<li>Solicitud: ${escapeHtml(details.folio)}</li>` : ''}
-         <li>Fecha y hora de recolección: ${escapeHtml(recordedAt)}</li>
-         <li>Número de manifiesto: ${escapeHtml(details.manifestNumber ?? 'N/A')}</li>
+         <li>${escapeHtml(dateLabel)}: ${escapeHtml(recordedAt)}</li>
+         ${documentHtml}
        </ul>
        ${tableHtml}
        <p>Consulta el reporte completo y las evidencias fotográficas en tu portal de cliente.</p>`;
@@ -1150,14 +1170,15 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       renderEmailText({
         title,
         lines: [
-          `${greeting} Registramos la recolección de tu servicio.`,
+          `${greeting} ${intro}`,
           `Número de servicio: ${details.serviceNumber ?? 'N/A'}`,
           ...(details.folio ? [`Solicitud: ${details.folio}`] : []),
-          `Fecha y hora de recolección: ${recordedAt}`,
-          `Número de manifiesto: ${details.manifestNumber ?? 'N/A'}`,
-          ...rows.map(
-            (row) =>
-              `${row.wasteTypeName} · Celda de disposición: ${row.disposalCellName} · ${row.quantity}`,
+          `${dateLabel}: ${recordedAt}`,
+          ...documentText,
+          ...rows.map((row) =>
+            wasteEnabled
+              ? `${row.wasteTypeName} · Celda de disposición: ${row.disposalCellName} · ${row.quantity}`
+              : `${row.wasteTypeName} · ${row.quantity}`,
           ),
           'Consulta el reporte completo en tu portal de cliente:',
         ],

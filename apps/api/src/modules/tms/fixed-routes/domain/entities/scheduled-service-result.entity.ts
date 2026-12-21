@@ -25,9 +25,12 @@ export interface ScheduledServiceResult {
   executionResult: ScheduledServiceExecutionResult;
   servicesAttendedCount: number;
   manifestNumber: string | null;
+  receivedByName: string | null;
+  receivedByDocument: string | null;
   recordedAt: Date;
   recordedByMemberId: string | null;
   createdAt: Date;
   discharges: ScheduledServiceDischarge[];
   photos: ScheduledServiceResultPhoto[];
+  signature: ScheduledServiceResultPhoto | null;
 }

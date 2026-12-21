@@ -1,19 +1,21 @@
-import { DEPARTURE_CHECKLIST_KEYS } from '@repo/shared';
+import type { DriverAppChecklistItem } from '@repo/shared';
 
-export type DepartureChecklistKey = (typeof DEPARTURE_CHECKLIST_KEYS)[number];
-export type DepartureChecklistValue = Record<DepartureChecklistKey, boolean>;
+export type DepartureChecklistValue = Record<string, boolean>;
 
-export const EMPTY_DEPARTURE_CHECKLIST = Object.fromEntries(
-    DEPARTURE_CHECKLIST_KEYS.map((key) => [key, false]),
-) as DepartureChecklistValue;
+export function emptyDepartureChecklist(items: readonly DriverAppChecklistItem[]): DepartureChecklistValue {
+    return Object.fromEntries(items.map((item) => [item.key, false]));
+}
 
-export const FULL_DEPARTURE_CHECKLIST = Object.fromEntries(
-    DEPARTURE_CHECKLIST_KEYS.map((key) => [key, true]),
-) as DepartureChecklistValue;
+export function fullDepartureChecklist(items: readonly DriverAppChecklistItem[]): DepartureChecklistValue {
+    return Object.fromEntries(items.map((item) => [item.key, true]));
+}
 
 export const CHECKED_ROW_CLASS = 'border-green-300 bg-green-50 dark:border-green-900 dark:bg-green-950/60';
 export const CHECKED_BOX_CLASS = 'data-checked:border-green-600 data-checked:bg-green-600 dark:data-checked:bg-green-600';
 
-export function isDepartureChecklistComplete(value: DepartureChecklistValue) {
-    return DEPARTURE_CHECKLIST_KEYS.every((key) => value[key]);
+export function isDepartureChecklistComplete(
+    value: DepartureChecklistValue,
+    items: readonly DriverAppChecklistItem[],
+) {
+    return items.length > 0 && items.every((item) => value[item.key] === true);
 }

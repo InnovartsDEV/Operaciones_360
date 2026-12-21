@@ -14,6 +14,7 @@ import { CollectionEvidenceService } from './application/collection-evidence.ser
 import { ScheduledServicesService } from './application/scheduled-services.service';
 import { UpcomingServiceAlertsService } from './application/upcoming-service-alerts.service';
 import { ScheduledServicesController } from './infrastructure/http/scheduled-services.controller';
+import { ScheduleEvidenceController } from './infrastructure/http/schedule-evidence.controller';
 
 @Module({
   imports: [
@@ -25,7 +26,7 @@ import { ScheduledServicesController } from './infrastructure/http/scheduled-ser
     WeighingSettingsModule,
     FileStorageModule,
   ],
-  controllers: [ScheduledServicesController],
+  controllers: [ScheduledServicesController, ScheduleEvidenceController],
   providers: [
     ScheduledServicesService,
     UpcomingServiceAlertsService,

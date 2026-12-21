@@ -8,10 +8,6 @@
       {
         "include": "modules/platform/mail/infrastructure/assets/*.png",
         "outDir": "dist/src"
-      },
-      {
-        "include": "modules/yms/disposal-trips/infrastructure/assets/*.png",
-        "outDir": "dist/src"
       }
     ]
   }

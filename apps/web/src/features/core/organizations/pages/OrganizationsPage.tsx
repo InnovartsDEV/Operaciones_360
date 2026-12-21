@@ -218,7 +218,7 @@ export function OrganizationsPage() {
             {organizationExtensions.dialogs}
 
             <ResponsiveDialog open={!!viewing} onOpenChange={(open) => !open && setViewing(null)}>
-                <ResponsiveDialogContent>
+                <ResponsiveDialogContent size="wide">
                     {viewing && <OrganizationConfigView organization={viewing} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

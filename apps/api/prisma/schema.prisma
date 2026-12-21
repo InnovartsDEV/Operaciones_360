@@ -159,6 +159,7 @@ model Organization {
   invitations Invitation[]
 
   modules          OrganizationModule[]
+  organizationSettings OrganizationSetting[]
   integrations     OrganizationIntegration[]
   sequenceCounters SequenceCounter[]
 
@@ -279,6 +280,26 @@ model OrganizationModule {
 
   @@unique([organizationId, module])
   @@map("organization_modules")
+}
+
+enum OrganizationSettingSection {
+  SEQUENCES
+  TICKET
+  DRIVER_APP
+}
+
+model OrganizationSetting {
+  id             String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String                   @map("organization_id") @db.Uuid
+  section        OrganizationSettingSection
+  config         Json                     @default("{}")
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, section])
+  @@map("organization_settings")
 }
 
 /// Consecutivos por organización (folios, números de servicio, tiquetes…).
@@ -1869,6 +1890,8 @@ model TripStopResult {
   executionResult       ScheduledServiceExecutionResult @map("execution_result")
   servicesAttendedCount Int                             @default(0) @map("services_attended_count")
   manifestNumber        String?                         @map("manifest_number")
+  receivedByName        String?                         @map("received_by_name")
+  receivedByDocument    String?                         @map("received_by_document")
 
   recordedAt         DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
   recordedByMemberId String?  @map("recorded_by_member_id")

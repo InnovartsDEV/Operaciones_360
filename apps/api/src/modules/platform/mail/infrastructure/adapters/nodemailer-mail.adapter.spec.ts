@@ -118,6 +118,81 @@ describe('NodemailerMailAdapter.sendAssignmentNotice waste types', () => {
   });
 });
 
+describe('NodemailerMailAdapter.sendCollectionRecordedEmail', () => {
+  const details = (wasteEnabled: boolean) => ({
+    clientName: 'Cliente de prueba',
+    serviceNumber: 'SV-1',
+    folio: 'SOL-00001',
+    recordedAt: '2026-12-17T15:00:00.000Z',
+    manifestNumber: 'MAN-1',
+    wasteEnabled,
+    discharges: [
+      {
+        wasteTypeName: 'Aceite',
+        disposalCellName: 'Celda 1',
+        quantity: 2,
+        unitName: 'kg',
+      },
+    ],
+    portalUrl: 'https://app.example.com/portal/1',
+  });
+
+  it('hides the disposal cell and uses Producto without WASTE', async () => {
+    const adapter = build();
+
+    await adapter.sendCollectionRecordedEmail('ana@x.co', details(false));
+
+    const mail = (sendMail.mock.calls as unknown[][])[0][0] as SentMail & {
+      subject?: string;
+    };
+    expect(mail.subject).toBe('Servicio realizado – Servicio SV-1');
+    expect(mail.html).toContain('Producto');
+    expect(mail.html).not.toContain('Tipo de residuo');
+    expect(mail.html).not.toContain('Celda de disposición');
+    expect(mail.text).not.toContain('Celda de disposición');
+    expect(mail.text).toContain('Aceite · 2 kg');
+  });
+
+  it('uses the configured document label and omits it when hidden', async () => {
+    const adapter = build();
+
+    await adapter.sendCollectionRecordedEmail('ana@x.co', {
+      ...details(true),
+      documentLabel: 'Número de remesa',
+    });
+
+    const mail = (sendMail.mock.calls as unknown[][])[0][0] as SentMail;
+    expect(mail.html).toContain('Número de remesa: MAN-1');
+    expect(mail.text).toContain('Número de remesa: MAN-1');
+
+    sendMail.mockClear();
+    await adapter.sendCollectionRecordedEmail('ana@x.co', {
+      ...details(true),
+      documentLabel: null,
+    });
+
+    const hidden = (sendMail.mock.calls as unknown[][])[0][0] as SentMail;
+    expect(hidden.html).not.toContain('Número de manifiesto');
+    expect(hidden.text).not.toContain('Número de manifiesto');
+  });
+
+  it('keeps Residuo and the disposal cell with WASTE', async () => {
+    const adapter = build();
+
+    await adapter.sendCollectionRecordedEmail('ana@x.co', details(true));
+
+    const mail = (sendMail.mock.calls as unknown[][])[0][0] as SentMail & {
+      subject?: string;
+    };
+    expect(mail.subject).toBe('Recolección realizada – Servicio SV-1');
+    expect(mail.html).toContain('Tipo de residuo');
+    expect(mail.html).toContain('Celda de disposición');
+    expect(mail.text).toContain(
+      'Aceite · Celda de disposición: Celda 1 · 2 kg',
+    );
+  });
+});
+
 describe('NodemailerMailAdapter.sendWorkflowNotice', () => {
   it('usa el HTML personalizado sanitizado cuando viene la plantilla', async () => {
     const adapter = build();

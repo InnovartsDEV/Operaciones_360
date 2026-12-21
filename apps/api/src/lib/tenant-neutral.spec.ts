@@ -3,7 +3,7 @@ import {
   clientFleetPlateTakenMessage,
   deliveryProposalSentMessage,
   fleetOwnerQuerySchema,
-  parseWeighingSettings,
+  parseOrganizationSettings,
   resolveTicketHeader,
 } from '@repo/shared';
 
@@ -24,19 +24,17 @@ describe('tenant neutral texts and settings', () => {
   });
 
   it('uses the configured ticket header in order', () => {
-    const settings = parseWeighingSettings(
-      JSON.stringify({
-        ticketHeader: {
-          legalName: 'EMPRESA S.A.S.',
-          taxId: 'NIT 1',
-          facilityName: 'PLANTA',
-          address: 'Calle 1',
-          phone: 'Tel : 1',
-        },
-      }),
-    );
+    const settings = parseOrganizationSettings('TICKET', {
+      header: {
+        legalName: 'EMPRESA S.A.S.',
+        taxId: 'NIT 1',
+        facilityName: 'PLANTA',
+        address: 'Calle 1',
+        phone: 'Tel : 1',
+      },
+    });
     expect(
-      resolveTicketHeader(settings.ticketHeader, { name: 'x', nit: '2' }),
+      resolveTicketHeader(settings.header, { name: 'x', nit: '2' }),
     ).toEqual({
       titleLines: ['EMPRESA S.A.S.', 'NIT 1', 'PLANTA'],
       detailLines: ['Calle 1', 'Tel : 1'],

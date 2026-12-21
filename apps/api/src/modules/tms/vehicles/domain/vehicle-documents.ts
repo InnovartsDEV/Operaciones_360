@@ -1,15 +1,9 @@
 import type {
   VehicleDocumentStatus,
-  VehicleDocumentType,
   VehicleDocumentUploader,
   VehicleDocumentView,
 } from '@repo/shared';
-import {
-  VEHICLE_DOCUMENT_ALERT_DAYS,
-  VEHICLE_DOCUMENT_LABELS,
-  VEHICLE_DOCUMENT_TYPE_VALUES,
-  isVehicleDocumentType,
-} from '@repo/shared';
+import { VEHICLE_DOCUMENT_ALERT_DAYS } from '@repo/shared';
 import { getBogotaDateParts } from '../../../../common/date/bogota-date';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,15 +13,20 @@ export interface StoredVehicleDocument {
   storagePath: string;
   fileName: string;
   mimeType: string;
-  expiresAt: string;
+  expiresAt: string | null;
   uploadedAt: string;
   uploadedBy: VehicleDocumentUploader;
   uploadedByUserId: string | null;
 }
 
-export type StoredVehicleDocuments = Partial<
-  Record<VehicleDocumentType, StoredVehicleDocument>
->;
+export type StoredVehicleDocuments = Record<string, StoredVehicleDocument>;
+
+export interface VehicleDocumentDefinition {
+  code: string;
+  label: string;
+  required: boolean;
+  requiresExpiry: boolean;
+}
 
 export function bogotaCalendarDate(now: Date): Date {
   const { year, month, day } = getBogotaDateParts(now);
@@ -49,19 +48,22 @@ function parseStoredDocument(raw: unknown): StoredVehicleDocument | null {
     uploadedBy,
     uploadedByUserId,
   } = raw;
-  if (
-    typeof storagePath !== 'string' ||
-    typeof expiresAt !== 'string' ||
-    !ISO_DATE.test(expiresAt)
-  ) {
+  if (typeof storagePath !== 'string' || !storagePath) {
     return null;
+  }
+  let parsedExpiry: string | null = null;
+  if (expiresAt !== undefined && expiresAt !== null && expiresAt !== '') {
+    if (typeof expiresAt !== 'string' || !ISO_DATE.test(expiresAt)) {
+      return null;
+    }
+    parsedExpiry = expiresAt;
   }
   return {
     storagePath,
     fileName: typeof fileName === 'string' ? fileName : storagePath,
     mimeType:
       typeof mimeType === 'string' ? mimeType : 'application/octet-stream',
-    expiresAt,
+    expiresAt: parsedExpiry,
     uploadedAt: typeof uploadedAt === 'string' ? uploadedAt : '',
     uploadedBy: uploadedBy === 'DRIVER' ? 'DRIVER' : 'STAFF',
     uploadedByUserId:
@@ -75,7 +77,7 @@ export function parseStoredVehicleDocuments(
   if (!isRecord(raw)) return {};
   const documents: StoredVehicleDocuments = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (!isVehicleDocumentType(key)) continue;
+    if (!key) continue;
     const parsed = parseStoredDocument(value);
     if (parsed) documents[key] = parsed;
   }
@@ -95,8 +97,16 @@ export function computeVehicleDocumentStatus(
   expiresAt: string | null,
   hasFile: boolean,
   today: Date,
+  requiresExpiry = true,
 ): { status: VehicleDocumentStatus; daysRemaining: number | null } {
-  if (!hasFile || !expiresAt || !ISO_DATE.test(expiresAt)) {
+  if (!hasFile) {
+    return { status: 'SIN_DOCUMENTO', daysRemaining: null };
+  }
+  if (!expiresAt) {
+    if (!requiresExpiry) return { status: 'VIGENTE', daysRemaining: null };
+    return { status: 'SIN_DOCUMENTO', daysRemaining: null };
+  }
+  if (!ISO_DATE.test(expiresAt)) {
     return { status: 'SIN_DOCUMENTO', daysRemaining: null };
   }
   const daysRemaining = daysUntil(expiresAt, today);
@@ -110,17 +120,21 @@ export function computeVehicleDocumentStatus(
 export function toVehicleDocumentViews(
   documents: StoredVehicleDocuments,
   today: Date,
+  catalog: readonly VehicleDocumentDefinition[],
 ): VehicleDocumentView[] {
-  return VEHICLE_DOCUMENT_TYPE_VALUES.map((type) => {
-    const stored = documents[type];
+  return catalog.map((item) => {
+    const stored = documents[item.code];
     const { status, daysRemaining } = computeVehicleDocumentStatus(
       stored?.expiresAt ?? null,
       !!stored,
       today,
+      item.requiresExpiry,
     );
     return {
-      type,
-      label: VEHICLE_DOCUMENT_LABELS[type],
+      type: item.code,
+      label: item.label,
+      required: item.required,
+      requiresExpiry: item.requiresExpiry,
       status,
       hasFile: !!stored,
       fileName: stored?.fileName ?? null,

@@ -100,6 +100,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/members", label: "Miembros", icon: UserCircle, resource: "member" },
       { to: "/roles", label: "Roles", icon: ShieldCheck, resource: "role", action: "read" },
+      { to: "/organization-settings", label: "Ajustes de la empresa", icon: SlidersHorizontal, resource: "organizationSettings" },
       { to: "/reports", label: "Reportes", icon: BarChart3, resource: "reports" },
       { to: "/audit-log", label: "Auditoría", icon: History, resource: "auditLog" },
       { to: "/notifications", label: "Correos enviados", icon: Mail, resource: "notification" },

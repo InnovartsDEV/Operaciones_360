@@ -8,12 +8,23 @@ import { MapAutoResize } from './MapAutoResize';
 
 const ROUTE_COLOR = '#055114';
 
-export function DriverRouteMap({ route, className = 'h-72' }: { route: DriverRouteDetail; className?: string }) {
+export function DriverRouteMap({
+    route,
+    className = 'h-72',
+    showDisposalSite = true,
+}: {
+    route: DriverRouteDetail;
+    className?: string;
+    showDisposalSite?: boolean;
+}) {
     const located = route.stops.filter(
         (stop): stop is typeof stop & { lat: number; lng: number } => stop.lat !== null && stop.lng !== null,
     );
     const disposalSite =
-        route.disposalSite && route.disposalSite.lat !== null && route.disposalSite.lng !== null
+        showDisposalSite &&
+        route.disposalSite &&
+        route.disposalSite.lat !== null &&
+        route.disposalSite.lng !== null
             ? { name: route.disposalSite.name, lat: route.disposalSite.lat, lng: route.disposalSite.lng }
             : null;
 

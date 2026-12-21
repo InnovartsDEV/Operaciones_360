@@ -26,6 +26,8 @@ import { RolesModule } from './modules/core/roles/roles.module';
 import { OrganizationsModule } from './modules/core/organizations/organizations.module';
 import { OrganizationBrandingModule } from './modules/core/organization-branding/organization-branding.module';
 import { OrganizationModulesModule } from './modules/core/organization-modules/organization-modules.module';
+import { TicketPreviewModule } from './modules/yms/disposal-trips/ticket-preview.module';
+import { OrganizationSettingsModule } from './modules/core/organization-settings/organization-settings.module';
 import { UsersModule } from './modules/core/users/users.module';
 import { ZonesModule } from './modules/core/zones/zones.module';
 import { DisposalSitesModule } from './modules/tms/disposal-sites/disposal-sites.module';
@@ -98,6 +100,8 @@ import { OrganizationScopeInterceptor } from './common/organization-scope/organi
     OrganizationsModule,
     OrganizationBrandingModule,
     OrganizationModulesModule,
+    OrganizationSettingsModule,
+    TicketPreviewModule,
     UsersModule,
     ZonesModule,
     DisposalSitesModule,

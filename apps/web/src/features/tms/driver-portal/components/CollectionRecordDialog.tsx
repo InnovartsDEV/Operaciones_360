@@ -1,7 +1,13 @@
 import { memo, useCallback, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CLIENT_WITHOUT_WASTE_TYPES_MESSAGE, DRIVER_COLLECTION_PHOTO_MIN_COUNT } from '@repo/shared';
-import type { DriverMeasurementUnit, DriverServiceItem, DriverWasteType } from '@repo/shared';
+import {
+    CLIENT_WITHOUT_WASTE_TYPES_MESSAGE,
+    LEGACY_DRIVER_APP_SETTINGS,
+    type DriverAppSettings,
+    type DriverMeasurementUnit,
+    type DriverServiceItem,
+    type DriverWasteType,
+} from '@repo/shared';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import {
     driverMeasurementUnitsQueryOptions,
@@ -9,6 +15,7 @@ import {
     driverWasteTypesQueryOptions,
     useRecordCollection,
 } from '../lib/driver-portal';
+import { useDriverTerms } from '../lib/driver-terms';
 import type { ApiError } from '../../../../lib/api-client';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
@@ -18,13 +25,24 @@ import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { EvidenceUploader } from './EvidenceUploader';
+import { SignaturePad } from './SignaturePad';
 import { WasteTypeCombobox } from '../../items/components/WasteTypeCombobox';
+import { Skeleton } from '../../../../components/ui/skeleton';
 
 type DischargeRow = { wasteTypeId: string; quantity: string; measurementUnitId: string };
 
 const EMPTY_ROW: DischargeRow = { wasteTypeId: '', quantity: '', measurementUnitId: '' };
 const NO_WASTE_TYPES: DriverWasteType[] = [];
 const NO_UNITS: DriverMeasurementUnit[] = [];
+
+function RequiredMark() {
+    return (
+        <span className="text-destructive" aria-hidden="true">
+            {' '}
+            *
+        </span>
+    );
+}
 
 export function CollectionRecordDialog({
     service,
@@ -33,10 +51,26 @@ export function CollectionRecordDialog({
     service: DriverServiceItem | null;
     onOpenChange: (open: boolean) => void;
 }) {
+    const { data: profile, isPending } = useQuery(driverProfileQueryOptions());
+    const settings = profile?.organization.driverApp ?? (isPending ? null : LEGACY_DRIVER_APP_SETTINGS);
+
     return (
         <ResponsiveDialog open={!!service} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent className="sm:max-w-[40rem]">
-                {service && <CollectionRecordForm service={service} onDone={() => onOpenChange(false)} />}
+                {service && settings && (
+                    <CollectionRecordForm
+                        service={service}
+                        settings={settings}
+                        onDone={() => onOpenChange(false)}
+                    />
+                )}
+                {service && isPending && !settings && (
+                    <div className="flex flex-col gap-3 p-1">
+                        <Skeleton className="h-8 w-1/2" />
+                        <Skeleton className="h-24 w-full" />
+                        <Skeleton className="h-32 w-full" />
+                    </div>
+                )}
             </ResponsiveDialogContent>
         </ResponsiveDialog>
     );
@@ -144,30 +178,61 @@ const DischargeRowFields = memo(function DischargeRowFields({
     );
 });
 
-function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem; onDone: () => void }) {
-    const wasteEnabled = useQuery(driverProfileQueryOptions()).data?.organization.wasteEnabled ?? true;
+function CollectionRecordForm({
+    service,
+    settings,
+    onDone,
+}: {
+    service: DriverServiceItem;
+    settings: DriverAppSettings;
+    onDone: () => void;
+}) {
+    const terms = useDriverTerms();
+    const wasteEnabled = terms.wasteEnabled;
+    const proof = settings.proofOfDelivery;
     const [manifestNumber, setManifestNumber] = useState('');
+    const [receivedByName, setReceivedByName] = useState('');
+    const [receivedByDocument, setReceivedByDocument] = useState('');
+    const [signature, setSignature] = useState<File | null>(null);
     const [photos, setPhotos] = useState<File[]>([]);
-    const [discharges, setDischarges] = useState<DischargeRow[]>(() =>
-        service.wasteTypes.length > 0
-            ? service.wasteTypes.map((type) => ({ ...EMPTY_ROW, wasteTypeId: type.id }))
-            : [EMPTY_ROW],
-    );
+    const [discharges, setDischarges] = useState<DischargeRow[]>(() => {
+        if (settings.items === 'hidden') return [];
+        if (service.wasteTypes.length > 0) {
+            return service.wasteTypes.map((type) => ({ ...EMPTY_ROW, wasteTypeId: type.id }));
+        }
+        return settings.items === 'required' ? [EMPTY_ROW] : [];
+    });
     const wasteTypes = useQuery(driverWasteTypesQueryOptions(service.id));
     const measurementUnits = useQuery(driverMeasurementUnitsQueryOptions());
-    const record = useRecordCollection();
+    const record = useRecordCollection(terms);
 
     const units = measurementUnits.data ?? NO_UNITS;
     const defaultUnitId = units.length === 1 ? units[0].id : '';
     const hasNoUnits = measurementUnits.isSuccess && units.length === 0;
     const unitOf = (row: DischargeRow) => row.measurementUnitId || defaultUnitId;
-    const isComplete = (row: DischargeRow) => !!row.wasteTypeId && Number(row.quantity) > 0 && !!unitOf(row);
+    const isComplete = (row: DischargeRow) =>
+        !!row.wasteTypeId && Number(row.quantity) > 0 && !!unitOf(row);
+
+    const documentRequired = settings.document.mode === 'required';
+    const itemsHidden = settings.items === 'hidden';
+    const itemsRequired = settings.items === 'required';
+    const itemsOptional = settings.items === 'optional';
+    const itemsOk = itemsHidden
+        ? true
+        : itemsOptional
+          ? discharges.length === 0 || discharges.every(isComplete)
+          : discharges.length > 0 && discharges.every(isComplete);
+    const proofNameRequired = proof.enabled && proof.name === 'required';
+    const proofDocumentRequired = proof.enabled && proof.document === 'required';
+    const proofSignatureRequired = proof.enabled && proof.signature === 'required';
 
     const canSubmit =
-        discharges.length > 0 &&
-        discharges.every(isComplete) &&
-        manifestNumber.trim().length > 0 &&
-        photos.length >= DRIVER_COLLECTION_PHOTO_MIN_COUNT;
+        itemsOk &&
+        photos.length >= settings.photos.min &&
+        (!documentRequired || manifestNumber.trim().length > 0) &&
+        (!proofNameRequired || receivedByName.trim().length > 0) &&
+        (!proofDocumentRequired || receivedByDocument.trim().length > 0) &&
+        (!proofSignatureRequired || signature !== null);
 
     const updateRow = useCallback((index: number, patch: Partial<DischargeRow>) => {
         setDischarges((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -185,12 +250,18 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                 serviceId: service.id,
                 serviceName: service.clientName ?? service.label ?? 'Servicio',
                 photos,
-                manifestNumber: manifestNumber.trim(),
-                discharges: discharges.map((row) => ({
-                    wasteTypeId: row.wasteTypeId,
-                    quantity: Number(row.quantity),
-                    measurementUnitId: unitOf(row),
-                })),
+                manifestNumber: settings.document.mode === 'hidden' ? '' : manifestNumber.trim(),
+                receivedByName: proof.enabled ? receivedByName.trim() : '',
+                receivedByDocument:
+                    proof.enabled && proof.document !== 'hidden' ? receivedByDocument.trim() : '',
+                signature: proof.enabled && proof.signature !== 'hidden' ? signature : null,
+                discharges: itemsHidden
+                    ? []
+                    : discharges.map((row) => ({
+                          wasteTypeId: row.wasteTypeId,
+                          quantity: Number(row.quantity),
+                          measurementUnitId: unitOf(row),
+                      })),
             },
             onDone,
         );
@@ -199,7 +270,7 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
     return (
         <>
             <DialogHeader>
-                <DialogTitle>Registro de recolección</DialogTitle>
+                <DialogTitle>{terms.collectionRecordTitle}</DialogTitle>
                 <DialogDescription>
                     {service.clientName ?? service.label ?? 'Este servicio'} se completará al confirmar el registro.
                 </DialogDescription>
@@ -209,71 +280,94 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                     <Alert variant="destructive">
                         <AlertCircle />
                         <AlertDescription>
-                            {(record.error as ApiError).message ?? 'No se pudo registrar la recolección.'}
+                            {(record.error as ApiError).message ?? terms.collectionError}
                         </AlertDescription>
                     </Alert>
                 )}
-                <div className="grid min-w-0 gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                        <Label>Residuo, cantidad y unidad</Label>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setDischarges((rows) => [...rows, EMPTY_ROW])}
-                        >
-                            <Plus />
-                            Agregar
-                        </Button>
+                {!itemsHidden && (
+                    <div className="grid min-w-0 gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label>
+                                {terms.itemTitle}, cantidad y unidad
+                                {itemsRequired && <RequiredMark />}
+                            </Label>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setDischarges((rows) => [...rows, EMPTY_ROW])}
+                            >
+                                <Plus />
+                                Agregar
+                            </Button>
+                        </div>
+                        {hasNoUnits && (
+                            <p className="text-xs text-destructive">
+                                Tu organización no tiene unidades de medida configuradas. Contacta a tu supervisor.
+                            </p>
+                        )}
+                        {measurementUnits.isError && (
+                            <p className="text-xs text-destructive">
+                                No se pudieron cargar las unidades de medida. Cierra y vuelve a abrir el registro.
+                            </p>
+                        )}
+                        {wasteTypes.data?.length === 0 && (
+                            <p className="text-xs text-destructive">
+                                {terms.wasteEnabled
+                                    ? CLIENT_WITHOUT_WASTE_TYPES_MESSAGE
+                                    : 'La organización no tiene productos activos configurados.'}
+                            </p>
+                        )}
+                        {wasteTypes.isError && (
+                            <p className="text-xs text-destructive">
+                                No se pudieron cargar los {terms.itemTypes}. Cierra y vuelve a abrir el registro.
+                            </p>
+                        )}
+                        {discharges.map((row, index) => (
+                            <DischargeRowFields
+                                key={index}
+                                index={index}
+                                row={row}
+                                defaultUnitId={defaultUnitId}
+                                wasteEnabled={wasteEnabled}
+                                wasteTypes={wasteTypes.data ?? NO_WASTE_TYPES}
+                                wasteTypesLoading={wasteTypes.isPending}
+                                units={units}
+                                unitsLoading={measurementUnits.isPending}
+                                unitsUnavailable={measurementUnits.isError}
+                                hasNoUnits={hasNoUnits}
+                                canRemove={itemsOptional || discharges.length > 1}
+                                onChange={updateRow}
+                                onRemove={removeRow}
+                            />
+                        ))}
                     </div>
-                    {hasNoUnits && (
-                        <p className="text-xs text-destructive">
-                            Tu organización no tiene unidades de medida configuradas. Contacta a tu supervisor.
-                        </p>
-                    )}
-                    {measurementUnits.isError && (
-                        <p className="text-xs text-destructive">
-                            No se pudieron cargar las unidades de medida. Cierra y vuelve a abrir el registro.
-                        </p>
-                    )}
-                    {wasteTypes.data?.length === 0 && (
-                        <p className="text-xs text-destructive">{CLIENT_WITHOUT_WASTE_TYPES_MESSAGE}</p>
-                    )}
-                    {wasteTypes.isError && (
-                        <p className="text-xs text-destructive">
-                            No se pudieron cargar los tipos de residuo. Cierra y vuelve a abrir el registro.
-                        </p>
-                    )}
-                    {discharges.map((row, index) => (
-                        <DischargeRowFields
-                            key={index}
-                            index={index}
-                            row={row}
-                            defaultUnitId={defaultUnitId}
-                            wasteEnabled={wasteEnabled}
-                            wasteTypes={wasteTypes.data ?? NO_WASTE_TYPES}
-                            wasteTypesLoading={wasteTypes.isPending}
-                            units={units}
-                            unitsLoading={measurementUnits.isPending}
-                            unitsUnavailable={measurementUnits.isError}
-                            hasNoUnits={hasNoUnits}
-                            canRemove={discharges.length > 1}
-                            onChange={updateRow}
-                            onRemove={removeRow}
+                )}
+                {settings.document.mode !== 'hidden' && (
+                    <div className="grid gap-2">
+                        <Label htmlFor="collection-manifest">
+                            {settings.document.label}
+                            {documentRequired && <RequiredMark />}
+                        </Label>
+                        <Input
+                            id="collection-manifest"
+                            value={manifestNumber}
+                            onChange={(e) => setManifestNumber(e.target.value)}
+                            autoComplete="off"
+                            required={documentRequired}
+                            aria-required={documentRequired || undefined}
                         />
-                    ))}
-                </div>
+                    </div>
+                )}
                 <div className="grid gap-2">
-                    <Label htmlFor="collection-manifest">Número de manifiesto</Label>
-                    <Input
-                        id="collection-manifest"
-                        value={manifestNumber}
-                        onChange={(e) => setManifestNumber(e.target.value)}
-                        autoComplete="off"
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label id="collection-photos-label">Evidencias de la recolección</Label>
+                    <Label id="collection-photos-label">
+                        {terms.collectionEvidenceTitle}
+                        {settings.photos.min > 0 && (
+                            <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                (mínimo {settings.photos.min})
+                            </span>
+                        )}
+                    </Label>
                     <EvidenceUploader
                         files={photos}
                         onChange={setPhotos}
@@ -281,12 +375,65 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                         labelId="collection-photos-label"
                     />
                 </div>
+                {proof.enabled && (
+                    <fieldset className="grid gap-3 rounded-lg border border-border p-3">
+                        <legend className="px-1 text-sm font-medium">Recibido por</legend>
+                        <div className="grid gap-2">
+                            <Label htmlFor="collection-received-by">
+                                Nombre de quien recibe
+                                {proofNameRequired && <RequiredMark />}
+                            </Label>
+                            <Input
+                                id="collection-received-by"
+                                value={receivedByName}
+                                onChange={(e) => setReceivedByName(e.target.value)}
+                                autoComplete="off"
+                                required={proofNameRequired}
+                                aria-required={proofNameRequired || undefined}
+                            />
+                        </div>
+                        {proof.document !== 'hidden' && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="collection-received-document">
+                                    Documento de quien recibe
+                                    {proofDocumentRequired && <RequiredMark />}
+                                </Label>
+                                <Input
+                                    id="collection-received-document"
+                                    value={receivedByDocument}
+                                    onChange={(e) => setReceivedByDocument(e.target.value)}
+                                    autoComplete="off"
+                                    required={proofDocumentRequired}
+                                    aria-required={proofDocumentRequired || undefined}
+                                />
+                            </div>
+                        )}
+                        {proof.signature !== 'hidden' && (
+                            <div className="grid gap-2">
+                                <Label id="collection-signature-label">
+                                    Firma de quien recibe
+                                    {proofSignatureRequired && <RequiredMark />}
+                                </Label>
+                                <SignaturePad
+                                    file={signature}
+                                    onChange={setSignature}
+                                    disabled={record.isBusy}
+                                    labelId="collection-signature-label"
+                                />
+                            </div>
+                        )}
+                    </fieldset>
+                )}
                 <DialogFooter>
                     <Button type="button" variant="ghost" onClick={onDone} disabled={record.isBusy}>
                         Cancelar
                     </Button>
                     <Button type="submit" disabled={!canSubmit || record.isBusy}>
-                        {record.preparing ? 'Preparando evidencias…' : record.isBusy ? 'Guardando…' : 'Confirmar recolección'}
+                        {record.preparing
+                            ? 'Preparando evidencias…'
+                            : record.isBusy
+                              ? 'Guardando…'
+                              : terms.confirmCollection}
                     </Button>
                 </DialogFooter>
             </form>

@@ -101,7 +101,7 @@ export function getMailSubject(job: MailJobPayload): string {
       return `${priorityLabel} — servicio ${reference}`;
     }
     case 'sendCollectionRecordedEmail':
-      return `Recolección realizada – Servicio ${job.details.serviceNumber ?? job.details.folio ?? 'programado'}`;
+      return `${job.details.wasteEnabled !== false ? 'Recolección realizada' : 'Servicio realizado'} – Servicio ${job.details.serviceNumber ?? job.details.folio ?? 'programado'}`;
     case 'sendAssignmentNotice':
       return `${ASSIGNMENT_CHANGE_LABELS[job.details.change]} — ${ASSIGNMENT_KIND_LABELS[job.details.kind]}`;
     case 'sendWorkflowNotice':

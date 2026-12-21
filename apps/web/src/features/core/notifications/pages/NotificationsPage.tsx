@@ -42,6 +42,36 @@ const STATUS_VARIANTS: Record<EmailLogStatus, 'default' | 'outline' | 'destructi
     FAILED: 'destructive',
 };
 
+const TEMPLATE_LABELS: Record<string, string> = {
+    sendVerificationEmail: 'Verificación de correo',
+    sendResetPassword: 'Restablecimiento de contraseña',
+    sendInvitationEmail: 'Invitación a organización',
+    sendWasteRequestClientValidationAlert: 'Alerta de cliente nuevo pendiente de validación',
+    sendWasteRequestNewClientVerificationAlert: 'Alerta de cliente nuevo por verificar',
+    sendWasteRequestCarteraRetainedAlert: 'Alerta de solicitud retenida por cartera',
+    sendWasteRequestProgressNotice: 'Aviso de avance de solicitud',
+    sendWasteRequestPendingSiesaValidationAlert: 'Alerta de solicitud pendiente de validación',
+    sendClientPortalInvitation: 'Invitación al portal de clientes',
+    sendClientPortalAccessGranted: 'Acceso al portal de clientes',
+    sendClientPasswordReset: 'Restablecimiento de contraseña del portal',
+    sendDriverPortalInvitation: 'Invitación a la app de conductores',
+    sendUpcomingServiceReminder: 'Recordatorio de próximo servicio',
+    sendQuotationReadyEmail: 'Cotización lista',
+    sendWasteRequestClientRejectionAlert: 'Alerta de cotización rechazada',
+    sendWasteRequestClientAcceptanceAlert: 'Alerta de cotización aceptada',
+    sendClientDeliveryScheduledAlert: 'Alerta de entrega programada',
+    sendDeliveryProposalStaffAlert: 'Alerta de propuesta de entrega',
+    sendDeliveryProposalDecision: 'Decisión de propuesta de entrega',
+    sendUrgentServiceCrewAlert: 'Alerta urgente para tripulación',
+    sendAssignmentNotice: 'Aviso de asignación',
+    sendCollectionRecordedEmail: 'Recolección registrada',
+    sendWorkflowNotice: 'Aviso de flujo de trabajo',
+};
+
+function templateLabel(template: string) {
+    return TEMPLATE_LABELS[template] ?? 'Correo de notificación';
+}
+
 type EmailLogResponse = { items: EmailLog[]; total: number };
 
 function statusInfo(status: EmailLogStatus) {
@@ -144,7 +174,7 @@ export function NotificationsPage() {
                                 <RecordCard
                                     key={entry.id}
                                     title={entry.clientName ?? 'Correo de sistema'}
-                                    subtitle={entry.template}
+                                    subtitle={templateLabel(entry.template)}
                                     badge={<Badge variant={info.variant}>{info.label}</Badge>}
                                     fields={[
                                         { label: 'Destinatarios', value: entry.to.join(', ') || '—' },
@@ -183,7 +213,9 @@ export function NotificationsPage() {
                                                     <span className="text-muted-foreground">Correo de sistema</span>
                                                 )}
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">{entry.template}</TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {templateLabel(entry.template)}
+                                            </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {entry.to.join(', ') || '—'}
                                             </TableCell>

@@ -36,7 +36,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../../../components/ui/alert-dialog';
 import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
 import { carteraDateTimeFormatter, currencyFormatter } from '../lib/orders-list';
-import { useStageOffers } from '../lib/order-stage';
 import { useOrderTransitions } from '../api/workflow';
 import { OrderStageRail } from './OrderStageRail';
 import { OrderNextStepPanel } from './OrderNextStepPanel';
@@ -69,7 +68,6 @@ export function WasteRequestDetail({
     const [showAssigneeForm, setShowAssigneeForm] = useState(false);
     const [activeDetailTab, setActiveDetailTab] = useState('solicitante');
 
-    const stageOffers = useStageOffers();
     const transitions = useOrderTransitions(wasteRequestId);
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
@@ -190,21 +188,22 @@ export function WasteRequestDetail({
         );
     }
 
-    const isCarteraPending =
-        stageOffers(wasteRequest, 'CREDIT_APPROVE') && wasteRequest.carteraHasOverdue === true;
+    const offeredActions = transitions.data?.offeredActions ?? [];
+    const offers = (action: string) => offeredActions.includes(action);
+    const isCarteraPending = offers('CREDIT_APPROVE') && wasteRequest.carteraHasOverdue === true;
     const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
     const workflowActions = transitions.data?.actions ?? [];
     const canChangeStatus =
         can('wasteRequest', 'update') &&
         workflowActions.some((action) => action.allowed && action.missing.length === 0);
     const canRevalidateClient =
-        stageOffers(wasteRequest, 'ERP_CLIENT_CREATED') && can('wasteRequest', 'validateClient');
+        offers('ERP_CLIENT_CREATED') && can('wasteRequest', 'validateClient');
     const requoteAction = workflowActions.find((action) => action.action === 'REQUOTE');
     const rejectAction = workflowActions.find((action) => action.action === 'REJECT');
     const isClientRejected = !!requoteAction;
     const canGenerateQuote =
         quotesEnabled &&
-        stageOffers(wasteRequest, 'QUOTE_SEND') &&
+        offers('QUOTE_SEND') &&
         can('wasteRequest', 'update');
     const canConfirmScheduling =
         isOrderInProgress(wasteRequest) &&
@@ -434,7 +433,7 @@ export function WasteRequestDetail({
 
             {!editMode && (
                 <div className="flex flex-col gap-3">
-                    <OrderStageRail stage={wasteRequest.workflowState} />
+                    <OrderStageRail stage={wasteRequest.workflowState} stages={transitions.data?.stages} />
                     <OrderNextStepPanel
                         orderId={wasteRequest.id}
                         canAct={can('wasteRequest', 'update')}

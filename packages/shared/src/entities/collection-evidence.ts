@@ -21,6 +21,9 @@ export type CollectionEvidence = {
     executionResult: ScheduledServiceExecutionResult;
     recordedAt: string;
     manifestNumber: string | null;
+    receivedByName: string | null;
+    receivedByDocument: string | null;
+    signature: CollectionEvidencePhoto | null;
     discharges: CollectionEvidenceDischarge[];
     photos: CollectionEvidencePhoto[];
 };
@@ -34,6 +37,7 @@ export type WeighingTripEvidence = {
 };
 
 export type ClientPortalWeighingLink = {
+    organizationId?: string;
     tripId: string;
     ticketNumber: number | null;
     status: DisposalTripStatus;
@@ -71,6 +75,7 @@ export type ClientPortalWeighingService = {
 };
 
 export type ClientPortalWeighing = {
+    organizationId?: string;
     tripId: string;
     ticketNumber: number | null;
     status: DisposalTripStatus;

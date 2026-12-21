@@ -1,5 +1,3 @@
-import type { DepartureChecklistKey } from '@repo/shared';
-
 export const ROUTE_DEPARTURE_REPOSITORY = Symbol('ROUTE_DEPARTURE_REPOSITORY');
 
 export interface RouteDepartureCrewSnapshot {
@@ -9,7 +7,7 @@ export interface RouteDepartureCrewSnapshot {
   role: string | null;
 }
 
-export type RouteDepartureChecklist = Record<DepartureChecklistKey, boolean>;
+export type RouteDepartureChecklist = Record<string, boolean>;
 
 export interface RouteDeparture {
   id: string;

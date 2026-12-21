@@ -300,7 +300,7 @@ function PlaceAutocomplete({
                         <SearchIcon />
                     </InputGroupAddon>
                     <InputGroupInput
-                        placeholder="Search"
+                        placeholder="Buscar"
                         value={displayValue}
                         onChange={(event) => {
                             const newValue = event.target.value
@@ -329,11 +329,11 @@ function PlaceAutocomplete({
                             "data-[state=open]:slide-in-from-top-2 data-[state=closed]:slide-out-to-top-2"
                         )}>
                         {error && (
-                            <CommandEmpty>Error: {error.message}</CommandEmpty>
+                            <CommandEmpty>Error al buscar: {error.message}</CommandEmpty>
                         )}
                         {hasNoResults && (
                             <CommandEmpty>
-                                Can't find {displayValue}.
+                                No se encontró {displayValue}.
                             </CommandEmpty>
                         )}
                         {results.length > 0 && (

@@ -9,6 +9,7 @@ import {
 } from '@repo/shared';
 import { Info, Scale } from 'lucide-react';
 import { formatWeightKg } from '../../../../lib/weighing';
+import { usePortalTicketNumberFormatter } from '../../../../lib/ticket-number';
 import { cn } from '../../../../lib/utils';
 import { DataTable } from '../../../../components/data-table';
 import { RowActions } from '../../../../components/row-actions';
@@ -115,9 +116,16 @@ function Difference({ value }: { value: number | null }) {
     );
 }
 
-export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReportRow[] }) {
+export function PortalWeighingReportTable({
+    rows,
+    organizationId,
+}: {
+    rows: ClientWeighingReportRow[];
+    organizationId?: string;
+}) {
     const terms = usePortalTerms();
     const navigate = useNavigate();
+    const formatTicket = usePortalTicketNumberFormatter(organizationId);
 
     const columns = useMemo<ColumnDef<ClientWeighingReportRow>[]>(
         () => [
@@ -127,7 +135,7 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
                 enableSorting: false,
                 cell: ({ row }) => (
                     <RowActions
-                        label={`Acciones del ticket ${row.original.ticketNumber ?? ''}`}
+                        label={`Acciones del ticket ${row.original.ticketNumber !== null ? formatTicket(row.original.ticketNumber) : ''}`}
                         items={[
                             {
                                 label: 'Ver pesaje',
@@ -145,7 +153,7 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
                 accessorFn: (row) => row.ticketNumber ?? 0,
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
-                    <span className="font-mono text-[13px] text-foreground">{row.original.ticketNumber ?? '—'}</span>
+                    <span className="font-mono text-[13px] text-foreground">{row.original.ticketNumber !== null ? formatTicket(row.original.ticketNumber) : '—'}</span>
                 ),
             },
             {
@@ -311,7 +319,7 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
                 ),
             },
         ],
-        [navigate, terms],
+        [navigate, terms, formatTicket],
     );
 
     return (

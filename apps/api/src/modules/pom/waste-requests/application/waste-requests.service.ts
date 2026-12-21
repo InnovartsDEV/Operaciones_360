@@ -1231,10 +1231,13 @@ export class WasteRequestsService {
     if (dto.requesterRut?.trim()) {
       required.add(RUT_DOCUMENT_CODE);
     }
+    const catalogKinds = new Set(catalogs.requiredDocument.map((p) => p.code));
     if (required.size > 0) {
       const uploaded = await this.documentRepository.findByDraft(draft.id);
       const uploadedKinds = new Set(uploaded.map((d) => d.documentKind));
-      const missing = [...required].filter((code) => !uploadedKinds.has(code));
+      const missing = [...required].filter(
+        (code) => catalogKinds.has(code) && !uploadedKinds.has(code),
+      );
       if (missing.length > 0) {
         throw new BadRequestException(
           `Faltan documentos obligatorios: ${missing.join(', ')}.`,

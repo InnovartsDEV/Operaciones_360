@@ -38,6 +38,18 @@ function build() {
       fn(tx),
     ),
     routeTemplateRun: { findMany: jest.fn().mockResolvedValue([]) },
+    organizationSetting: {
+      findUnique: jest.fn().mockResolvedValue({
+        config: {
+          checklist: [
+            { key: 'documents', label: 'Documentos al día' },
+            { key: 'maintenance', label: 'Mantenimiento verificado' },
+            { key: 'fuel', label: 'Combustible completo' },
+            { key: 'safetyKit', label: 'Kit de seguridad revisado' },
+          ],
+        },
+      }),
+    },
   };
   const repository = new PrismaRouteDepartureRepository(prisma as never);
   return { repository, prisma, tx };
@@ -76,6 +88,17 @@ describe('PrismaRouteDepartureRepository.startRoute', () => {
       crew: input.crew,
       checklist: input.checklist,
     });
+  });
+
+  it('rejects a checklist that does not match the organization configuration', async () => {
+    const { repository, tx } = build();
+    await expect(
+      repository.startRoute({
+        ...input,
+        checklist: { ...input.checklist, extra: true },
+      }),
+    ).rejects.toThrow('configuración');
+    expect(tx.routeTemplateRun.create).not.toHaveBeenCalled();
   });
 
   it('skips the service update when there is nothing to confirm', async () => {

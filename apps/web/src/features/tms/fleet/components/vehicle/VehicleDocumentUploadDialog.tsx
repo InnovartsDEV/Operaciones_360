@@ -56,7 +56,8 @@ function VehicleDocumentUploadForm({
 
     const inputId = `vehicle-document-file-${document.type}`;
     const dateId = `vehicle-document-expiry-${document.type}`;
-    const canSubmit = !!file && !fileError && !!expiresAt && !pending;
+    const requiresExpiry = document.requiresExpiry !== false;
+    const canSubmit = !!file && !fileError && (!requiresExpiry || !!expiresAt) && !pending;
 
     function handleFile(next: File | null) {
         setFile(next);
@@ -66,11 +67,11 @@ function VehicleDocumentUploadForm({
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
-        if (!file || !expiresAt || fileError) return;
+        if (!file || (requiresExpiry && !expiresAt) || fileError) return;
         setPending(true);
         setSubmitError(null);
         try {
-            await onSubmit({ file, expiresAt });
+            await onSubmit({ file, expiresAt: requiresExpiry ? expiresAt : expiresAt || null });
             onClose();
         } catch (error) {
             setSubmitError((error as ApiError).message ?? 'No se pudo cargar el documento.');
@@ -84,7 +85,8 @@ function VehicleDocumentUploadForm({
             <DialogHeader>
                 <DialogTitle>{document.hasFile ? 'Reemplazar' : 'Cargar'} {document.label}</DialogTitle>
                 <DialogDescription>
-                    Adjunta el documento vigente (PDF, JPG o PNG, máximo 10 MB) e indica su fecha de vencimiento.
+                    Adjunta el documento vigente (PDF, JPG o PNG, máximo 10 MB)
+                    {requiresExpiry ? ' e indica su fecha de vencimiento.' : '.'}
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -111,7 +113,7 @@ function VehicleDocumentUploadForm({
                     )}
                 </div>
                 <div className="grid gap-2">
-                    <Label htmlFor={dateId}>Fecha de vencimiento</Label>
+                    <Label htmlFor={dateId}>Fecha de vencimiento{requiresExpiry ? '' : ' (opcional)'}</Label>
                     <DatePicker id={dateId} value={expiresAt} onChange={setExpiresAt} />
                 </div>
                 <DialogFooter>

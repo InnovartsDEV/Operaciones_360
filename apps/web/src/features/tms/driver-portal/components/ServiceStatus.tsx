@@ -7,47 +7,60 @@ import {
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, Scale, Truck, UserCheck, XCircle, type LucideIcon } from 'lucide-react';
 import { Badge } from '../../../../components/ui/badge';
 import { cn } from '../../../../lib/utils';
+import { useDriverTerms, type DriverTerms } from '../lib/driver-terms';
 import { collectionPhotoUrl, formatTime } from '../lib/driver-portal';
 
 type Status = DriverServiceItem['status'];
 
-const STATUS_META: Record<Status, { label: string; icon: LucideIcon; className: string }> = {
+const STATUS_META: Record<Status, { icon: LucideIcon; className: string }> = {
     PROGRAMADO: {
-        label: 'Programado',
         icon: Clock,
         className: 'border-transparent bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
     },
     CONFIRMADO: {
-        label: 'Confirmado',
         icon: UserCheck,
         className: 'border-transparent bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
     },
     EN_RUTA: {
-        label: 'En ruta',
         icon: Truck,
         className: 'border-transparent bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
     },
     RECOLECTANDO: {
-        label: 'Recolectando',
         icon: ClipboardCheck,
         className: 'border-transparent bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
     },
     PENDIENTE_INGRESO: {
-        label: 'Pendiente de ingreso',
         icon: Scale,
         className: 'border-transparent bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
     },
     EJECUTADO: {
-        label: 'Completado',
         icon: CheckCircle2,
         className: 'border-transparent bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
     },
     CANCELADO: {
-        label: 'Cancelado',
         icon: XCircle,
         className: 'border-transparent bg-muted text-muted-foreground',
     },
 };
+
+function statusMeta(terms: DriverTerms): Record<Status, { label: string; icon: LucideIcon; className: string }> {
+    return {
+        PROGRAMADO: { ...STATUS_META.PROGRAMADO, label: 'Programado' },
+        CONFIRMADO: { ...STATUS_META.CONFIRMADO, label: 'Confirmado' },
+        EN_RUTA: { ...STATUS_META.EN_RUTA, label: 'En ruta' },
+        RECOLECTANDO: { ...STATUS_META.RECOLECTANDO, label: terms.collectingTitle },
+        PENDIENTE_INGRESO: {
+            ...STATUS_META.PENDIENTE_INGRESO,
+            label: terms.weighingEnabled ? 'Pendiente de ingreso' : 'Completado',
+        },
+        EJECUTADO: { ...STATUS_META.EJECUTADO, label: 'Completado' },
+        CANCELADO: { ...STATUS_META.CANCELADO, label: 'Cancelado' },
+    };
+}
+
+function displayStatus(status: Status, terms: DriverTerms): Status {
+    return status === 'PENDIENTE_INGRESO' && !terms.weighingEnabled ? 'EJECUTADO' : status;
+}
 
 const TIMELINE: Status[] = ['PROGRAMADO', 'CONFIRMADO', 'EN_RUTA', 'RECOLECTANDO', 'EJECUTADO'];
 const TIMELINE_WITH_ENTRY: Status[] = [
@@ -59,23 +72,28 @@ const TIMELINE_WITH_ENTRY: Status[] = [
     'EJECUTADO',
 ];
 
-function timelineFor(status: Status, entryAt: string | null = null): Status[] {
+function timelineFor(status: Status, entryAt: string | null = null, terms: DriverTerms): Status[] {
+    if (!terms.weighingEnabled) return TIMELINE;
     return status === 'PENDIENTE_INGRESO' || entryAt ? TIMELINE_WITH_ENTRY : TIMELINE;
 }
 
-const STEP_LABEL: Record<string, string> = {
-    PROGRAMADO: 'Programado',
-    CONFIRMADO: 'Confirmado por tripulación',
-    EN_RUTA: 'En ruta',
-    RECOLECTANDO: 'Recolectando',
-    PENDIENTE_INGRESO: 'Pendiente de ingreso',
-    EJECUTADO: 'Completado',
-};
+function stepLabel(step: string, terms: DriverTerms): string {
+    const labels: Record<string, string> = {
+        PROGRAMADO: 'Programado',
+        CONFIRMADO: 'Confirmado por tripulación',
+        EN_RUTA: 'En ruta',
+        RECOLECTANDO: terms.collectingTitle,
+        PENDIENTE_INGRESO: 'Pendiente de ingreso',
+        EJECUTADO: 'Completado',
+    };
+    return labels[step] ?? step;
+}
 
 const ENTERED_AT_SCALE_LABEL = 'Completado · ingresado a báscula';
 
 export function ServiceStatusBadge({ status, className }: { status: Status; className?: string }) {
-    const meta = STATUS_META[status];
+    const terms = useDriverTerms();
+    const meta = statusMeta(terms)[displayStatus(status, terms)];
     const Icon = meta.icon;
     return (
         <Badge className={cn('shrink-0', meta.className, className)}>
@@ -107,8 +125,11 @@ export function ServiceOverdueBadge({
 }
 
 export function ServiceTimeline({ status }: { status: Status }) {
-    const timeline = timelineFor(status);
-    const current = timeline.indexOf(status);
+    const terms = useDriverTerms();
+    const effectiveStatus = displayStatus(status, terms);
+    const timeline = timelineFor(effectiveStatus, null, terms);
+    const current = timeline.indexOf(effectiveStatus);
+    const meta = statusMeta(terms);
     return (
         <ol className="flex gap-2" aria-label="Avance del servicio">
             {timeline.map((step, index) => (
@@ -124,7 +145,7 @@ export function ServiceTimeline({ status }: { status: Status }) {
                             index === current ? 'font-medium text-foreground' : 'text-muted-foreground',
                         )}
                     >
-                        {STATUS_META[step].label}
+                        {meta[step].label}
                     </span>
                 </li>
             ))}
@@ -158,11 +179,15 @@ function stepTimestamp(step: Status, service: DriverServiceDetail) {
 }
 
 export function ServiceTimelineDetailed({ service }: { service: DriverServiceDetail }) {
-    const timeline = timelineFor(service.status, service.entryAt);
-    const current = timeline.indexOf(service.status);
+    const terms = useDriverTerms();
+    const effectiveStatus = displayStatus(service.status, terms);
+    const timeline = timelineFor(effectiveStatus, service.entryAt, terms);
+    const current = timeline.indexOf(effectiveStatus);
     const collection = service.collection;
-    const stepLabel = (step: Status) =>
-        step === 'EJECUTADO' && service.entryAt ? ENTERED_AT_SCALE_LABEL : STEP_LABEL[step];
+    const stepLabelFor = (step: Status) =>
+        step === 'EJECUTADO' && terms.weighingEnabled && service.entryAt
+            ? ENTERED_AT_SCALE_LABEL
+            : stepLabel(step, terms);
     return (
         <ol className="flex flex-col" aria-label="Línea de tiempo del servicio">
             {timeline.map((step, index) => {
@@ -197,7 +222,7 @@ export function ServiceTimelineDetailed({ service }: { service: DriverServiceDet
                                         done || active ? 'font-semibold text-foreground' : 'text-muted-foreground',
                                     )}
                                 >
-                                    {stepLabel(step)}
+                                    {stepLabelFor(step)}
                                 </span>
                                 {timestamp && (
                                     <span className="text-xs text-muted-foreground tabular-nums">
@@ -219,7 +244,7 @@ export function ServiceTimelineDetailed({ service }: { service: DriverServiceDet
                                                     >
                                                         <img
                                                             src={collectionPhotoUrl(service.id, photo.id)}
-                                                            alt={`Evidencia ${index + 1} de la recolección`}
+                                                            alt={`Evidencia ${index + 1} ${terms.collectionEvidenceAlt}`}
                                                             className="size-14 rounded-md border border-border object-cover"
                                                         />
                                                     </a>
@@ -235,7 +260,7 @@ export function ServiceTimelineDetailed({ service }: { service: DriverServiceDet
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="text-muted-foreground">Tipo de residuo</dt>
+                                            <dt className="text-muted-foreground">{terms.itemTypeTitle}</dt>
                                             <dd className="font-medium text-foreground">
                                                 {collection.discharges.length > 0
                                                     ? collection.discharges
@@ -244,6 +269,42 @@ export function ServiceTimelineDetailed({ service }: { service: DriverServiceDet
                                                     : '—'}
                                             </dd>
                                         </div>
+                                        {collection.receivedByName && (
+                                            <div>
+                                                <dt className="text-muted-foreground">Recibido por</dt>
+                                                <dd className="font-medium text-foreground">
+                                                    {collection.receivedByName}
+                                                </dd>
+                                            </div>
+                                        )}
+                                        {collection.receivedByDocument && (
+                                            <div>
+                                                <dt className="text-muted-foreground">Documento de quien recibe</dt>
+                                                <dd className="font-medium text-foreground">
+                                                    {collection.receivedByDocument}
+                                                </dd>
+                                            </div>
+                                        )}
+                                        {collection.signature && (
+                                            <div className="flex flex-col gap-1">
+                                                <dt className="text-muted-foreground">Firma de quien recibe</dt>
+                                                <dd>
+                                                    <a
+                                                        href={collectionPhotoUrl(service.id, collection.signature.id)}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    >
+                                                        <img
+                                                            src={collectionPhotoUrl(service.id, collection.signature.id)}
+                                                            alt="Firma de quien recibe"
+                                                            loading="lazy"
+                                                            className="max-h-24 rounded-md border border-border bg-white object-contain"
+                                                        />
+                                                    </a>
+                                                </dd>
+                                            </div>
+                                        )}
                                     </dl>
                                 </div>
                             )}

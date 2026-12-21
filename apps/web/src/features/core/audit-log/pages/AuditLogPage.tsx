@@ -2,7 +2,7 @@ import { formatDate, formatTime } from '@/lib/date-time';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AuditLog } from '@repo/shared';
-import { AlertCircle, Eye, Info } from 'lucide-react';
+import { AlertCircle, Eye, X } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { AppLayout } from '../../../../components/AppLayout';
 import { Button } from '../../../../components/ui/button';
@@ -48,46 +48,63 @@ export function AuditLogPage() {
         queryFn: () => apiClient.get<EntityTypeCount[]>('/api/audit-logs/entity-types'),
     });
 
-    const entityOptions = entityTypesQuery.data ?? [];
+    const entityOptions = [...(entityTypesQuery.data ?? [])].sort((a, b) =>
+        entityLabel(a.entityType).localeCompare(entityLabel(b.entityType), 'es'),
+    );
 
     const total = data?.total ?? 0;
     const from = total === 0 ? 0 : offset + 1;
     const to = Math.min(offset + pageSize, total);
 
+    function clearFilter() {
+        setEntityType('');
+        setOffset(0);
+    }
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Auditoría' }]}>
-            <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="grid gap-1">
                 <h1 className="text-2xl font-semibold text-foreground">Auditoría</h1>
+                <p className="max-w-3xl text-sm text-muted-foreground">
+                    Registro de cambios realizados sobre los datos de la organización: quién hizo qué y
+                    cuándo.
+                </p>
             </div>
-            <Alert className="border-border bg-muted/50">
-                <Info />
-                <AlertDescription>
-                    Registro de cambios realizados sobre los datos de la organización: quién hizo qué
-                    y cuándo.
-                </AlertDescription>
-            </Alert>
 
-            <div className="grid max-w-xs gap-2">
-                <Label htmlFor="filter-entity">Filtrar por entidad</Label>
-                <Select
-                    value={entityType || ALL_ENTITIES}
-                    onValueChange={(value) => {
-                        setEntityType(value === ALL_ENTITIES ? '' : value);
-                        setOffset(0);
-                    }}
-                >
-                    <SelectTrigger id="filter-entity" className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value={ALL_ENTITIES}>Todas</SelectItem>
-                        {entityOptions.map(({ entityType: type, count }) => (
-                            <SelectItem key={type} value={type}>
-                                {entityLabel(type)} ({count})
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+            <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2.5">
+                <div className="grid min-w-56 flex-1 gap-1 sm:max-w-xs">
+                    <Label htmlFor="filter-entity" className="text-xs text-muted-foreground">
+                        Filtrar por entidad
+                    </Label>
+                    <Select
+                        value={entityType || ALL_ENTITIES}
+                        onValueChange={(value) => {
+                            setEntityType(value === ALL_ENTITIES ? '' : value);
+                            setOffset(0);
+                        }}
+                    >
+                        <SelectTrigger id="filter-entity" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={ALL_ENTITIES}>Todas las entidades</SelectItem>
+                            {entityOptions.map(({ entityType: type, count }) => (
+                                <SelectItem key={type} value={type}>
+                                    {entityLabel(type)} ({count})
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                {entityType && (
+                    <Button type="button" variant="ghost" size="sm" onClick={clearFilter}>
+                        <X />
+                        Limpiar filtro
+                    </Button>
+                )}
+                <span className="ml-auto pb-0.5 text-xs text-muted-foreground">
+                    {total === 1 ? '1 evento' : `${total} eventos`}
+                </span>
             </div>
 
             {error && (
@@ -110,12 +127,20 @@ export function AuditLogPage() {
             )}
 
             {!isPending && (!data || data.items.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Sin eventos registrados.</p>
+                <div className="rounded-lg border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+                    {entityType ? 'Sin eventos para esta entidad.' : 'Sin eventos registrados.'}
+                </div>
             )}
 
             <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <ResponsiveDialogContent size="detail" className="max-h-[85vh] overflow-y-auto">
-                    {detailTarget && <AuditLogDetailDialog entry={detailTarget} />}
+                <ResponsiveDialogContent size="detail" fixedChrome>
+                    {detailTarget && (
+                        <AuditLogDetailDialog
+                            key={detailTarget.id}
+                            entry={detailTarget}
+                            onClose={() => setDetailTarget(null)}
+                        />
+                    )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
@@ -137,7 +162,21 @@ export function AuditLogPage() {
                                             label: 'Fecha',
                                             value: `${formatDate(entry.createdAt)} ${formatTime(entry.createdAt)}`,
                                         },
-                                        { label: 'Actor', value: entry.actorName ?? '—' },
+                                        {
+                                            label: 'Actor',
+                                            value: entry.actorName ? (
+                                                <div className="flex flex-col">
+                                                    <span>{entry.actorName}</span>
+                                                    {entry.actorEmail && (
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {entry.actorEmail}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                '—'
+                                            ),
+                                        },
                                         { label: 'Resumen', value: summary || undefined },
                                     ]}
                                     actions={
@@ -156,16 +195,16 @@ export function AuditLogPage() {
                             );
                         })}
                     </RecordCardList>
-                    <DesktopOnly className="rounded-lg border border-border">
+                    <DesktopOnly className="rounded-lg border border-border bg-card">
                         <Table>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Acciones</TableHead>
-                                    <TableHead>Fecha</TableHead>
                                     <TableHead>Acción</TableHead>
                                     <TableHead>Entidad</TableHead>
-                                    <TableHead>Actor</TableHead>
                                     <TableHead>Resumen</TableHead>
+                                    <TableHead>Actor</TableHead>
+                                    <TableHead>Fecha</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <MotionTableBody
@@ -192,10 +231,6 @@ export function AuditLogPage() {
                                                     ]}
                                                 />
                                             </TableCell>
-                                            <TableCell className="whitespace-nowrap text-muted-foreground">
-                                                {formatDate(entry.createdAt)}
-                                                <span className="ml-1">{formatTime(entry.createdAt)}</span>
-                                            </TableCell>
                                             <TableCell>
                                                 <Badge variant={info.variant}>{info.label}</Badge>
                                             </TableCell>
@@ -212,16 +247,37 @@ export function AuditLogPage() {
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                {entry.actorName ? (
-                                                    <span className="text-foreground">{entry.actorName}</span>
+                                                {summary ? (
+                                                    <span className="text-sm text-muted-foreground">
+                                                        {summary}
+                                                    </span>
                                                 ) : (
                                                     <span className="text-muted-foreground">—</span>
                                                 )}
                                             </TableCell>
                                             <TableCell>
-                                                {summary && (
-                                                    <span className="text-sm text-muted-foreground">{summary}</span>
+                                                {entry.actorName ? (
+                                                    <div className="flex flex-col">
+                                                        <span className="text-foreground">
+                                                            {entry.actorName}
+                                                        </span>
+                                                        {entry.actorEmail && (
+                                                            <span className="text-xs text-muted-foreground">
+                                                                {entry.actorEmail}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-muted-foreground">—</span>
                                                 )}
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex flex-col whitespace-nowrap">
+                                                    <span>{formatDate(entry.createdAt)}</span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {formatTime(entry.createdAt)}
+                                                    </span>
+                                                </div>
                                             </TableCell>
                                         </MotionTableRow>
                                     );
@@ -230,7 +286,7 @@ export function AuditLogPage() {
                         </Table>
                     </DesktopOnly>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
                         <div className="flex items-center gap-2">
                             <span>
                                 {from}–{to} de {total}

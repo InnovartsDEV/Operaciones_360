@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import type { DriverServiceItem } from '@repo/shared';
 import { AlertCircle, CalendarCheck } from 'lucide-react';
 import { distanceTo, driverTodayQueryOptions, splitTodayServices, useDriverDisposal, useDriverPosition } from '../lib/driver-portal';
+import { useDriverTerms } from '../lib/driver-terms';
 import { ApiError } from '../../../../lib/api-client';
 import { DriverServiceCard } from '../components/DriverServiceCard';
 import { DriverDisposalBanner } from '../components/DriverDisposalBanner';
@@ -30,7 +31,8 @@ function useScheduleReceivedToast(services: DriverServiceItem[] | undefined) {
 export function DriverTodayPage() {
     const { data: services, isPending, error } = useQuery(driverTodayQueryOptions());
     const position = useDriverPosition();
-    const { data: disposal } = useDriverDisposal();
+    const terms = useDriverTerms();
+    const { data: disposal } = useDriverDisposal(terms.weighingEnabled);
     useScheduleReceivedToast(services);
 
     const { next, upcoming, completed } = splitTodayServices(services ?? []);
@@ -42,7 +44,9 @@ export function DriverTodayPage() {
                 <p className="text-sm text-muted-foreground">
                     {services
                         ? `${completed.length} de ${services.length} completados`
-                        : 'Tus recolecciones programadas para hoy.'}
+                        : terms.wasteEnabled
+                          ? 'Tus recolecciones programadas para hoy.'
+                          : 'Tus servicios programados para hoy.'}
                 </p>
             </div>
 
@@ -64,7 +68,9 @@ export function DriverTodayPage() {
                 </OfflineOrSkeleton>
             )}
 
-            {disposal && disposal.status !== 'NONE' && <DriverDisposalBanner disposal={disposal} />}
+            {terms.weighingEnabled && disposal && disposal.status !== 'NONE' && (
+                <DriverDisposalBanner disposal={disposal} />
+            )}
 
             {services && services.length === 0 && (
                 <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-12 text-center">

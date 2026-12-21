@@ -114,18 +114,31 @@ function toScheduledService(
   const estimatedLoad =
     row.estimatedLoad === null ? null : Number(row.estimatedLoad);
   if (!row.result) return { ...row, estimatedLoad, wasteTypes, result: null };
+  const signature = row.result.photos.find(
+    (photo) => photo.kind === 'SIGNATURE',
+  );
   return {
     ...row,
     estimatedLoad,
     wasteTypes,
     result: {
       ...row.result,
-      photos: row.result.photos.map((photo) => ({
-        id: photo.id,
-        storagePath: photo.storagePath,
-        mimeType: photo.mimeType,
-        position: photo.position,
-      })),
+      photos: row.result.photos
+        .filter((photo) => photo.kind === 'PHOTO')
+        .map((photo) => ({
+          id: photo.id,
+          storagePath: photo.storagePath,
+          mimeType: photo.mimeType,
+          position: photo.position,
+        })),
+      signature: signature
+        ? {
+            id: signature.id,
+            storagePath: signature.storagePath,
+            mimeType: signature.mimeType,
+            position: signature.position,
+          }
+        : null,
       discharges: row.result.discharges.map((discharge) => ({
         id: discharge.id,
         consecutive: discharge.consecutive,
@@ -954,6 +967,9 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         discharges: input.discharges,
         recordedByUserId: input.userId,
         manifestNumber: input.manifestNumber,
+        receivedByName: input.receivedByName,
+        receivedByDocument: input.receivedByDocument,
+        signature: input.signature,
         photos: input.photos,
       });
       const row = await tx.tripStop.findUniqueOrThrow({

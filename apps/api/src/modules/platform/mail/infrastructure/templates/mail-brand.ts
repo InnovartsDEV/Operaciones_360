@@ -1,10 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import {
+  parseBrandLogo,
+  type BrandLogo,
+} from '../../../../../common/branding/brand-logo';
+
+export { parseBrandLogo };
 
 export const PLATFORM_BRAND_NAME = 'Operations360';
 
-export type MailBrandLogo =
-  | { kind: 'inline'; content: Buffer; contentType: string; extension: string }
-  | { kind: 'url'; url: string };
+export type MailBrandLogo = BrandLogo;
 
 export type MailBrand = {
   name: string;
@@ -23,30 +27,6 @@ export function currentMailBrand(): MailBrand | undefined {
 
 export function currentBrandName(): string {
   return currentMailBrand()?.name ?? PLATFORM_BRAND_NAME;
-}
-
-const INLINE_IMAGE_TYPES: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-};
-
-export function parseBrandLogo(
-  value: string | null | undefined,
-): MailBrandLogo | null {
-  const logo = value?.trim();
-  if (!logo) return null;
-  if (/^https:\/\//i.test(logo)) return { kind: 'url', url: logo };
-  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(logo);
-  if (!match) return null;
-  const contentType = match[1].toLowerCase();
-  const extension = INLINE_IMAGE_TYPES[contentType];
-  if (!extension) return null;
-  const content = Buffer.from(match[2], 'base64');
-  if (content.length === 0) return null;
-  return { kind: 'inline', content, contentType, extension };
 }
 
 export function formatFrom(address: string, brandName: string): string {

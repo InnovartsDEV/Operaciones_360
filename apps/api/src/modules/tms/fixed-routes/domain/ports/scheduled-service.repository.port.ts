@@ -50,8 +50,11 @@ export interface CompleteWithResultInput {
   userId: string;
   status: CollectionCompletionStatus;
   completedAt: Date;
-  manifestNumber: string;
+  manifestNumber: string | null;
+  receivedByName?: string | null;
+  receivedByDocument?: string | null;
   photos: { storagePath: string; mimeType: string }[];
+  signature?: { storagePath: string; mimeType: string } | null;
   discharges: {
     wasteTypeId: string;
     quantity: number;

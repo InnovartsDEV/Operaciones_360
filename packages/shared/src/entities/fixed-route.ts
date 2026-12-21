@@ -100,6 +100,9 @@ export type ScheduledServiceResult = {
     executionResult: ScheduledServiceExecutionResult;
     servicesAttendedCount: number;
     manifestNumber?: string | null;
+    receivedByName?: string | null;
+    receivedByDocument?: string | null;
+    signature?: { id: string; mimeType: string } | null;
     recordedAt: string;
     recordedByMemberId: string | null;
     discharges: ScheduledServiceDischarge[];

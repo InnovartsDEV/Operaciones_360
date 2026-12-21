@@ -7,11 +7,15 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ORGANIZATION_MODULES } from '@repo/shared';
+import {
+  ORGANIZATION_MODULES,
+  parseOrganizationSettingSectionParam,
+} from '@repo/shared';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Observable, from, switchMap, tap } from 'rxjs';
 import { AuditContext } from '../../../../../common/middleware/request-context.types';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
+import { getOrganizationSettings } from '../../../../../lib/organization-settings';
 import {
   AUDIT_LOG_PORT,
   type AuditLogPort,
@@ -69,6 +73,7 @@ const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
   TarifaVehiculo: 'tariff',
   UserSession: null,
   OrganizationSupportAccess: null,
+  OrganizationSetting: 'organizationSetting',
   SiesaSync: null,
 };
 
@@ -89,6 +94,25 @@ const ORGANIZATION_SNAPSHOTS: Record<
     const enabled = new Set<string>(rows.map((row) => row.module));
     return {
       modules: ORGANIZATION_MODULES.filter((module) => enabled.has(module)),
+    };
+  },
+};
+
+const REQUEST_SNAPSHOTS: Record<
+  string,
+  (
+    prisma: PrismaService,
+    request: AuditableRequest,
+  ) => Promise<Record<string, unknown> | null>
+> = {
+  organizationSetting: async (prisma, request) => {
+    const section = parseOrganizationSettingSectionParam(
+      String(request.params?.section ?? ''),
+    );
+    const organizationId = request.session?.session.activeOrganizationId;
+    if (!section || !organizationId) return null;
+    return {
+      ...(await getOrganizationSettings(prisma, organizationId, section)),
     };
   },
 };
@@ -187,6 +211,16 @@ export class AuditInterceptor implements NestInterceptor {
     model: string | null,
   ): Promise<Record<string, unknown> | null> {
     if (!model || !SNAPSHOT_METHODS.has(request.method)) return null;
+
+    const requestSnapshot = REQUEST_SNAPSHOTS[model];
+    if (requestSnapshot) {
+      try {
+        return await requestSnapshot(this.prisma, request);
+      } catch (error) {
+        this.logger.warn(`Audit snapshot failed for model "${model}"`, error);
+        return null;
+      }
+    }
 
     const id = request.params?.id;
     if (!id) return null;

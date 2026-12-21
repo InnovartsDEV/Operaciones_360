@@ -18,7 +18,7 @@ export function PortalEvidenceSection({
     title,
 }: PortalEvidenceSectionProps) {
     const terms = usePortalTerms();
-    if (!evidence || evidence.photos.length === 0) return null;
+    if (!evidence) return null;
     return (
         <Section
             title={title ?? `Evidencias de la ${terms.pickup}`}

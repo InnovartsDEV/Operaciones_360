@@ -73,11 +73,12 @@ export function WasteRequestsTable({
         can('wasteRequest', 'update') &&
         ((role?.split(',').includes('admin') ?? false) || wr.assignedMember?.id === memberId);
 
-    const canChangeStatus = (wr: WasteRequest) =>
-        can('wasteRequest', 'update') &&
-        (workflowStages?.states.find((state) => state.code === wr.workflowState.code)?.manualExits ?? []).some(
-            (exit) => hasPermission(exit.permission),
-        );
+    const canChangeStatus = (wr: WasteRequest) => {
+        if (!can('wasteRequest', 'update')) return false;
+        const stage = workflowStages?.states.find((state) => state.code === wr.workflowState.code);
+        if (!stage) return true;
+        return stage.manualExits.some((exit) => hasPermission(exit.permission));
+    };
 
     const canConfirmScheduling = (wr: WasteRequest) =>
         isOrderInProgress(wr) &&

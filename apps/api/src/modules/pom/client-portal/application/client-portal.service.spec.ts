@@ -174,6 +174,9 @@ describe('ClientPortalService', () => {
               ),
           ),
         },
+        organizationSetting: {
+          findUnique: jest.fn().mockResolvedValue(null),
+        },
       };
       const service = new ClientPortalService(
         prisma as unknown as PrismaService,

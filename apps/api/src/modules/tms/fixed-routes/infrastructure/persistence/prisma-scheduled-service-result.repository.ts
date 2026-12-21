@@ -23,15 +23,23 @@ const RESULT_INCLUDE = {
   photos: { orderBy: { position: 'asc' } },
 } satisfies Prisma.TripStopResultInclude;
 
+function toResultPhoto(photo: PrismaScheduledServiceResultPhoto) {
+  return {
+    id: photo.id,
+    storagePath: photo.storagePath,
+    mimeType: photo.mimeType,
+    position: photo.position,
+  };
+}
+
 function toResult(row: PrismaResultWithDischarges): ScheduledServiceResult {
+  const signatureRow = row.photos.find((photo) => photo.kind === 'SIGNATURE');
   return {
     ...row,
-    photos: row.photos.map((photo) => ({
-      id: photo.id,
-      storagePath: photo.storagePath,
-      mimeType: photo.mimeType,
-      position: photo.position,
-    })),
+    photos: row.photos
+      .filter((photo) => photo.kind === 'PHOTO')
+      .map(toResultPhoto),
+    signature: signatureRow ? toResultPhoto(signatureRow) : null,
     executionResult:
       row.executionResult as ScheduledServiceResult['executionResult'],
     discharges: row.discharges.map((discharge) => ({
@@ -65,6 +73,12 @@ export async function upsertResultInTx(
     ...(input.manifestNumber === undefined
       ? {}
       : { manifestNumber: input.manifestNumber }),
+    ...(input.receivedByName === undefined
+      ? {}
+      : { receivedByName: input.receivedByName }),
+    ...(input.receivedByDocument === undefined
+      ? {}
+      : { receivedByDocument: input.receivedByDocument }),
   };
 
   const result = await tx.tripStopResult.upsert({
@@ -137,16 +151,34 @@ export async function upsertResultInTx(
 
   if (input.photos !== undefined) {
     await tx.stopEvidence.deleteMany({
-      where: { scheduledServiceResultId: result.id },
+      where: { scheduledServiceResultId: result.id, kind: 'PHOTO' },
     });
     if (input.photos.length > 0) {
       await tx.stopEvidence.createMany({
         data: input.photos.map((photo, position) => ({
           scheduledServiceResultId: result.id,
+          kind: 'PHOTO',
           storagePath: photo.storagePath,
           mimeType: photo.mimeType,
           position,
         })),
+      });
+    }
+  }
+
+  if (input.signature !== undefined) {
+    await tx.stopEvidence.deleteMany({
+      where: { scheduledServiceResultId: result.id, kind: 'SIGNATURE' },
+    });
+    if (input.signature) {
+      await tx.stopEvidence.create({
+        data: {
+          scheduledServiceResultId: result.id,
+          kind: 'SIGNATURE',
+          storagePath: input.signature.storagePath,
+          mimeType: input.signature.mimeType,
+          position: 0,
+        },
       });
     }
   }

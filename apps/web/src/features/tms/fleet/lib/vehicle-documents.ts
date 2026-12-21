@@ -7,7 +7,7 @@ export const VEHICLE_DOCUMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,ima
 const ALLOWED_MIME_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const ALLOWED_EXTENSIONS = /\.(pdf|jpe?g|png)$/i;
 
-export type VehicleDocumentUploadInput = { file: File; expiresAt: string };
+export type VehicleDocumentUploadInput = { file: File; expiresAt?: string | null };
 
 export function validateVehicleDocumentFile(file: File): string | null {
     const typeOk = ALLOWED_MIME_TYPES.has(file.type) || (!file.type && ALLOWED_EXTENSIONS.test(file.name));
@@ -19,7 +19,7 @@ export function validateVehicleDocumentFile(file: File): string | null {
 export function buildVehicleDocumentForm({ file, expiresAt }: VehicleDocumentUploadInput) {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('expiresAt', expiresAt);
+    if (expiresAt) formData.append('expiresAt', expiresAt);
     return formData;
 }
 
@@ -81,7 +81,8 @@ export function summarizeVehicleDocumentsTraffic(documents: VehicleDocumentView[
 } {
     const list = documents ?? [];
     if (list.some((d) => d.status === 'VENCIDO')) return { level: 'red', label: 'doc: expirados' };
-    if (list.length === 0 || list.some((d) => d.status === 'SIN_DOCUMENTO')) {
+    const missingRequired = list.some((d) => d.required !== false && d.status === 'SIN_DOCUMENTO');
+    if (missingRequired) {
         return { level: 'yellow', label: 'doc: faltan documentos' };
     }
     return { level: 'green', label: 'doc: al día' };
@@ -94,14 +95,19 @@ const STATUS_SEVERITY: Record<VehicleDocumentStatus, number> = {
     VENCIDO: 3,
 };
 
+function effectiveStatus(document: VehicleDocumentView): VehicleDocumentStatus {
+    if (document.required === false && document.status === 'SIN_DOCUMENTO') return 'VIGENTE';
+    return document.status;
+}
+
 export function summarizeVehicleDocuments(documents: VehicleDocumentView[] | undefined) {
     const list = documents ?? [];
     if (list.length === 0) return { status: 'SIN_DOCUMENTO' as VehicleDocumentStatus, label: 'Sin documentos' };
     const expired = list.filter((d) => d.status === 'VENCIDO').length;
     const expiring = list.filter((d) => d.status === 'POR_VENCER').length;
-    const missing = list.filter((d) => d.status === 'SIN_DOCUMENTO').length;
+    const missing = list.filter((d) => d.required !== false && d.status === 'SIN_DOCUMENTO').length;
     const worst = list.reduce<VehicleDocumentStatus>(
-        (acc, d) => (STATUS_SEVERITY[d.status] > STATUS_SEVERITY[acc] ? d.status : acc),
+        (acc, d) => (STATUS_SEVERITY[effectiveStatus(d)] > STATUS_SEVERITY[acc] ? effectiveStatus(d) : acc),
         'VIGENTE',
     );
     let label = 'Al día';

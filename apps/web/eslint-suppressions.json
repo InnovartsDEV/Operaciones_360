@@ -25,21 +25,6 @@
       "count": 2
     }
   },
-  "src/features/pom/orders/components/wizard/PickupLocationMap.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/lib/scale-agent.ts": {
-    "no-control-regex": {
-      "count": 1
-    }
-  },
-  "src/lib/user-preferences.ts": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/features/core/parameters/pages/ParametersPage.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -47,6 +32,11 @@
   },
   "src/features/pom/orders/components/WasteRequestsTable.tsx": {
     "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/lib/scale-agent.ts": {
+    "no-control-regex": {
       "count": 1
     }
   }

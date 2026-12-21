@@ -13,6 +13,7 @@ export const WASTE_REQUEST_CATALOG_CODES = {
     documentType: 'TIPO_DOCUMENTO',
     measurementUnit: 'UNIDAD_MEDIDA',
     vehicleType: 'TIPO_VEHICULO',
+    vehicleDocument: 'DOCUMENTO_VEHICULO',
     pickupFrequency: 'FRECUENCIA_RECOLECCION',
     clientDocument: DOCUMENT_CATALOG_CODES.clientDocument,
     deliverableDocument: DOCUMENT_CATALOG_CODES.deliverableDocument,

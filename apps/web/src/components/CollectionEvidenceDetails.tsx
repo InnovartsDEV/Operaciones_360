@@ -1,5 +1,5 @@
 import type { CollectionEvidence } from '@repo/shared';
-import { Building2, CalendarClock, ClipboardCheck, Hash, Truck, type LucideIcon } from 'lucide-react';
+import { Building2, CalendarClock, ClipboardCheck, FileText, Hash, Truck, User, type LucideIcon } from 'lucide-react';
 import { formatEvidenceDateTime } from '../lib/collection-evidence';
 import { cn } from '../lib/utils';
 import { EvidenceGallery } from './EvidenceGallery';
@@ -52,6 +52,12 @@ export function CollectionEvidenceDetails({
             value: evidence.manifestNumber ?? '—',
             Icon: Hash,
         },
+        ...(evidence.receivedByName
+            ? [{ label: 'Recibido por', value: evidence.receivedByName, Icon: User }]
+            : []),
+        ...(evidence.receivedByDocument
+            ? [{ label: 'Documento de quien recibe', value: evidence.receivedByDocument, Icon: FileText }]
+            : []),
     ];
 
     return (
@@ -120,13 +126,29 @@ export function CollectionEvidenceDetails({
                 </div>
             )}
 
+            {evidence.signature && (
+                <div className="flex flex-col gap-2">
+                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                        Firma de quien recibe
+                    </p>
+                    <div className="overflow-hidden rounded-lg border border-border bg-white p-2">
+                        <img
+                            src={photoUrl(evidence.signature.id)}
+                            alt="Firma de quien recibe"
+                            loading="lazy"
+                            className="max-h-48 w-full object-contain"
+                        />
+                    </div>
+                </div>
+            )}
+
             {evidence.photos.length > 0 ? (
                 <EvidenceGallery
                     photos={evidence.photos}
                     photoUrl={photoUrl}
                     filenameBase={`evidencia-${evidence.serviceNumber ?? evidence.scheduledServiceId.slice(0, 8)}`}
                 />
-            ) : (
+            ) : evidence.signature || evidence.receivedByName || evidence.receivedByDocument ? null : (
                 <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
                     Sin evidencias registradas
                 </p>

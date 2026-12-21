@@ -7,9 +7,10 @@ import {
 import { Prisma } from '@prisma/client';
 import {
   DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE,
-  DELIVERY_PROPOSAL_FOLIO_PREFIX,
   DELIVERY_PROPOSAL_HISTORY_DAYS,
   DELIVERY_PROPOSAL_PENDING_EXISTS_MESSAGE,
+  formatSequenceCode,
+  sequenceScopeKey,
   type DeliveryProposal,
   type DeliveryProposalKind,
   type DeliveryProposalStatus,
@@ -18,6 +19,7 @@ import {
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { nextSequence } from '../../../../common/sequence/next-sequence';
+import { getOrganizationSettings } from '../../../../lib/organization-settings';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
 
 export const PROPOSAL_INCLUDE = {
@@ -121,12 +123,23 @@ export class DeliveryProposalStore {
     let row: ProposalRow;
     try {
       row = await this.prisma.$transaction(async (tx) => {
+        const { proposalFolio: format } = await getOrganizationSettings(
+          tx,
+          input.organizationId,
+          'SEQUENCES',
+        );
+        const now = new Date();
         const number = await nextSequence(
           tx,
           input.organizationId,
           'PROPOSAL_FOLIO',
+          1,
+          {
+            scopeKey: sequenceScopeKey(format, now),
+            startAt: format.startAt,
+          },
         );
-        const folio = `${DELIVERY_PROPOSAL_FOLIO_PREFIX}${String(number).padStart(6, '0')}`;
+        const folio = formatSequenceCode(format, number, now);
         return tx.scheduleProposal.create({
           data: {
             organizationId: input.organizationId,

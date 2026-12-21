@@ -77,10 +77,15 @@ export class VehiclesController {
       clientIds.length > 0
         ? await this.clientDirectory.findClientNames(clientIds)
         : {};
-    const now = new Date();
-    return vehicles.map((v) => ({
-      ...this.vehicleDocuments.toResponse(v, now),
-      clientName: v.clientId ? (clientNames[v.clientId] ?? null) : null,
+    const responses = await this.vehicleDocuments.toResponses(
+      vehicles,
+      new Date(),
+    );
+    return responses.map((response) => ({
+      ...response,
+      clientName: response.clientId
+        ? (clientNames[response.clientId] ?? null)
+        : null,
     }));
   }
 

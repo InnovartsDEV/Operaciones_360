@@ -77,6 +77,8 @@ export type CollectionRecordedDetails = {
   folio: string | null;
   recordedAt: string;
   manifestNumber: string | null;
+  documentLabel?: string | null;
+  wasteEnabled: boolean;
   discharges: CollectionRecordedDischargeDetails[];
   portalUrl: string;
 };

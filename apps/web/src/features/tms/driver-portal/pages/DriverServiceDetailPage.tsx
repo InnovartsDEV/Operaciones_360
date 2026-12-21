@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { DriverDisposalSite } from '@repo/shared';
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Info, MapPin, Route as RouteIcon, Truck } from 'lucide-react';
 import { driverMeasurementUnitsQueryOptions, driverServiceQueryOptions, driverWasteTypesQueryOptions, FIXED_ROUTE_START_NOTICE, formatServiceDate, nextActionFor, useAdvanceDriverService } from '../lib/driver-portal';
+import { useDriverTerms } from '../lib/driver-terms';
 import { ApiError } from '../../../../lib/api-client';
 import { CollectionRecordDialog } from '../components/CollectionRecordDialog';
 import { DriverDestinationCard } from '../components/DriverDestinationCard';
@@ -28,25 +29,31 @@ export function DriverServiceDetailPage() {
     const prefetchCollectionCatalogs = service?.status === 'RECOLECTANDO';
     useQuery({ ...driverWasteTypesQueryOptions(id), enabled: prefetchCollectionCatalogs });
     useQuery({ ...driverMeasurementUnitsQueryOptions(), enabled: prefetchCollectionCatalogs });
-    const advance = useAdvanceDriverService();
+    const terms = useDriverTerms();
+    const advance = useAdvanceDriverService(terms);
 
     const delivery = service?.delivery ?? null;
-    const disposalSites: DriverDisposalSite[] =
-        (service?.disposalSites.length ?? 0) > 0
+    const deliverySite: DriverDisposalSite | null = delivery
+        ? {
+              id: 'entrega',
+              name: 'Lugar de entrega',
+              address: delivery.address,
+              schedule: null,
+              lat: delivery.lat,
+              lng: delivery.lng,
+          }
+        : null;
+    const disposalSites: DriverDisposalSite[] = terms.weighingEnabled
+        ? (service?.disposalSites.length ?? 0) > 0
             ? (service?.disposalSites ?? [])
-            : delivery
-              ? [
-                    {
-                        id: 'entrega',
-                        name: 'Lugar de entrega',
-                        address: delivery.address,
-                        schedule: null,
-                        lat: delivery.lat,
-                        lng: delivery.lng,
-                    },
-                ]
-              : [];
-    const nextAction = service ? nextActionFor(service) : null;
+            : deliverySite
+              ? [deliverySite]
+              : []
+        : deliverySite
+          ? [deliverySite]
+          : [];
+    const nextAction = service ? nextActionFor(service, terms) : null;
+    const kindLabel = service?.kind === 'DELIVERY' ? 'Entregar en' : 'Recoger en';
     const needsVehicleDeparture = service?.status === 'CONFIRMADO' && !service.vehicleDeparted;
 
     return (
@@ -102,14 +109,14 @@ export function DriverServiceDetailPage() {
                     </div>
 
                     <section
-                        aria-label="Recoger en"
+                        aria-label={kindLabel}
                         className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center"
                     >
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                             <MapPin className="size-5" aria-hidden="true" />
                         </span>
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="text-xs font-medium text-muted-foreground">Recoger en</span>
+                            <span className="text-xs font-medium text-muted-foreground">{kindLabel}</span>
                             <p className="text-sm font-semibold text-foreground">
                                 {service.clientName ?? service.label ?? 'Servicio'}
                             </p>
@@ -166,17 +173,20 @@ export function DriverServiceDetailPage() {
                         <Alert>
                             <CheckCircle2 />
                             <AlertDescription>
-                                Este servicio finalizó. La recolección quedó registrada y ya no admite más cambios.
+                                {terms.wasteEnabled
+                                    ? 'Este servicio finalizó. La recolección quedó registrada y ya no admite más cambios.'
+                                    : 'Este servicio finalizó. El registro quedó guardado y ya no admite más cambios.'}
                             </AlertDescription>
                         </Alert>
                     )}
 
-                    {service.status === 'PENDIENTE_INGRESO' && (
+                    {terms.weighingEnabled && service.status === 'PENDIENTE_INGRESO' && (
                         <Alert>
                             <Info />
                             <AlertDescription>
-                                La recolección quedó registrada. El servicio queda pendiente de ingreso a báscula en
-                                el sitio de disposición final.
+                                {terms.wasteEnabled
+                                    ? 'La recolección quedó registrada. El servicio queda pendiente de ingreso a báscula en el sitio de disposición final.'
+                                    : 'El servicio quedó registrado. Queda pendiente de ingreso a báscula en el sitio de disposición final.'}
                             </AlertDescription>
                         </Alert>
                     )}

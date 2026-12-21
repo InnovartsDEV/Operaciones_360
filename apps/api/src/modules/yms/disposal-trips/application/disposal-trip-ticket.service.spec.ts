@@ -1,4 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { DEFAULT_TICKET_SETTINGS } from '@repo/shared';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import { DisposalTripConflictError } from '../domain/ports/disposal-trip.repository.port';
 import type { TicketData } from '../domain/ticket/ticket-data';
@@ -148,8 +149,12 @@ describe('DisposalTripTicketService', () => {
       expect(result.pdf.toString()).toBe('%PDF-1.3');
       expect(renderedData(renderer)).toEqual({
         header: { titleLines: [], detailLines: [] },
+        logo: null,
+        fields: DEFAULT_TICKET_SETTINGS.fields,
+        texts: DEFAULT_TICKET_SETTINGS.texts,
+        wasteEnabled: false,
         stage: 'exit',
-        ticketNumber: '77.524',
+        ticketNumber: '77524',
         client: 'Servicios Industriales SAS',
         nit: '900871616',
         generator: 'DISTRISERVICES SA',

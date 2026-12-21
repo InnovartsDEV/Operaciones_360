@@ -46,7 +46,6 @@ export const DELIVERY_PROPOSAL_STATUS_LABELS: Record<
 };
 
 export const DELIVERY_PROPOSAL_MAX_TRIPS = 20;
-export const DELIVERY_PROPOSAL_FOLIO_PREFIX = "PRG-";
 export const DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE =
   "Esta programación ya fue revisada.";
 export const DELIVERY_PROPOSAL_PENDING_EXISTS_MESSAGE =

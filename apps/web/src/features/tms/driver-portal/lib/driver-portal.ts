@@ -30,6 +30,7 @@ import type {
     StartRouteVariables,
     VehicleDepartureVariables,
 } from './driver-portal-mutations';
+import type { DriverTerms } from './driver-terms';
 import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from '../../fleet/lib/vehicle-documents';
 
 type ServiceStatus = DriverServiceItem['status'];
@@ -109,16 +110,17 @@ function nowIso() {
 
 const DISPOSAL_REFRESH_MS = 60_000;
 
-export const driverDisposalQueryOptions = () =>
+export const driverDisposalQueryOptions = (enabled = true) =>
     queryOptions({
         queryKey: driverPortalKeys.disposal(),
         queryFn: () => apiClient.get<DriverDisposal>('/api/driver-portal/disposal'),
-        refetchInterval: DISPOSAL_REFRESH_MS,
-        refetchOnWindowFocus: true,
+        refetchInterval: enabled ? DISPOSAL_REFRESH_MS : false,
+        refetchOnWindowFocus: enabled,
+        enabled,
     });
 
-export function useDriverDisposal() {
-    return useQuery(driverDisposalQueryOptions());
+export function useDriverDisposal(enabled = true) {
+    return useQuery(driverDisposalQueryOptions(enabled));
 }
 
 export const driverProfileQueryOptions = () =>
@@ -221,7 +223,10 @@ export function useRegisterVehicleDeparture() {
     });
     return {
         ...action,
-        register: (vehicle: Pick<DriverVehicleDepartureStatus, 'vehicleId' | 'plate'>) => {
+        register: (
+            vehicle: Pick<DriverVehicleDepartureStatus, 'vehicleId' | 'plate'>,
+            checklist: Record<string, boolean>,
+        ) => {
             const occurredAt = nowIso();
             return action.submit(async () => {
                 const position = await getCurrentPositionOnce();
@@ -229,6 +234,7 @@ export function useRegisterVehicleDeparture() {
                     vehicleId: vehicle.vehicleId,
                     lat: position?.lat ?? null,
                     lng: position?.lng ?? null,
+                    checklist: { ...checklist },
                     occurredAt,
                     label: `Salida del vehículo ${vehicle.plate}`,
                 };
@@ -323,23 +329,33 @@ export function useConfirmDriverUnload() {
 
 export type DriverNextAction = { label: string; action: 'advance' | 'collect' | 'none' | 'start-route' };
 
-export const NEXT_ACTION: Record<ServiceStatus, { label: string; action: 'advance' | 'collect' | 'none' }> = {
-    PROGRAMADO: { label: 'Confirmar tripulación', action: 'advance' },
-    CONFIRMADO: { label: 'Iniciar ruta', action: 'advance' },
-    EN_RUTA: { label: 'Marcar llegada al cliente', action: 'advance' },
-    RECOLECTANDO: { label: 'Iniciar recolección', action: 'collect' },
-    PENDIENTE_INGRESO: { label: 'Pendiente de ingreso a báscula', action: 'none' },
-    EJECUTADO: { label: 'Servicio completado ✓', action: 'none' },
-    CANCELADO: { label: 'Servicio cancelado', action: 'none' },
-};
+export function nextActionMap(
+    terms: DriverTerms,
+): Record<ServiceStatus, { label: string; action: 'advance' | 'collect' | 'none' }> {
+    return {
+        PROGRAMADO: { label: 'Confirmar tripulación', action: 'advance' },
+        CONFIRMADO: { label: 'Iniciar ruta', action: 'advance' },
+        EN_RUTA: { label: 'Marcar llegada al cliente', action: 'advance' },
+        RECOLECTANDO: { label: terms.startCollection, action: 'collect' },
+        PENDIENTE_INGRESO: {
+            label: terms.weighingEnabled ? 'Pendiente de ingreso a báscula' : 'Servicio completado',
+            action: 'none',
+        },
+        EJECUTADO: { label: 'Servicio completado ✓', action: 'none' },
+        CANCELADO: { label: 'Servicio cancelado', action: 'none' },
+    };
+}
 
 export const FIXED_ROUTE_START_NOTICE = 'Confirma la tripulación e inicia la ruta desde Mis rutas';
 
-export function nextActionFor(service: Pick<DriverServiceItem, 'status' | 'sourceType'>): DriverNextAction {
+export function nextActionFor(
+    service: Pick<DriverServiceItem, 'status' | 'sourceType'>,
+    terms: DriverTerms,
+): DriverNextAction {
     if (service.sourceType === 'FIXED_ROUTE' && service.status === 'PROGRAMADO') {
         return { label: 'Ir a Mis rutas', action: 'start-route' };
     }
-    return NEXT_ACTION[service.status];
+    return nextActionMap(terms)[service.status];
 }
 
 const ADVANCE_TOAST: Partial<Record<ServiceStatus, string>> = {
@@ -348,7 +364,7 @@ const ADVANCE_TOAST: Partial<Record<ServiceStatus, string>> = {
     EN_RUTA: 'Llegada al cliente registrada.',
 };
 
-export function useAdvanceDriverService() {
+export function useAdvanceDriverService(terms: DriverTerms) {
     const action = useDriverAction<DriverServiceItem, AdvanceServiceVariables>({
         mutationKey: driverMutationKeys.advance,
         successMessage: (_item, variables) => ({ title: ADVANCE_TOAST[variables.from] ?? 'Servicio actualizado.' }),
@@ -361,7 +377,7 @@ export function useAdvanceDriverService() {
                 serviceId: service.id,
                 from: service.status,
                 occurredAt: nowIso(),
-                label: `${NEXT_ACTION[service.status].label} · ${service.clientName ?? service.label ?? 'Servicio'}`,
+                label: `${nextActionMap(terms)[service.status].label} · ${service.clientName ?? service.label ?? 'Servicio'}`,
             })),
     };
 }
@@ -371,17 +387,24 @@ export type CollectionInput = {
     serviceName: string;
     photos: File[];
     manifestNumber: string;
+    receivedByName: string;
+    receivedByDocument: string;
+    signature: File | null;
     discharges: { wasteTypeId: string; quantity: number; measurementUnitId: string }[];
 };
 
-export function useRecordCollection() {
+export function useRecordCollection(terms: DriverTerms) {
     const action = useDriverAction<DriverServiceDetail, RecordCollectionVariables>({
         mutationKey: driverMutationKeys.collection,
         successMessage: (detail) => ({
             title:
                 detail.status === 'PENDIENTE_INGRESO'
-                    ? 'Recolección registrada. Servicio pendiente de ingreso a báscula.'
-                    : 'Recolección registrada. Servicio completado.',
+                    ? terms.wasteEnabled
+                        ? 'Recolección registrada. Servicio pendiente de ingreso a báscula.'
+                        : 'Servicio registrado. Pendiente de ingreso a báscula.'
+                    : terms.wasteEnabled
+                      ? 'Recolección registrada. Servicio completado.'
+                      : 'Servicio registrado. Completado.',
         }),
     });
     return {
@@ -393,7 +416,7 @@ export function useRecordCollection() {
                     ...input,
                     photos: await compressImages(input.photos),
                     occurredAt,
-                    label: `Recolección · ${serviceName}`,
+                    label: `${terms.collectionLabel} · ${serviceName}`,
                 }),
                 onDone,
             );

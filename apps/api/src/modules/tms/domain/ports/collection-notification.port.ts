@@ -17,6 +17,8 @@ export interface CollectionRecordedNotification {
   fixedRouteId: string | null;
   recordedAt: Date;
   manifestNumber: string | null;
+  documentLabel?: string | null;
+  wasteEnabled: boolean;
   discharges: CollectionRecordedDischarge[];
 }
 

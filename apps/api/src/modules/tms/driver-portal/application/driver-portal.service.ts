@@ -16,6 +16,7 @@ import {
 } from '../../domain/ports/collection-notification.port';
 import { resolveOccurredAt } from '../domain/occurred-at';
 import { CollectionEvidenceService } from '../../scheduled-services/application/collection-evidence.service';
+import { getOrganizationSettings } from '../../../../lib/organization-settings';
 import type {
   DriverAdvanceService,
   DriverHistoryPage,
@@ -45,15 +46,20 @@ import type {
   VehicleDepartureInput,
 } from '@repo/shared';
 import {
+  DRIVER_COLLECTION_PHOTO_MAX_BYTES,
   DRIVER_COLLECTION_PHOTO_MAX_COUNT,
   DRIVER_COLLECTION_PHOTO_MIME_TYPES,
-  DRIVER_COLLECTION_PHOTO_MIN_COUNT,
+  DRIVER_COLLECTION_MAX_DISCHARGES,
+  DRIVER_SIGNATURE_MIME_TYPE,
   DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
   DRIVER_SERVICE_STALE_STATUS_MESSAGE,
   DEPARTURE_CHECKLIST_REQUIRED_MESSAGE,
+  ORGANIZATION_MODULES,
   VEHICLE_DEPARTURE_ALREADY_REGISTERED_MESSAGE,
   VEHICLE_DEPARTURE_REQUIRED_MESSAGE,
   WASTE_REQUEST_CATALOG_CODES,
+  businessTerms,
+  departureChecklistError,
   driverCollectionInputSchema,
   isScheduledServiceCompleted,
   tripRequiresUnloadConfirmation,
@@ -127,7 +133,11 @@ import {
   type VehicleDeparture,
   type VehicleDepartureRepositoryPort,
 } from '../domain/ports/vehicle-departure.repository.port';
-import { isModuleEnabled } from '../../../../lib/organization-modules';
+import {
+  getEnabledModules,
+  isModuleEnabled,
+} from '../../../../lib/organization-modules';
+import { moduleDisabledMessage } from '../../../../common/decorators/requires-module.decorator';
 
 const DRIVER_NOTIFICATION_TEMPLATES = [
   'sendAssignmentNotice',
@@ -335,7 +345,7 @@ export class DriverPortalService {
       routes.find((r) => r.isActive) ??
       null;
 
-    const [organization, zone, locations] = await Promise.all([
+    const [organization, zone, locations, driverApp] = await Promise.all([
       this.prisma.organization.findUnique({
         where: { id: driver.organizationId },
         select: { id: true, name: true, logo: true, metadata: true },
@@ -354,14 +364,18 @@ export class DriverPortalService {
         driver.organizationId,
         services.filter((s) => isScheduledServiceCompleted(s.status)),
       ),
+      getOrganizationSettings(this.prisma, driver.organizationId, 'DRIVER_APP'),
     ]);
 
     const branding = parseBranding(organization?.metadata);
-    const wasteEnabled = await isModuleEnabled(
+    const enabledModules = await getEnabledModules(
       this.prisma,
       driver.organizationId,
-      'WASTE',
     );
+    const modules = ORGANIZATION_MODULES.filter((module) =>
+      enabledModules.has(module),
+    );
+    const wasteEnabled = enabledModules.has('WASTE');
 
     return {
       driver: {
@@ -375,7 +389,9 @@ export class DriverPortalService {
         id: driver.organizationId,
         name: organization?.name ?? '',
         logoUrl: organization?.logo ?? branding.logoUrl,
+        modules,
         wasteEnabled,
+        driverApp,
         branding: {
           ...branding,
           logoUrl: organization?.logo ?? branding.logoUrl,
@@ -669,6 +685,18 @@ export class DriverPortalService {
     if (!checklist) {
       throw new BadRequestException(DEPARTURE_CHECKLIST_REQUIRED_MESSAGE);
     }
+    if (input.checklist) {
+      const driverApp = await getOrganizationSettings(
+        this.prisma,
+        driver.organizationId,
+        'DRIVER_APP',
+      );
+      const error = departureChecklistError(
+        input.checklist,
+        driverApp.checklist,
+      );
+      if (error) throw new BadRequestException(error);
+    }
 
     const services = await this.servicesForDay(context, today);
     try {
@@ -729,6 +757,16 @@ export class DriverPortalService {
     }
     const occurredAt = this.occurredAt(input.occurredAt);
     const today = bogotaToday(occurredAt);
+    const driverApp = await getOrganizationSettings(
+      this.prisma,
+      context.driver.organizationId,
+      'DRIVER_APP',
+    );
+    const checklistError = departureChecklistError(
+      input.checklist,
+      driverApp.checklist,
+    );
+    if (checklistError) throw new BadRequestException(checklistError);
     try {
       await this.vehicleDepartures.create({
         organizationId: context.driver.organizationId,
@@ -926,6 +964,9 @@ export class DriverPortalService {
   async getDisposal(userId: string): Promise<DriverDisposal> {
     const context = await this.resolveContext(userId);
     const organizationId = context.driver.organizationId;
+    if (!(await isModuleEnabled(this.prisma, organizationId, 'WEIGHING'))) {
+      throw new ForbiddenException(moduleDisabledMessage('WEIGHING'));
+    }
     const today = bogotaToday(new Date());
     const [todayServices, earlierServices] = await Promise.all([
       this.servicesForDay(context, today),
@@ -1008,6 +1049,11 @@ export class DriverPortalService {
     input: DriverConfirmUnload,
   ): Promise<DriverDisposal> {
     const { driver, scope } = await this.resolveContext(userId);
+    if (
+      !(await isModuleEnabled(this.prisma, driver.organizationId, 'WEIGHING'))
+    ) {
+      throw new ForbiddenException(moduleDisabledMessage('WEIGHING'));
+    }
     const disposalTrips = this.disposalTrips;
     const trip = disposalTrips
       ? await disposalTrips.findTripById(driver.organizationId, tripId)
@@ -1295,37 +1341,97 @@ export class DriverPortalService {
     userId: string,
     serviceId: string,
     input: {
-      manifestNumber: unknown;
-      discharges: unknown;
+      manifestNumber?: unknown;
+      discharges?: unknown;
+      receivedByName?: unknown;
+      receivedByDocument?: unknown;
       occurredAt?: unknown;
     },
     photos: Express.Multer.File[] | undefined,
+    signatureFile?: Express.Multer.File,
   ): Promise<DriverServiceDetail> {
     const files = photos ?? [];
+    const uploadedFiles = signatureFile ? [...files, signatureFile] : files;
     let organizationId: string;
     let weighing = true;
+    let usedSignature: Express.Multer.File | null = null;
     try {
       const { driver, scope } = await this.resolveContext(userId);
       organizationId = driver.organizationId;
+      const [wasteEnabled, driverApp] = await Promise.all([
+        isModuleEnabled(this.prisma, organizationId, 'WASTE'),
+        getOrganizationSettings(this.prisma, organizationId, 'DRIVER_APP'),
+      ]);
+      const terms = businessTerms(wasteEnabled);
       const service = await this.findOwnService(driver, scope, serviceId);
       const occurredAt = this.occurredAt(input.occurredAt);
-      this.assertToday(service, 'registrar la recolección de', occurredAt);
+      this.assertToday(
+        service,
+        wasteEnabled ? 'registrar la recolección de' : 'registrar',
+        occurredAt,
+      );
       if (service.status !== 'RECOLECTANDO') {
         throw new BadRequestException(
-          'Solo puedes registrar la recolección de un servicio en recolección.',
+          wasteEnabled
+            ? 'Solo puedes registrar la recolección de un servicio en recolección.'
+            : 'Solo puedes registrar el servicio cuando está en servicio.',
         );
       }
+      const rawDischarges =
+        driverApp.items === 'hidden'
+          ? []
+          : (parseDischarges(input.discharges) ?? []);
+      if (
+        Array.isArray(rawDischarges) &&
+        rawDischarges.length > DRIVER_COLLECTION_MAX_DISCHARGES
+      ) {
+        throw new BadRequestException(
+          `Puedes registrar como máximo ${DRIVER_COLLECTION_MAX_DISCHARGES} ${terms.itemTypes}.`,
+        );
+      }
+      const proof = driverApp.proofOfDelivery;
       const parsed = driverCollectionInputSchema.safeParse({
-        manifestNumber: input.manifestNumber,
-        discharges: parseDischarges(input.discharges),
+        manifestNumber:
+          driverApp.document.mode === 'hidden'
+            ? undefined
+            : input.manifestNumber,
+        discharges: rawDischarges,
+        receivedByName: proof.enabled ? input.receivedByName : undefined,
+        receivedByDocument:
+          proof.enabled && proof.document !== 'hidden'
+            ? input.receivedByDocument
+            : undefined,
       });
       if (!parsed.success) {
         throw new BadRequestException(parsed.error.issues[0].message);
       }
-      if (files.length < DRIVER_COLLECTION_PHOTO_MIN_COUNT) {
+      let manifestNumber: string | null = null;
+      if (driverApp.document.mode !== 'hidden') {
+        const value = (parsed.data.manifestNumber ?? '').trim();
+        if (!value && driverApp.document.mode === 'required') {
+          throw new BadRequestException(
+            `El campo "${driverApp.document.label}" es obligatorio.`,
+          );
+        }
+        manifestNumber = value || null;
+      }
+      let discharges = parsed.data.discharges;
+      if (driverApp.items === 'hidden') discharges = [];
+      if (driverApp.items === 'required' && discharges.length === 0) {
         throw new BadRequestException(
-          'Debes adjuntar al menos una evidencia de la recolección.',
+          `Debes registrar al menos un ${terms.item}.`,
         );
+      }
+      if (files.length < driverApp.photos.min) {
+        const message =
+          driverApp.photos.min === 1
+            ? wasteEnabled
+              ? 'Debes adjuntar al menos una evidencia de la recolección.'
+              : 'Debes adjuntar al menos una evidencia del servicio.'
+            : `Debes adjuntar al menos ${driverApp.photos.min} evidencias${
+                wasteEnabled ? ' de la recolección.' : ' del servicio.'
+              }`;
+        throw new BadRequestException(message);
       }
       if (files.length > DRIVER_COLLECTION_PHOTO_MAX_COUNT) {
         throw new BadRequestException(
@@ -1339,18 +1445,55 @@ export class DriverPortalService {
           'Las evidencias deben ser imágenes JPG, PNG o WebP.',
         );
       }
+      let receivedByName: string | null = null;
+      let receivedByDocument: string | null = null;
+      if (proof.enabled) {
+        const name = (parsed.data.receivedByName ?? '').trim();
+        if (proof.name === 'required' && !name) {
+          throw new BadRequestException(
+            'El nombre de quien recibe es obligatorio.',
+          );
+        }
+        receivedByName = name || null;
+        if (proof.document !== 'hidden') {
+          const document = (parsed.data.receivedByDocument ?? '').trim();
+          if (proof.document === 'required' && !document) {
+            throw new BadRequestException(
+              'El documento de quien recibe es obligatorio.',
+            );
+          }
+          receivedByDocument = document || null;
+        }
+        if (proof.signature === 'required' && !signatureFile) {
+          throw new BadRequestException('La firma es obligatoria.');
+        }
+        if (proof.signature !== 'hidden' && signatureFile) {
+          if (signatureFile.mimetype !== DRIVER_SIGNATURE_MIME_TYPE) {
+            throw new BadRequestException('La firma debe ser una imagen PNG.');
+          }
+          if (signatureFile.size > DRIVER_COLLECTION_PHOTO_MAX_BYTES) {
+            throw new BadRequestException(
+              'La firma supera el tamaño máximo permitido.',
+            );
+          }
+          usedSignature = signatureFile;
+        }
+      }
       await this.assertValidWasteTypes(
         driver.organizationId,
-        parsed.data.discharges.map((d) => d.wasteTypeId),
+        discharges.map((d) => d.wasteTypeId),
+        terms,
       );
-      await this.assertClientWasteTypes(
-        driver.organizationId,
-        service,
-        parsed.data.discharges.map((d) => d.wasteTypeId),
-      );
+      if (wasteEnabled) {
+        await this.assertClientWasteTypes(
+          driver.organizationId,
+          service,
+          discharges.map((d) => d.wasteTypeId),
+        );
+      }
       await this.assertValidMeasurementUnits(
         driver.organizationId,
-        parsed.data.discharges.map((d) => d.measurementUnitId),
+        discharges.map((d) => d.measurementUnitId),
       );
       weighing = await isModuleEnabled(
         this.prisma,
@@ -1364,15 +1507,30 @@ export class DriverPortalService {
         userId,
         status: weighing ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
         completedAt: occurredAt,
-        manifestNumber: parsed.data.manifestNumber,
+        manifestNumber,
+        receivedByName,
+        receivedByDocument,
+        signature: usedSignature
+          ? {
+              storagePath: usedSignature.filename,
+              mimeType: usedSignature.mimetype,
+            }
+          : null,
         photos: files.map((file) => ({
           storagePath: file.filename,
           mimeType: file.mimetype,
         })),
-        discharges: parsed.data.discharges,
+        discharges,
       });
       if (!updated) {
-        throw new BadRequestException('El servicio ya no está en recolección.');
+        throw new BadRequestException(
+          wasteEnabled
+            ? 'El servicio ya no está en recolección.'
+            : 'El servicio ya no está en servicio.',
+        );
+      }
+      if (signatureFile && signatureFile !== usedSignature) {
+        await unlink(signatureFile.path).catch(() => undefined);
       }
       if (weighing) {
         await this.disposalTrips?.ensureOpenTripSafely(
@@ -1382,7 +1540,7 @@ export class DriverPortalService {
       }
     } catch (error) {
       await Promise.all(
-        files
+        uploadedFiles
           .filter((file) => !!file.path)
           .map((file) => unlink(file.path).catch(() => undefined)),
       );
@@ -1443,6 +1601,16 @@ export class DriverPortalService {
         [serviceId],
       );
       const collection = evidence?.collection;
+      const wasteEnabled = await isModuleEnabled(
+        this.prisma,
+        organizationId,
+        'WASTE',
+      );
+      const settings = await getOrganizationSettings(
+        this.prisma,
+        organizationId,
+        'DRIVER_APP',
+      );
       await this.collectionNotification.notifyCollectionRecorded({
         organizationId,
         clientId: service.clientId,
@@ -1451,6 +1619,9 @@ export class DriverPortalService {
         fixedRouteId: service.fixedRouteId,
         recordedAt: service.result.recordedAt,
         manifestNumber: service.result.manifestNumber,
+        documentLabel:
+          settings.document.mode === 'hidden' ? null : settings.document.label,
+        wasteEnabled,
         discharges: (collection?.discharges ?? []).map((discharge) => ({
           wasteTypeName: discharge.wasteTypeName,
           disposalCellName: discharge.disposalCellName,
@@ -1473,7 +1644,10 @@ export class DriverPortalService {
   ): Promise<{ absolutePath: string; mimeType: string }> {
     const { driver, scope } = await this.resolveContext(userId);
     const service = await this.findOwnService(driver, scope, serviceId);
-    const photo = service.result?.photos.find((item) => item.id === photoId);
+    const result = service.result;
+    const photo =
+      result?.photos.find((item) => item.id === photoId) ??
+      (result?.signature?.id === photoId ? result.signature : undefined);
     if (!photo) {
       throw new NotFoundException('Evidencia no encontrada.');
     }
@@ -1494,7 +1668,12 @@ export class DriverPortalService {
   ): Promise<DriverWasteType[]> {
     const { driver, scope } = await this.resolveContext(userId);
     const service = await this.findOwnService(driver, scope, serviceId);
-    if (!service.clientId || !this.clientWasteTypes) {
+    const wasteEnabled = await isModuleEnabled(
+      this.prisma,
+      driver.organizationId,
+      'WASTE',
+    );
+    if (!wasteEnabled || !service.clientId || !this.clientWasteTypes) {
       return this.findOrganizationWasteTypes(driver.organizationId);
     }
     return findServiceWasteTypes(
@@ -1587,10 +1766,13 @@ export class DriverPortalService {
   private async assertValidWasteTypes(
     organizationId: string,
     wasteTypeIds: string[],
+    terms: ReturnType<typeof businessTerms>,
   ): Promise<void> {
     if (new Set(wasteTypeIds).size !== wasteTypeIds.length) {
       throw new BadRequestException(
-        'No puedes registrar el mismo tipo de residuo más de una vez.',
+        terms.wasteEnabled
+          ? 'No puedes registrar el mismo tipo de residuo más de una vez.'
+          : 'No puedes registrar el mismo producto más de una vez.',
       );
     }
     const valid = new Set(
@@ -1598,7 +1780,9 @@ export class DriverPortalService {
     );
     if (wasteTypeIds.some((id) => !valid.has(id))) {
       throw new BadRequestException(
-        'Uno o más tipos de residuo no son válidos para tu organización.',
+        terms.wasteEnabled
+          ? 'Uno o más tipos de residuo no son válidos para tu organización.'
+          : 'Uno o más productos no son válidos para tu organización.',
       );
     }
   }
@@ -1629,9 +1813,14 @@ export class DriverPortalService {
     names: Map<string, string>,
   ): DriverServiceCollection | null {
     const result = service.result;
-    if (!result || !result.manifestNumber) return null;
+    if (!result) return null;
     return {
       manifestNumber: result.manifestNumber,
+      receivedByName: result.receivedByName,
+      receivedByDocument: result.receivedByDocument,
+      signature: result.signature
+        ? { id: result.signature.id, mimeType: result.signature.mimeType }
+        : null,
       photos: result.photos.map((photo) => ({
         id: photo.id,
         mimeType: photo.mimeType,
@@ -1809,6 +1998,8 @@ export class DriverPortalService {
         status: s.status,
         sourceType: s.sourceType,
         origin: s.externalRequestId ? ('WASTE_REQUEST' as const) : s.sourceType,
+        kind:
+          s.kind === 'DELIVERY' ? ('DELIVERY' as const) : ('PICKUP' as const),
         clientName: s.clientId ? (names[s.clientId] ?? null) : null,
         label: s.label,
         address: location?.address ?? null,

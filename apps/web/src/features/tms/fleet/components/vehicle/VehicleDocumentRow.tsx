@@ -69,6 +69,7 @@ export function VehicleDocumentRow({
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <p className="text-sm font-semibold text-foreground">{document.label}</p>
                         <VehicleDocumentStatusBadge document={document} />
+                        {document.required === false && <Badge variant="outline">Opcional</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground tabular-nums">
                         {document.expiresAt ? `Vence el ${formatExpiryDate(document.expiresAt)}` : 'Sin fecha de vencimiento'}

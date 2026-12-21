@@ -14,6 +14,7 @@ import { VEHICLE_TECHNICAL_SHEET_REPOSITORY } from './domain/ports/vehicle-techn
 import { PrismaVehicleTechnicalSheetRepository } from './infrastructure/persistence/prisma-vehicle-technical-sheet.repository';
 import { VehicleTechnicalSheetService } from './application/vehicle-technical-sheet.service';
 import { VehicleCatalogsService } from './application/vehicle-catalogs.service';
+import { VehicleDocumentCatalogService } from './application/vehicle-document-catalog.service';
 import { ParametersModule } from '../../core/parameters/parameters.module';
 import { AxleConfigurationsModule } from '../axle-configurations/axle-configurations.module';
 
@@ -37,6 +38,7 @@ import { AxleConfigurationsModule } from '../axle-configurations/axle-configurat
     VehicleDocumentsService,
     VehicleTechnicalSheetService,
     VehicleCatalogsService,
+    VehicleDocumentCatalogService,
     { provide: VEHICLE_REPOSITORY, useClass: PrismaVehicleRepository },
     {
       provide: VEHICLE_TECHNICAL_SHEET_REPOSITORY,

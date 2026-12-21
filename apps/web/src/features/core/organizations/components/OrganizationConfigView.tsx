@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ORGANIZATION_MODULE_LABELS } from '@repo/shared';
+import { ORGANIZATION_MODULE_GROUPS, ORGANIZATION_MODULE_LABELS } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import type { ApiError } from '../../../../lib/api-client';
 import { MODULE_OPTIONS } from '../lib/organization-config';
@@ -8,76 +8,90 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Badge } from '../../../../components/ui/badge';
 import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { OrganizationReadinessPanel } from './OrganizationReadinessPanel';
 
-type Item = { key: string; label: string; description: string; on: boolean };
+function ModulesStatus({ organizationId }: { organizationId: string }) {
+    const modules = useQuery(organizationModulesQueryOptions(organizationId));
 
-function StatusList({
-    title,
-    items,
-    error,
-    onLabel,
-    offLabel,
-}: {
-    title: string;
-    items: Item[] | undefined;
-    error: Error | null;
-    onLabel: string;
-    offLabel: string;
-}) {
+    if (modules.error && !modules.data) {
+        return (
+            <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>
+                    {(modules.error as ApiError).message ?? 'No se pudo cargar la configuración.'}
+                </AlertDescription>
+            </Alert>
+        );
+    }
+    if (!modules.data) return <Skeleton className="h-40 w-full" />;
+
     return (
-        <section className="grid gap-2">
-            <h3 className="text-base font-medium">{title}</h3>
-            {error && !items && (
-                <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudo cargar la configuración.'}
-                    </AlertDescription>
-                </Alert>
-            )}
-            {!error && !items && <Skeleton className="h-32 w-full" />}
-            {items && (
-                <ul className="divide-y divide-border">
-                    {items.map((item) => (
-                        <li key={item.key} className="flex items-start justify-between gap-4 py-3">
-                            <div className="grid min-w-0 gap-1">
-                                <span className="text-sm font-medium">{item.label}</span>
-                                <span className="text-sm text-muted-foreground">{item.description}</span>
-                            </div>
-                            <Badge variant={item.on ? 'default' : 'outline'}>{item.on ? onLabel : offLabel}</Badge>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </section>
+        <div className="grid items-start gap-3 md:grid-cols-2">
+            {ORGANIZATION_MODULE_GROUPS.map((group) => {
+                const options = MODULE_OPTIONS.filter(({ code }) => group.modules.includes(code));
+                if (options.length === 0) return null;
+                const activeInGroup = options.filter(({ code }) => modules.data.includes(code)).length;
+                return (
+                    <fieldset key={group.key} className="min-w-0 overflow-hidden rounded-xl border border-border">
+                        <legend className="sr-only">{group.label}</legend>
+                        <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2">
+                            <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                {group.label}
+                            </h3>
+                            <span className="text-xs text-muted-foreground">
+                                {activeInGroup}/{options.length}
+                            </span>
+                        </div>
+                        <ul className="divide-y divide-border">
+                            {options.map(({ code, description }) => {
+                                const active = modules.data.includes(code);
+                                return (
+                                    <li key={code} className="flex items-start justify-between gap-4 px-3 py-3">
+                                        <div className="grid min-w-0 gap-0.5">
+                                            <span className="text-sm font-medium">
+                                                {ORGANIZATION_MODULE_LABELS[code]}
+                                            </span>
+                                            <span className="text-xs leading-relaxed text-muted-foreground">
+                                                {description}
+                                            </span>
+                                        </div>
+                                        <Badge variant={active ? 'default' : 'outline'} className="mt-0.5">
+                                            {active ? 'Activo' : 'Inactivo'}
+                                        </Badge>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </fieldset>
+                );
+            })}
+        </div>
     );
 }
 
 export function OrganizationConfigView({ organization }: { organization: { id: string; name: string } }) {
-    const modules = useQuery(organizationModulesQueryOptions(organization.id));
-
     return (
         <>
             <DialogHeader>
                 <DialogTitle>Configuración de {organization.name}</DialogTitle>
                 <DialogDescription>
-                    Solo de consulta. Para cambiarla, contacta al administrador de la plataforma.
+                    Consulta los módulos activos y el estado para operar. Para cambiarla, contacta al administrador de
+                    la plataforma.
                 </DialogDescription>
             </DialogHeader>
-            <StatusList
-                title="Módulos"
-                items={modules.data && MODULE_OPTIONS.map(({ code, description }) => ({
-                    key: code,
-                    label: ORGANIZATION_MODULE_LABELS[code],
-                    description,
-                    on: modules.data.includes(code),
-                }))}
-                error={modules.error}
-                onLabel="Activo"
-                offLabel="Inactivo"
-            />
-            <OrganizationReadinessPanel organizationId={organization.id} scope="active" />
+            <Tabs defaultValue="modules" className="grid gap-3">
+                <TabsList variant="line" className="h-10 w-fit">
+                    <TabsTrigger value="modules">Módulos</TabsTrigger>
+                    <TabsTrigger value="readiness">Estado</TabsTrigger>
+                </TabsList>
+                <TabsContent value="modules">
+                    <ModulesStatus organizationId={organization.id} />
+                </TabsContent>
+                <TabsContent value="readiness">
+                    <OrganizationReadinessPanel organizationId={organization.id} scope="active" />
+                </TabsContent>
+            </Tabs>
         </>
     );
 }

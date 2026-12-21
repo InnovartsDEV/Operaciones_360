@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { formatSequenceCode, sequenceScopeKey } from '@repo/shared';
 import { nextSequence } from '../../../../common/sequence/next-sequence';
-
-const PREFIX = 'SRV';
-const PAD_LENGTH = 6;
+import { getOrganizationSettings } from '../../../../lib/organization-settings';
 
 @Injectable()
 export class ScheduledServiceNumberService {
@@ -11,7 +10,16 @@ export class ScheduledServiceNumberService {
     tx: Prisma.TransactionClient,
     organizationId: string,
   ): Promise<string> {
-    const value = await nextSequence(tx, organizationId, 'SERVICE_NUMBER');
-    return `${PREFIX}-${String(value).padStart(PAD_LENGTH, '0')}`;
+    const { serviceNumber: format } = await getOrganizationSettings(
+      tx,
+      organizationId,
+      'SEQUENCES',
+    );
+    const now = new Date();
+    const value = await nextSequence(tx, organizationId, 'SERVICE_NUMBER', 1, {
+      scopeKey: sequenceScopeKey(format, now),
+      startAt: format.startAt,
+    });
+    return formatSequenceCode(format, value, now);
   }
 }

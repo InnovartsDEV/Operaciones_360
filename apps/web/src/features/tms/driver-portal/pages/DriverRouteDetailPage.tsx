@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { DriverRouteDetail, DriverRouteStopExclusion } from '@repo/shared';
 import { AlertCircle, ChevronLeft, MapPin, MapPinOff, Play, Truck } from 'lucide-react';
 import { driverRouteQueryOptions, formatTime } from '../lib/driver-portal';
+import { useDriverTerms } from '../lib/driver-terms';
 import { ApiError } from '../../../../lib/api-client';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Badge } from '../../../../components/ui/badge';
@@ -101,6 +102,7 @@ export function DriverRouteDetailPage() {
     const { id } = routeApi.useParams();
     const { data: route, isPending, error } = useQuery(driverRouteQueryOptions(id));
     const [starting, setStarting] = useState(false);
+    const terms = useDriverTerms();
 
     return (
         <>
@@ -146,17 +148,22 @@ export function DriverRouteDetailPage() {
 
                     <RouteDepartureBanner route={route} onStart={() => setStarting(true)} />
 
-                    {route.disposalSite ? (
-                        <DriverDestinationCard site={route.disposalSite} title="Destino final de la ruta" />
-                    ) : (
-                        <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-                            Esta ruta no tiene un destino final asignado. Consulta con tu coordinación.
-                        </p>
-                    )}
+                    {terms.weighingEnabled &&
+                        (route.disposalSite ? (
+                            <DriverDestinationCard site={route.disposalSite} title="Destino final de la ruta" />
+                        ) : (
+                            <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+                                Esta ruta no tiene un destino final asignado. Consulta con tu coordinación.
+                            </p>
+                        ))}
 
                     <div className="flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-start md:gap-6">
                         <Suspense fallback={<Skeleton className="h-72 w-full rounded-xl" />}>
-                            <DriverRouteMap route={route} className="h-72 md:h-[28rem]" />
+                            <DriverRouteMap
+                                route={route}
+                                className="h-72 md:h-[28rem]"
+                                showDisposalSite={terms.weighingEnabled}
+                            />
                         </Suspense>
 
                         <ol className="flex flex-col gap-2">

@@ -29,6 +29,7 @@ import { Route as MembersRouteImport } from './routes/members'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as OrganizationSettingsRouteImport } from './routes/organization-settings'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ParametersRouteImport } from './routes/parameters'
 import { Route as PortalRouteImport } from './routes/portal'
@@ -183,6 +184,11 @@ const OfflineRoute = OfflineRouteImport.update({
 const OrdersRoute = OrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrganizationSettingsRoute = OrganizationSettingsRouteImport.update({
+  id: '/organization-settings',
+  path: '/organization-settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganizationsRoute = OrganizationsRouteImport.update({
@@ -485,6 +491,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/orders': typeof OrdersRoute
+  '/organization-settings': typeof OrganizationSettingsRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRouteWithChildren
@@ -561,6 +568,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/orders': typeof OrdersRoute
+  '/organization-settings': typeof OrganizationSettingsRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/register': typeof RegisterRoute
@@ -638,6 +646,7 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/orders': typeof OrdersRoute
+  '/organization-settings': typeof OrganizationSettingsRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRouteWithChildren
@@ -717,6 +726,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/offline'
     | '/orders'
+    | '/organization-settings'
     | '/organizations'
     | '/parameters'
     | '/portal'
@@ -793,6 +803,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/offline'
     | '/orders'
+    | '/organization-settings'
     | '/organizations'
     | '/parameters'
     | '/register'
@@ -869,6 +880,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/offline'
     | '/orders'
+    | '/organization-settings'
     | '/organizations'
     | '/parameters'
     | '/portal'
@@ -947,6 +959,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   OfflineRoute: typeof OfflineRoute
   OrdersRoute: typeof OrdersRoute
+  OrganizationSettingsRoute: typeof OrganizationSettingsRoute
   OrganizationsRoute: typeof OrganizationsRoute
   ParametersRoute: typeof ParametersRoute
   PortalRoute: typeof PortalRouteWithChildren
@@ -1124,6 +1137,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organization-settings': {
+      id: '/organization-settings'
+      path: '/organization-settings'
+      fullPath: '/organization-settings'
+      preLoaderRoute: typeof OrganizationSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organizations': {
@@ -1594,6 +1614,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   OfflineRoute: OfflineRoute,
   OrdersRoute: OrdersRoute,
+  OrganizationSettingsRoute: OrganizationSettingsRoute,
   OrganizationsRoute: OrganizationsRoute,
   ParametersRoute: ParametersRoute,
   PortalRoute: PortalRouteWithChildren,

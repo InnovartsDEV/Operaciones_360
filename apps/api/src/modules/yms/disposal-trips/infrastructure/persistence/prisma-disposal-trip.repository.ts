@@ -16,6 +16,7 @@ import {
 } from '@repo/shared';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
 import { nextSequence } from '../../../../../common/sequence/next-sequence';
+import { getOrganizationSettings } from '../../../../../lib/organization-settings';
 import { allocateNetWeight } from '../../domain/net-weight-allocation';
 import type {
   DisposalTrip,
@@ -199,7 +200,14 @@ async function nextTicketNumber(
   tx: Prisma.TransactionClient,
   organizationId: string,
 ): Promise<number> {
-  return nextSequence(tx, organizationId, 'WEIGHING_TICKET');
+  const { weighingTicket: format } = await getOrganizationSettings(
+    tx,
+    organizationId,
+    'SEQUENCES',
+  );
+  return nextSequence(tx, organizationId, 'WEIGHING_TICKET', 1, {
+    startAt: format.startAt,
+  });
 }
 
 async function nextTripNumber(

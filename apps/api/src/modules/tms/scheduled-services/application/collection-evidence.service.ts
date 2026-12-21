@@ -113,7 +113,15 @@ export class CollectionEvidenceService {
     if (!serviceId) return null;
     const [evidence] = await this.findForServices(organizationId, [serviceId]);
     const collection = evidence?.collection ?? null;
-    if (!collection || collection.photos.length === 0) return null;
+    if (
+      !collection ||
+      (collection.photos.length === 0 &&
+        !collection.signature &&
+        !collection.receivedByName &&
+        !collection.receivedByDocument)
+    ) {
+      return null;
+    }
     return collection;
   }
 
@@ -125,13 +133,16 @@ export class CollectionEvidenceService {
     const [service] = await this.scheduledServices.findByIds(organizationId, [
       serviceId,
     ]);
-    const photo = service?.result?.photos.find((item) => item.id === photoId);
-    if (!photo) {
+    const result = service?.result;
+    const evidence =
+      result?.photos.find((item) => item.id === photoId) ??
+      (result?.signature?.id === photoId ? result.signature : undefined);
+    if (!evidence) {
       throw new NotFoundException('Evidencia no encontrada.');
     }
     return {
-      absolutePath: this.fileStorage.resolvePath(photo.storagePath),
-      mimeType: photo.mimeType,
+      absolutePath: this.fileStorage.resolvePath(evidence.storagePath),
+      mimeType: evidence.mimeType,
     };
   }
 
@@ -153,6 +164,11 @@ export class CollectionEvidenceService {
       executionResult: result.executionResult,
       recordedAt: result.recordedAt.toISOString(),
       manifestNumber: result.manifestNumber ?? weighedManifest,
+      receivedByName: result.receivedByName,
+      receivedByDocument: result.receivedByDocument,
+      signature: result.signature
+        ? { id: result.signature.id, mimeType: result.signature.mimeType }
+        : null,
       discharges: result.discharges.map((discharge) => ({
         wasteTypeName: parameterNames[discharge.wasteTypeId] ?? null,
         quantity: discharge.quantity,

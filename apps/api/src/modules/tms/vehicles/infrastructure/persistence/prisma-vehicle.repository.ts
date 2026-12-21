@@ -58,7 +58,7 @@ function toStoredDocument(row: DocumentRow): StoredVehicleDocument {
     storagePath: row.storagePath,
     fileName: row.fileName,
     mimeType: row.mimeType,
-    expiresAt: row.expiresAt ? row.expiresAt.toISOString().slice(0, 10) : '',
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString().slice(0, 10) : null,
     uploadedAt: row.uploadedAt ? row.uploadedAt.toISOString() : '',
     uploadedBy: row.uploadedBy,
     uploadedByUserId: row.uploadedByUserId,
@@ -238,7 +238,9 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
         storagePath: document.storagePath,
         fileName: document.fileName,
         mimeType: document.mimeType,
-        expiresAt: new Date(`${document.expiresAt}T00:00:00.000Z`),
+        expiresAt: document.expiresAt
+          ? new Date(`${document.expiresAt}T00:00:00.000Z`)
+          : null,
         uploadedAt: document.uploadedAt ? new Date(document.uploadedAt) : null,
         uploadedBy: document.uploadedBy,
         uploadedByUserId: document.uploadedByUserId,

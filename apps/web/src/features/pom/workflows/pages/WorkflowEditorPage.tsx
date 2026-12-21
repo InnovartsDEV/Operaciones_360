@@ -8,12 +8,35 @@ import {
     ReactFlow,
     ReactFlowProvider,
     useReactFlow,
+    type AriaLabelConfig,
     type Connection,
     type EdgeChangeset,
     type NodeChangeset,
     type OnSelectionChangeParams,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+
+const FLOW_ARIA_LABELS: Partial<AriaLabelConfig> = {
+    'node.a11yDescription.default':
+        'Presiona Enter o espacio para seleccionar un nodo. Usa las flechas para moverlo. Presiona Suprimir para eliminarlo y Escape para cancelar.',
+    'node.a11yDescription.keyboardDisabled':
+        'Presiona Enter o espacio para seleccionar un nodo. Presiona Suprimir para eliminarlo y Escape para cancelar.',
+    'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }) => {
+        const directionLabel =
+            { up: 'arriba', down: 'abajo', left: 'izquierda', right: 'derecha' }[direction] ??
+            direction;
+        return `Nodo movido ${directionLabel}. Nueva posición, x: ${x}, y: ${y}`;
+    },
+    'edge.a11yDescription.default':
+        'Presiona Enter o espacio para seleccionar una conexión. Presiona Suprimir para eliminarla o Escape para cancelar.',
+    'controls.ariaLabel': 'Panel de controles',
+    'controls.zoomIn.ariaLabel': 'Acercar',
+    'controls.zoomOut.ariaLabel': 'Alejar',
+    'controls.fitView.ariaLabel': 'Ajustar vista',
+    'controls.interactive.ariaLabel': 'Activar o desactivar interacción',
+    'minimap.ariaLabel': 'Mapa en miniatura',
+    'handle.ariaLabel': 'Conector',
+};
 import { ArrowLeft, MoreHorizontal, Play, Plus, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -797,6 +820,7 @@ function EditorCanvas({
                             fitViewOptions={{ padding: 32, minZoom: 0.5 }}
                             minZoom={0.3}
                             maxZoom={1.6}
+                            ariaLabelConfig={FLOW_ARIA_LABELS}
                         >
                             <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
                             <Controls showInteractive={false} />

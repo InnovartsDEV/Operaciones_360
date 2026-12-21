@@ -1,12 +1,18 @@
 import type {
   DisposalTripTicketStage,
   ResolvedTicketHeader,
+  TicketFieldsSettings,
+  TicketTextsSettings,
 } from '@repo/shared';
 
 export type { DisposalTripTicketStage };
 
 export interface TicketData {
   header: ResolvedTicketHeader;
+  logo: string | null;
+  fields: TicketFieldsSettings;
+  texts: TicketTextsSettings;
+  wasteEnabled: boolean;
   stage: DisposalTripTicketStage;
   ticketNumber: string;
   client: string;

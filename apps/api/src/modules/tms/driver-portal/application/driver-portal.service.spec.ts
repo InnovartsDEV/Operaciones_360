@@ -1,13 +1,20 @@
 import { unlink } from 'fs/promises';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { ScheduledServiceStatus, StartRoute } from '@repo/shared';
 import {
+  DEFAULT_DRIVER_APP_SETTINGS,
   DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE,
   DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
   DRIVER_SERVICE_STALE_STATUS_MESSAGE,
+  LEGACY_DRIVER_APP_SETTINGS,
   WASTE_REQUEST_CATALOG_CODES,
   driverAdvanceServiceSchema,
   startRouteSchema,
+  type DriverAppSettings,
 } from '@repo/shared';
 import type { FixedRoute } from '../../fixed-routes/domain/entities/fixed-route.entity';
 import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
@@ -31,6 +38,7 @@ import {
 } from '../domain/ports/route-departure.repository.port';
 import { DriverPortalService } from './driver-portal.service';
 import { invalidateOrganizationModules } from '../../../../lib/organization-modules';
+import { invalidateOrganizationSettings } from '../../../../lib/organization-settings';
 
 jest.mock('fs/promises', () => ({
   ...jest.requireActual<typeof import('fs/promises')>('fs/promises'),
@@ -153,6 +161,8 @@ function makeRepo(initial: ScheduledService[]) {
         executionResult: 'EJECUTADO',
         servicesAttendedCount: 1,
         manifestNumber: input.manifestNumber,
+        receivedByName: input.receivedByName ?? null,
+        receivedByDocument: input.receivedByDocument ?? null,
         recordedAt: new Date(),
         recordedByMemberId: null,
         createdAt: new Date(),
@@ -166,6 +176,9 @@ function makeRepo(initial: ScheduledService[]) {
           position: i,
           ...p,
         })),
+        signature: input.signature
+          ? { id: 'sig-1', position: 0, ...input.signature }
+          : null,
       };
       return Promise.resolve({ ...row });
     }),
@@ -181,6 +194,11 @@ type BuildOptions = {
   disposalTrips?: { ensureOpenTripSafely: jest.Mock };
   modules?: string[];
   serviceCompletion?: { onServicesCompleted: jest.Mock };
+  driverApp?: DriverAppSettings;
+  clientWasteTypes?: {
+    findAllowedWasteTypes: jest.Mock;
+    describeRejection?: jest.Mock;
+  };
 };
 
 function makeDepartures(
@@ -231,6 +249,7 @@ function makeDepartures(
 
 function build(initial: ScheduledService[], options: BuildOptions = {}) {
   invalidateOrganizationModules(ORG);
+  invalidateOrganizationSettings(ORG);
   const { repo, store } = makeRepo(initial);
   const departures = makeDepartures(store, options.departures ?? []);
   const vehicleDepartures = {
@@ -261,9 +280,37 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     removeDocument: jest.fn(),
   };
   const fileStorage = { resolvePath: jest.fn((p: string) => `/uploads/${p}`) };
+  const vehicleCatalogItems = [
+    {
+      code: 'SOAT',
+      label: 'SOAT',
+      active: true,
+      required: true,
+      requiresExpiry: true,
+    },
+    {
+      code: 'TECNOMECANICA',
+      label: 'Revisión técnico-mecánica',
+      active: true,
+      required: true,
+      requiresExpiry: true,
+    },
+    {
+      code: 'POLIZA_AMBIENTAL',
+      label: 'Póliza ambiental',
+      active: true,
+      required: true,
+      requiresExpiry: true,
+    },
+  ];
+  const vehicleCatalog = {
+    findActive: jest.fn().mockResolvedValue(vehicleCatalogItems),
+    findAll: jest.fn().mockResolvedValue(vehicleCatalogItems),
+  };
   const vehicleDocuments = new VehicleDocumentsService(
     vehicleRepo as unknown as VehicleRepositoryPort,
     fileStorage as never,
+    vehicleCatalog as never,
   );
   const materializeForDate = jest.fn();
   const prisma = {
@@ -303,6 +350,11 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
         })),
       ),
     },
+    organizationSetting: {
+      findUnique: jest.fn().mockResolvedValue({
+        config: options.driverApp ?? LEGACY_DRIVER_APP_SETTINGS,
+      }),
+    },
   };
   const service = new DriverPortalService(
     prisma as never,
@@ -327,7 +379,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     undefined,
     undefined,
     options.disposalTrips as never,
-    undefined,
+    options.clientWasteTypes as never,
     undefined,
     undefined,
     undefined,
@@ -338,6 +390,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     repo,
     store,
     departures,
+    vehicleDepartures,
     vehicleRepo,
     materializeForDate,
     prisma,
@@ -386,6 +439,9 @@ describe('DriverPortalService stages', () => {
     expect(store.get('s-1')?.result?.manifestNumber).toBe('MAN-001');
     expect(detail.collection).toEqual({
       manifestNumber: 'MAN-001',
+      receivedByName: null,
+      receivedByDocument: null,
+      signature: null,
       photos: [{ id: 'p-0', mimeType: 'image/jpeg' }],
       discharges: [
         {
@@ -662,6 +718,27 @@ describe('DriverPortalService stages', () => {
       expect(unlinkMock).toHaveBeenCalledWith(photo.path);
     });
 
+    it('uses producto wording when the organization has no waste module', async () => {
+      const { service } = build([makeService({ status: 'RECOLECTANDO' })], {
+        modules: ['TMS_CORE'],
+      });
+      await expect(
+        service.recordCollection(
+          'u',
+          's-1',
+          {
+            ...validInput,
+            discharges: [
+              { wasteTypeId: 'wt-x', quantity: 3, measurementUnitId: 'mu-kg' },
+            ],
+          },
+          [photo],
+        ),
+      ).rejects.toThrow(
+        'Uno o más productos no son válidos para tu organización.',
+      );
+    });
+
     it('rejects a duplicated wasteTypeId', async () => {
       const { service, repo } = build([
         makeService({ status: 'RECOLECTANDO' }),
@@ -804,6 +881,9 @@ describe('DriverPortalService stages', () => {
         executionResult: 'EJECUTADO',
         servicesAttendedCount: 1,
         manifestNumber: 'MAN-OLD',
+        receivedByName: null,
+        receivedByDocument: null,
+        signature: null,
         recordedAt: new Date(),
         recordedByMemberId: null,
         createdAt: new Date(),
@@ -1120,7 +1200,13 @@ describe('DriverPortalService.getProfile', () => {
     Object.assign(prisma, {
       organization: { findUnique: jest.fn().mockResolvedValue(null) },
       organizationModule: {
-        findMany: jest.fn().mockResolvedValue([{ module: 'WASTE' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { module: 'TMS_CORE' },
+            { module: 'WEIGHING' },
+            { module: 'WASTE' },
+          ]),
       },
     });
     const locateServices = jest.fn().mockResolvedValue({ candidates: [] });
@@ -1130,10 +1216,36 @@ describe('DriverPortalService.getProfile', () => {
 
     expect(profile.kpis).toMatchObject({ assigned: 3, completed: 2 });
     expect(profile.organization.wasteEnabled).toBe(true);
+    expect(profile.organization.modules).toEqual([
+      'TMS_CORE',
+      'WEIGHING',
+      'WASTE',
+    ]);
     expect(locateServices).toHaveBeenCalledWith(ORG, [
       expect.objectContaining({ id: 's-1' }),
       expect.objectContaining({ id: 's-2' }),
     ]);
+  });
+
+  it('returns the enabled modules and wasteEnabled false without WASTE', async () => {
+    const { service, prisma } = build([], {
+      modules: ['TMS_CORE', 'WEIGHING'],
+    });
+    Object.assign(prisma, {
+      organization: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: ORG,
+          name: 'Empresa genérica',
+          logo: null,
+          metadata: null,
+        }),
+      },
+    });
+
+    const profile = await service.getProfile('u');
+
+    expect(profile.organization.modules).toEqual(['TMS_CORE', 'WEIGHING']);
+    expect(profile.organization.wasteEnabled).toBe(false);
   });
 });
 
@@ -1164,6 +1276,17 @@ describe('DriverPortalService.getDisposal', () => {
     lat: 4.6,
     lng: -74.1,
   };
+
+  it('rejects disposal and unload without the weighing module', async () => {
+    const { service } = build([], { modules: ['TMS_CORE'] });
+
+    await expect(service.getDisposal('u')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(
+      service.confirmUnload('u', 'trip-1', {}),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
 
   it('returns NONE while the driver still has open services today', async () => {
     const { service } = build([
@@ -1461,22 +1584,26 @@ describe('startRouteSchema', () => {
     expect(startRouteSchema.safeParse(withoutCrew).success).toBe(false);
   });
 
-  it.each(['documents', 'maintenance', 'fuel', 'safetyKit'])(
-    'rejects an unchecked or missing %s item',
-    (key) => {
-      expect(
-        startRouteSchema.safeParse({
-          ...startInput,
-          checklist: { ...startInput.checklist, [key]: false },
-        }).success,
-      ).toBe(false);
-      const checklist: Record<string, boolean> = { ...startInput.checklist };
-      delete checklist[key];
-      expect(
-        startRouteSchema.safeParse({ ...startInput, checklist }).success,
-      ).toBe(false);
-    },
-  );
+  it('rejects an unchecked item or an empty checklist', () => {
+    expect(
+      startRouteSchema.safeParse({
+        ...startInput,
+        checklist: { ...startInput.checklist, documents: false },
+      }).success,
+    ).toBe(false);
+    expect(
+      startRouteSchema.safeParse({ ...startInput, checklist: {} }).success,
+    ).toBe(false);
+  });
+
+  it('accepts custom checklist keys', () => {
+    expect(
+      startRouteSchema.safeParse({
+        ...startInput,
+        checklist: { luces: true, llantas: true },
+      }).success,
+    ).toBe(true);
+  });
 
   it('accepts null coordinates and rejects out of range ones', () => {
     expect(
@@ -1697,5 +1824,282 @@ describe('DriverPortalService planned waste types', () => {
 
     expect(detail.status).toBe('PENDIENTE_INGRESO');
     expect(repo.completeWithResult).toHaveBeenCalled();
+  });
+});
+
+describe('DriverPortalService configurable driver app', () => {
+  const signature = {
+    filename: 'firma.png',
+    mimetype: 'image/png',
+    path: '/uploads/firma.png',
+    size: 120,
+  } as Express.Multer.File;
+
+  const generic = (
+    overrides: Partial<DriverAppSettings> = {},
+  ): DriverAppSettings => ({
+    ...DEFAULT_DRIVER_APP_SETTINGS,
+    proofOfDelivery: {
+      enabled: true,
+      name: 'required',
+      document: 'optional',
+      signature: 'optional',
+    },
+    ...overrides,
+  });
+
+  it('records a generic stop without document, items or photos and stores the signature', async () => {
+    const clientWasteTypes = {
+      findAllowedWasteTypes: jest.fn().mockResolvedValue([]),
+      describeRejection: jest.fn(),
+    };
+    const { service, repo } = build(
+      [makeService({ status: 'RECOLECTANDO', clientId: 'client-1' })],
+      {
+        modules: ['TMS_CORE'],
+        clientWasteTypes,
+        driverApp: generic({
+          photos: { min: 0 },
+          proofOfDelivery: {
+            enabled: true,
+            name: 'required',
+            document: 'optional',
+            signature: 'optional',
+          },
+        }),
+      },
+    );
+
+    const detail = await service.recordCollection(
+      'u',
+      's-1',
+      { receivedByName: 'Laura', receivedByDocument: 'CC 123' },
+      undefined,
+      signature,
+    );
+
+    expect(clientWasteTypes.findAllowedWasteTypes).not.toHaveBeenCalled();
+    expect(repo.completeWithResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'EJECUTADO',
+        manifestNumber: null,
+        receivedByName: 'Laura',
+        receivedByDocument: 'CC 123',
+        discharges: [],
+        photos: [],
+        signature: { storagePath: 'firma.png', mimeType: 'image/png' },
+      }),
+    );
+    expect(detail.status).toBe('EJECUTADO');
+    expect(detail.collection).toEqual(
+      expect.objectContaining({
+        manifestNumber: null,
+        receivedByName: 'Laura',
+        receivedByDocument: 'CC 123',
+        signature: { id: 'sig-1', mimeType: 'image/png' },
+        photos: [],
+        discharges: [],
+      }),
+    );
+  });
+
+  it('requires the configured document label when document mode is required', async () => {
+    const { service, repo } = build([makeService({ status: 'RECOLECTANDO' })], {
+      modules: ['TMS_CORE'],
+      driverApp: generic({
+        document: { mode: 'required', label: 'Número de remesa' },
+        photos: { min: 0 },
+      }),
+    });
+
+    await expect(
+      service.recordCollection(
+        'u',
+        's-1',
+        { receivedByName: 'Laura' },
+        undefined,
+      ),
+    ).rejects.toThrow('Número de remesa');
+    expect(repo.completeWithResult).not.toHaveBeenCalled();
+  });
+
+  it('requires at least one item when items mode is required', async () => {
+    const { service, repo } = build([makeService({ status: 'RECOLECTANDO' })], {
+      modules: ['TMS_CORE'],
+      driverApp: generic({
+        items: 'required',
+        photos: { min: 0 },
+      }),
+    });
+
+    await expect(
+      service.recordCollection(
+        'u',
+        's-1',
+        { receivedByName: 'Laura', discharges: [] },
+        undefined,
+      ),
+    ).rejects.toThrow('al menos un producto');
+    expect(repo.completeWithResult).not.toHaveBeenCalled();
+  });
+
+  it('requires a PNG signature when signature mode is required', async () => {
+    const { service, repo } = build([makeService({ status: 'RECOLECTANDO' })], {
+      modules: ['TMS_CORE'],
+      driverApp: generic({
+        photos: { min: 0 },
+        proofOfDelivery: {
+          enabled: true,
+          name: 'required',
+          document: 'optional',
+          signature: 'required',
+        },
+      }),
+    });
+
+    await expect(
+      service.recordCollection(
+        'u',
+        's-1',
+        { receivedByName: 'Laura' },
+        undefined,
+      ),
+    ).rejects.toThrow('La firma es obligatoria.');
+    await expect(
+      service.recordCollection(
+        'u',
+        's-1',
+        { receivedByName: 'Laura' },
+        undefined,
+        {
+          ...signature,
+          filename: 'firma.jpg',
+          mimetype: 'image/jpeg',
+          path: '/uploads/firma.jpg',
+        },
+      ),
+    ).rejects.toThrow('La firma debe ser una imagen PNG.');
+    expect(repo.completeWithResult).not.toHaveBeenCalled();
+  });
+
+  it('enforces the configured minimum photo count', async () => {
+    const { service, repo } = build([makeService({ status: 'RECOLECTANDO' })], {
+      modules: ['TMS_CORE'],
+      driverApp: generic({ photos: { min: 2 } }),
+    });
+
+    await expect(
+      service.recordCollection('u', 's-1', { receivedByName: 'Laura' }, [
+        photo,
+      ]),
+    ).rejects.toThrow('al menos 2 evidencias');
+    expect(repo.completeWithResult).not.toHaveBeenCalled();
+  });
+
+  it('returns every active product without WASTE and keeps client tariffs with WASTE', async () => {
+    const clientWasteTypes = {
+      findAllowedWasteTypes: jest.fn().mockResolvedValue([
+        {
+          id: 'wt-1',
+          code: 'PEL',
+          name: 'Peligrosos',
+          hazardous: true,
+          ordinary: false,
+          disposalSiteIds: [],
+        },
+      ]),
+      describeRejection: jest.fn(),
+    };
+    const genericBuild = build([makeService({ clientId: 'client-1' })], {
+      modules: ['TMS_CORE'],
+      clientWasteTypes,
+    });
+    const wasteBuild = build([makeService({ clientId: 'client-1' })], {
+      modules: ['TMS_CORE', 'WASTE'],
+      clientWasteTypes,
+    });
+
+    await expect(
+      genericBuild.service.getServiceWasteTypes('u', 's-1'),
+    ).resolves.toEqual(WASTE_TYPES);
+    expect(clientWasteTypes.findAllowedWasteTypes).not.toHaveBeenCalled();
+
+    invalidateOrganizationModules(ORG);
+    await expect(
+      wasteBuild.service.getServiceWasteTypes('u', 's-1'),
+    ).resolves.toEqual([
+      expect.objectContaining({ id: 'wt-1', name: 'Peligrosos' }),
+    ]);
+    expect(clientWasteTypes.findAllowedWasteTypes).toHaveBeenCalled();
+  });
+
+  it('accepts the configured departure checklist and rejects extra keys', async () => {
+    const driverApp = generic({
+      checklist: [
+        { key: 'documents', label: 'Documentos al día' },
+        { key: 'luces', label: 'Luces revisadas' },
+      ],
+    });
+    const { service, departures, vehicleDepartures } = build([], {
+      routes: [makeRoute()],
+      driverApp,
+    });
+    const valid = { documents: true, luces: true };
+
+    await expect(
+      service.startRoute('u', 'route-1', {
+        crewConfirmed: true,
+        checklist: valid,
+      }),
+    ).resolves.toMatchObject({ id: 'dep-1' });
+    expect(departures.startRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ checklist: valid }),
+    );
+
+    invalidateOrganizationSettings(ORG);
+    const extraBuild = build([], { routes: [makeRoute()], driverApp });
+    const extra = await extraBuild.service
+      .startRoute('u', 'route-1', {
+        crewConfirmed: true,
+        checklist: { ...valid, extra: true },
+      })
+      .catch((error: unknown) => error);
+    expect(extra).toBeInstanceOf(BadRequestException);
+    expect((extra as Error).message).toContain('configuración');
+
+    await expect(
+      service.registerVehicleDeparture('u', 'v-1', { checklist: valid }),
+    ).resolves.toMatchObject({ vehicleId: 'v-1' });
+    expect(vehicleDepartures.create).toHaveBeenCalledWith(
+      expect.objectContaining({ checklist: valid }),
+    );
+
+    await expect(
+      service.registerVehicleDeparture('u', 'v-1', {
+        checklist: { ...valid, extra: true },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('returns the configured driver app section in the profile', async () => {
+    const driverApp = generic({ photos: { min: 3 } });
+    const { service, prisma } = build([], {
+      modules: ['TMS_CORE'],
+      driverApp,
+    });
+    Object.assign(prisma, {
+      organization: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: ORG,
+          name: 'Empresa genérica',
+          logo: null,
+          metadata: null,
+        }),
+      },
+    });
+
+    const profile = await service.getProfile('u');
+
+    expect(profile.organization.driverApp).toEqual(driverApp);
   });
 });

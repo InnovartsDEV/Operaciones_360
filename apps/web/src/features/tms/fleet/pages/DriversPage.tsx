@@ -500,7 +500,7 @@ export function DriversPage() {
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Cédula</TableHead>
                                         <TableHead>Rol</TableHead>
-                                        <TableHead>Email</TableHead>
+                                        <TableHead>Correo</TableHead>
                                         <TableHead>Conductor asignado</TableHead>
                                     </TableRow>
                                 </TableHeader>

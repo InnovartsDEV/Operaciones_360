@@ -38,9 +38,29 @@ export function OrganizationReadinessPanel({
     const pending = data?.items.filter((item) => item.required && !item.ready).length ?? 0;
 
     return (
-        <section className="grid gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-base font-medium">Qué falta para operar</h3>
+        <section className="grid gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+                <div className="flex min-w-0 items-start gap-3">
+                    {data ? (
+                        data.ready ? (
+                            <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+                        ) : (
+                            <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        )
+                    ) : (
+                        <Circle aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                    )}
+                    <div className="grid min-w-0 gap-0.5">
+                        <h3 className="text-sm font-medium">Qué falta para operar</h3>
+                        <p className="text-xs text-muted-foreground">
+                            {data
+                                ? data.ready
+                                    ? 'La organización ya cumple los requisitos para operar.'
+                                    : `${pending} requisito${pending === 1 ? '' : 's'} pendiente${pending === 1 ? '' : 's'} por completar.`
+                                : 'Revisando requisitos de la organización…'}
+                        </p>
+                    </div>
+                </div>
                 {data && (
                     <Badge variant={data.ready ? 'default' : 'outline'}>
                         {data.ready ? 'Lista para operar' : `${pending} pendiente${pending === 1 ? '' : 's'}`}
@@ -86,15 +106,17 @@ export function OrganizationReadinessPanel({
                     const items = data.items.filter((item) => item.group === group);
                     if (items.length === 0) return null;
                     return (
-                        <div key={group} className="grid gap-1">
-                            <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                {ORGANIZATION_READINESS_GROUP_LABELS[group]}
-                            </h4>
+                        <div key={group} className="overflow-hidden rounded-xl border border-border">
+                            <div className="border-b border-border bg-muted/30 px-3 py-2">
+                                <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                    {ORGANIZATION_READINESS_GROUP_LABELS[group]}
+                                </h4>
+                            </div>
                             <ul className="divide-y divide-border">
                                 {items.map((item) => {
                                     const Icon = item.ready ? CheckCircle2 : item.required ? CircleAlert : Circle;
                                     return (
-                                        <li key={item.key} className="flex items-start gap-3 py-2">
+                                        <li key={item.key} className="flex items-start gap-3 px-3 py-2.5">
                                             <Icon
                                                 aria-hidden
                                                 className={
@@ -112,7 +134,9 @@ export function OrganizationReadinessPanel({
                                                         <span className="font-normal text-muted-foreground"> · {item.count}</span>
                                                     )}
                                                 </span>
-                                                <span className="text-sm text-muted-foreground">{item.description}</span>
+                                                <span className="text-xs leading-relaxed text-muted-foreground">
+                                                    {item.description}
+                                                </span>
                                             </div>
                                             <span className="sr-only">
                                                 {item.ready ? 'Listo' : item.required ? 'Falta' : 'Opcional'}

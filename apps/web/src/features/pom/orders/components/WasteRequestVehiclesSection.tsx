@@ -12,6 +12,7 @@ import { AlertCircle, CalendarClock, Pencil, Plus, Truck, XCircle } from 'lucide
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { formatDateOnly } from '../../../../lib/date-only';
+import { useTicketNumberFormatter } from '../../../../lib/ticket-number';
 import { cn } from '../../../../lib/utils';
 import { STATUS_BADGE_CLASS, STATUS_LABEL, schedulingKeys } from '../../../tms/scheduling';
 import { DisposalTripStatusBadge } from '../../../../components/disposal-trip-status-badge';
@@ -40,6 +41,7 @@ export function WasteRequestVehiclesSection({
     wasteRequest: WasteRequest;
     canManage: boolean;
 }) {
+    const formatTicket = useTicketNumberFormatter();
     const [scheduleMode, setScheduleMode] = useState<WasteRequestScheduleMode | null>(null);
     const [deliveryTarget, setDeliveryTarget] = useState<WasteRequestService | null>(null);
     const [cancelTarget, setCancelTarget] = useState<WasteRequestService | null>(null);
@@ -120,7 +122,7 @@ export function WasteRequestVehiclesSection({
                                     )}
                                     {service.ticketNumber !== null && (
                                         <span className="text-xs text-muted-foreground">
-                                            Tiquete N.º {service.ticketNumber}
+                                            Tiquete N.º {formatTicket(service.ticketNumber)}
                                         </span>
                                     )}
                                     {changeable && (
@@ -228,6 +230,7 @@ function DeliveryWindowsList({
     onEdit: (window: ClientDeliveryWindow) => void;
     onCancel: (window: ClientDeliveryWindow) => void;
 }) {
+    const formatTicket = useTicketNumberFormatter();
     return (
         <div className="flex flex-col gap-2">
             <h4 className="text-sm font-medium text-foreground">Franjas de ingreso</h4>
@@ -289,7 +292,7 @@ function DeliveryWindowsList({
                                             <span className="text-muted-foreground">
                                                 {formatDateOnly(entry.serviceDate)}
                                                 {entry.serviceNumber ? ` · ${entry.serviceNumber}` : ''}
-                                                {entry.ticketNumber !== null ? ` · Tiquete N.º ${entry.ticketNumber}` : ''}
+                                                {entry.ticketNumber !== null ? ` · Tiquete N.º ${formatTicket(entry.ticketNumber)}` : ''}
                                             </span>
                                             <span className="flex items-center gap-2">
                                                 {entry.outsideWindow && (

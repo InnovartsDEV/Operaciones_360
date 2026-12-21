@@ -1,5 +1,6 @@
 import type { WasteRequest } from '@repo/shared';
 import { formatDateOnly } from '../../../../lib/date-only';
+import { usePortalTicketNumberFormatter } from '../../../../lib/ticket-number';
 import { formatWeightKg } from '../../../../lib/weighing';
 import { shouldShowWasteRequestProgress } from '../../orders/lib/waste-request-progress';
 import { WasteRequestProgressBar } from '../../orders/components/WasteRequestProgressSection';
@@ -16,6 +17,7 @@ export function PortalProgressSection({
     variant?: 'card' | 'inline';
 }) {
     const terms = usePortalTerms();
+    const formatTicket = usePortalTicketNumberFormatter(wasteRequest.organizationId);
     const progress = wasteRequest.progress;
     if (!progress || !shouldShowWasteRequestProgress(wasteRequest) || progress.deliveredKg <= 0) return null;
     const known = progress.requestedKg !== null;
@@ -71,7 +73,7 @@ export function PortalProgressSection({
                         {progress.trips.map((trip) => (
                             <li key={trip.tripId} className="flex items-baseline justify-between gap-3">
                                 <span>
-                                    {trip.ticketNumber !== null ? `Tiquete N.º ${trip.ticketNumber}` : 'Pesaje'} ·{' '}
+                                    {trip.ticketNumber !== null ? `Tiquete N.º ${formatTicket(trip.ticketNumber)}` : 'Pesaje'} ·{' '}
                                     {formatDateOnly(trip.serviceDate)}
                                 </span>
                                 <span className="font-medium tabular-nums text-foreground">

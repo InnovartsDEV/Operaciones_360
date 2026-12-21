@@ -1,4 +1,10 @@
-import { isOrderClosedCategory, type OrganizationBranding, type OrganizationModuleCode, type WasteRequest } from '@repo/shared';
+import {
+    isOrderClosedCategory,
+    type OrganizationBranding,
+    type OrganizationModuleCode,
+    type SequenceFormat,
+    type WasteRequest,
+} from '@repo/shared';
 
 export const portalCurrency = new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -30,6 +36,7 @@ export type ClientPortalOrganization = {
     clientSiesaVerified: boolean;
     wasteEnabled: boolean;
     enabledModules: OrganizationModuleCode[];
+    weighingTicketFormat?: SequenceFormat;
     branding?: OrganizationBranding | null;
 };
 

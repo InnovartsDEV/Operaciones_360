@@ -5,17 +5,31 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { CreateParameterType, UpdateParameterType } from '@repo/shared';
+import type {
+  CreateParameterType,
+  OrganizationModuleCode,
+  UpdateParameterType,
+} from '@repo/shared';
+import { DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE } from '@repo/shared';
+import { getEnabledModules } from '../../../../lib/organization-modules';
+import { PrismaService } from '../../../platform/prisma/prisma.service';
 import {
   PARAMETER_TYPE_REPOSITORY,
   type ParameterTypeRepositoryPort,
 } from '../domain/ports/parameter-type.repository.port';
+
+const REQUIRED_MODULES_BY_TYPE_CODE: Readonly<
+  Record<string, readonly OrganizationModuleCode[]>
+> = {
+  [DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE]: ['WEIGHING'],
+};
 
 @Injectable()
 export class ParameterTypesService {
   constructor(
     @Inject(PARAMETER_TYPE_REPOSITORY)
     private readonly parameterTypeRepository: ParameterTypeRepositoryPort,
+    private readonly prisma: PrismaService,
   ) {}
 
   async create(organizationId: string, dto: CreateParameterType) {
@@ -39,8 +53,15 @@ export class ParameterTypesService {
     }
   }
 
-  findAll(organizationId: string) {
-    return this.parameterTypeRepository.findAll(organizationId);
+  async findAll(organizationId: string) {
+    const [types, modules] = await Promise.all([
+      this.parameterTypeRepository.findAll(organizationId),
+      getEnabledModules(this.prisma, organizationId),
+    ]);
+    return types.filter((type) => {
+      const required = REQUIRED_MODULES_BY_TYPE_CODE[type.code];
+      return !required || required.every((module) => modules.has(module));
+    });
   }
 
   private async findOwned(id: string, organizationId: string) {

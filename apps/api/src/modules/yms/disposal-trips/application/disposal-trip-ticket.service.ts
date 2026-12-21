@@ -7,17 +7,21 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  DEFAULT_TICKET_SETTINGS,
   NET_WEIGHT_METHOD_LABEL,
   PARK_ENTRY_TYPE_LABEL,
+  formatSequenceCode,
   parkEntryTypeOf,
-  parseWeighingSettings,
+  parseBranding,
   resolveTicketHeader,
   sortParkEntryTypes,
   type CodeNameRef,
   type DisposalTripTicketStage,
-  type ResolvedTicketHeader,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { getOrganizationSettings } from '../../../../lib/organization-settings';
+import { getEnabledModules } from '../../../../lib/organization-modules';
+import { getWeighingTicketFormat } from '../../../../lib/ticket-number';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
@@ -50,7 +54,6 @@ import {
   TICKET_NO_DRIVER_VALUE,
   buildTicketVerificationUrl,
   formatTicketDateTime,
-  formatTicketNumber,
   formatTicketQuantity,
   formatTicketWeight,
   joinDistinct,
@@ -85,18 +88,36 @@ export class DisposalTripTicketService {
     private readonly prisma?: PrismaService,
   ) {}
 
-  private async ticketHeader(
-    organizationId: string,
-  ): Promise<ResolvedTicketHeader> {
-    const organization = await this.prisma?.organization.findUnique({
-      where: { id: organizationId },
-      select: { name: true, nit: true, metadata: true },
-    });
-    if (!organization) return { titleLines: [], detailLines: [] };
-    return resolveTicketHeader(
-      parseWeighingSettings(organization.metadata).ticketHeader,
-      organization,
-    );
+  private async ticketConfiguration(organizationId: string) {
+    if (!this.prisma) {
+      return {
+        header: { titleLines: [], detailLines: [] },
+        logo: null,
+        settings: DEFAULT_TICKET_SETTINGS,
+        wasteEnabled: false,
+      };
+    }
+    const [organization, settings, modules] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { name: true, nit: true, metadata: true, logo: true },
+      }),
+      getOrganizationSettings(this.prisma, organizationId, 'TICKET'),
+      getEnabledModules(this.prisma, organizationId),
+    ]);
+    const header = organization
+      ? resolveTicketHeader(settings.header, organization)
+      : { titleLines: [], detailLines: [] };
+    const logo =
+      organization?.logo ??
+      parseBranding(organization?.metadata).logoUrl ??
+      null;
+    return {
+      header,
+      logo,
+      settings,
+      wasteEnabled: modules.has('WASTE'),
+    };
   }
 
   async generate(
@@ -187,7 +208,8 @@ export class DisposalTripTicketService {
       driverNames,
       capacity,
       services,
-      header,
+      ticketConfig,
+      ticketFormat,
     ] = await Promise.all([
       clientIds.length > 0
         ? this.clientDirectory.findOrganizationClients(
@@ -208,7 +230,8 @@ export class DisposalTripTicketService {
       serviceIds.length > 0
         ? this.scheduledServices.findByIds(organizationId, serviceIds)
         : Promise.resolve([] as ScheduledService[]),
-      this.ticketHeader(organizationId),
+      this.ticketConfiguration(organizationId),
+      getWeighingTicketFormat(this.prisma, organizationId),
     ]);
     const entryTypes = sortParkEntryTypes(services.map(parkEntryTypeOf));
 
@@ -231,9 +254,13 @@ export class DisposalTripTicketService {
     const secondWeightAt = usesTare ? trip.unloadedAt : trip.exitAt;
 
     return {
-      header,
+      header: ticketConfig.header,
+      logo: ticketConfig.logo,
+      fields: ticketConfig.settings.fields,
+      texts: ticketConfig.settings.texts,
+      wasteEnabled: ticketConfig.wasteEnabled,
       stage,
-      ticketNumber: formatTicketNumber(ticketNumber),
+      ticketNumber: formatSequenceCode(ticketFormat, ticketNumber),
       client: joinDistinct(tripClients.map((client) => client?.name)),
       nit: joinDistinct(
         trip.entries.map(

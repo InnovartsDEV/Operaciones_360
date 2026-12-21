@@ -15,6 +15,7 @@ import {
     AlertDialogTitle,
 } from '../../../../components/ui/alert-dialog';
 import { formatTime, useConfirmDriverUnload } from '../lib/driver-portal';
+import { useDriverTerms } from '../lib/driver-terms';
 import { DisposalTripStatusBadge } from '../../../../components/disposal-trip-status-badge';
 
 const DriverDisposalCellMap = lazy(() =>
@@ -80,6 +81,7 @@ function hasCoordinates(cell: DriverDisposalCell) {
 }
 
 function DisposalCellList({ cells }: { cells: DriverDisposalCell[] }) {
+    const terms = useDriverTerms();
     return (
         <div className="flex flex-col gap-3 border-t border-border pt-3">
             <ul className="flex flex-col gap-3">
@@ -105,7 +107,7 @@ function DisposalCellList({ cells }: { cells: DriverDisposalCell[] }) {
                             <span className="flex items-start gap-1 text-xs text-muted-foreground">
                                 <Recycle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                                 <span>
-                                    Residuos:{' '}
+                                    {terms.wasteEnabled ? 'Residuos' : 'Productos'}:{' '}
                                     <span className="font-medium text-foreground">
                                         {cell.wasteTypes.map((type) => type.name).join(', ')}
                                     </span>
@@ -136,6 +138,7 @@ function UnloadConfirmation({
     requiresExitWeighing: boolean;
     optional: boolean;
 }) {
+    const terms = useDriverTerms();
     const nextStep = requiresExitWeighing ? 'Pasa por la báscula de salida.' : 'Este vehículo no requiere pesaje de salida.';
     const [confirming, setConfirming] = useState(false);
     const confirm = useConfirmDriverUnload();
@@ -180,7 +183,9 @@ function UnloadConfirmation({
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Confirmas la descarga?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            ¿Ya descargaste todo el residuo en las celdas indicadas?{' '}
+                            {terms.wasteEnabled
+                                ? '¿Ya descargaste todo el residuo en las celdas indicadas?'
+                                : '¿Ya descargaste todo el producto en las celdas indicadas?'}{' '}
                             {requiresExitWeighing
                                 ? 'Después de confirmar, pasa por la báscula de salida.'
                                 : 'Con la confirmación se cierra el pesaje de este viaje.'}

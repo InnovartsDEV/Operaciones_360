@@ -1,23 +1,25 @@
-import { DEPARTURE_CHECKLIST_KEYS, DEPARTURE_CHECKLIST_LABELS } from '@repo/shared';
+import type { DriverAppChecklistItem } from '@repo/shared';
 import { CHECKED_BOX_CLASS, CHECKED_ROW_CLASS, type DepartureChecklistValue } from '../lib/departure-checklist';
 import { cn } from '../../../../lib/utils';
 import { Checkbox } from '../../../../components/ui/checkbox';
 
 export function DepartureChecklist({
+    items,
     value,
     onChange,
     disabled = false,
 }: {
+    items: readonly DriverAppChecklistItem[];
     value: DepartureChecklistValue;
     onChange?: (value: DepartureChecklistValue) => void;
     disabled?: boolean;
 }) {
     return (
         <ul className="flex flex-col gap-2">
-            {DEPARTURE_CHECKLIST_KEYS.map((key) => {
-                const checked = value[key];
+            {items.map((item) => {
+                const checked = value[item.key] === true;
                 return (
-                    <li key={key}>
+                    <li key={item.key}>
                         <label
                             className={cn(
                                 'flex items-center gap-3 rounded-lg border border-border px-3 py-3 transition-colors',
@@ -28,7 +30,7 @@ export function DepartureChecklist({
                             <Checkbox
                                 checked={checked}
                                 disabled={disabled}
-                                onCheckedChange={(next) => onChange?.({ ...value, [key]: next === true })}
+                                onCheckedChange={(next) => onChange?.({ ...value, [item.key]: next === true })}
                                 className={CHECKED_BOX_CLASS}
                             />
                             <span
@@ -37,7 +39,7 @@ export function DepartureChecklist({
                                     checked && 'text-green-800 line-through decoration-green-700/60 dark:text-green-300',
                                 )}
                             >
-                                {DEPARTURE_CHECKLIST_LABELS[key]}
+                                {item.label}
                             </span>
                         </label>
                     </li>

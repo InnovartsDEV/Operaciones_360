@@ -7,6 +7,8 @@ export type VehicleDocumentUploader = 'DRIVER' | 'STAFF';
 export type VehicleDocumentView = {
     type: VehicleDocumentType;
     label: string;
+    required: boolean;
+    requiresExpiry: boolean;
     status: VehicleDocumentStatus;
     hasFile: boolean;
     fileName: string | null;

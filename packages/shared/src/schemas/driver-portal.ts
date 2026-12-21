@@ -12,7 +12,7 @@ export const driverOccurredAtSchema = z.iso
     .datetime({ offset: true, error: DRIVER_OCCURRED_AT_INVALID_MESSAGE })
     .optional();
 
-export const DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE = 'Selecciona la unidad de medida de cada residuo.';
+export const DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE = 'Selecciona la unidad de medida.';
 
 export const driverCollectionDischargeSchema = z.object({
     wasteTypeId: z.string().min(1),
@@ -28,16 +28,23 @@ export const DRIVER_COLLECTION_PHOTO_MIN_COUNT = 1;
 export const DRIVER_COLLECTION_PHOTO_MAX_COUNT = 5;
 export const DRIVER_COLLECTION_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 export const DRIVER_COLLECTION_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const DRIVER_SIGNATURE_MIME_TYPE = 'image/png';
 
 export const driverCollectionInputSchema = z.object({
-    manifestNumber: z.string().trim().min(1, 'El número de manifiesto es obligatorio.').max(100),
+    manifestNumber: z
+        .string()
+        .trim()
+        .max(100, 'El documento de soporte no puede superar 100 caracteres.')
+        .optional(),
     discharges: z
         .array(driverCollectionDischargeSchema)
-        .min(1, 'Registra al menos un tipo de residuo.')
         .max(
             DRIVER_COLLECTION_MAX_DISCHARGES,
-            `Puedes registrar como máximo ${DRIVER_COLLECTION_MAX_DISCHARGES} tipos de residuo.`,
-        ),
+            `Puedes registrar como máximo ${DRIVER_COLLECTION_MAX_DISCHARGES} ítems.`,
+        )
+        .default([]),
+    receivedByName: z.string().trim().max(120).optional(),
+    receivedByDocument: z.string().trim().max(40).optional(),
     occurredAt: driverOccurredAtSchema,
 });
 export type DriverCollectionInput = z.infer<typeof driverCollectionInputSchema>;
@@ -54,12 +61,39 @@ export type DriverAdvanceService = z.infer<typeof driverAdvanceServiceSchema>;
 export const DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE =
     'Los servicios de ruta fija se confirman al iniciar la ruta. Confirma la tripulación e inicia la ruta desde "Mis rutas".';
 
-export const departureChecklistSchema = z.object({
-    documents: z.literal(true, 'Confirma que los documentos están al día.'),
-    maintenance: z.literal(true, 'Confirma que el mantenimiento está verificado.'),
-    fuel: z.literal(true, 'Confirma que el combustible está completo.'),
-    safetyKit: z.literal(true, 'Confirma que el kit de seguridad está revisado.'),
-});
+export const VEHICLE_DEPARTURE_REQUIRED_MESSAGE =
+    'Confirma la salida del vehículo en la pestaña Vehículo antes de iniciar ruta.';
+export const VEHICLE_DEPARTURE_ALREADY_REGISTERED_MESSAGE = 'La salida de este vehículo ya fue registrada hoy.';
+export const DEPARTURE_CHECKLIST_REQUIRED_MESSAGE =
+    'Completa todos los puntos de la revisión antes de iniciar la ruta.';
+export const DEPARTURE_CHECKLIST_INVALID_MESSAGE =
+    'La lista de salida no coincide con la configuración de la empresa.';
+
+export const departureChecklistSchema = z
+    .record(
+        z
+            .string()
+            .trim()
+            .regex(/^[a-zA-Z0-9_]{1,30}$/, 'La clave de la revisión no es válida.'),
+        z.boolean().refine((value) => value, 'Confirma todos los puntos de la revisión.'),
+    )
+    .refine((value) => Object.keys(value).length > 0, 'Confirma todos los puntos de la revisión.');
+
+export function departureChecklistError(
+    checklist: Record<string, boolean> | undefined,
+    items: readonly { key: string }[],
+): string | null {
+    if (!checklist) return DEPARTURE_CHECKLIST_REQUIRED_MESSAGE;
+    const configured = new Set(items.map((item) => item.key));
+    for (const key of Object.keys(checklist)) {
+        if (!configured.has(key)) return DEPARTURE_CHECKLIST_INVALID_MESSAGE;
+        if (checklist[key] !== true) return DEPARTURE_CHECKLIST_REQUIRED_MESSAGE;
+    }
+    for (const key of configured) {
+        if (checklist[key] !== true) return DEPARTURE_CHECKLIST_REQUIRED_MESSAGE;
+    }
+    return null;
+}
 
 export const startRouteSchema = z.object({
     crewConfirmed: z.literal(true, 'Debes confirmar la tripulación antes de iniciar la ruta.'),
@@ -76,12 +110,6 @@ export const vehicleDepartureSchema = z.object({
     occurredAt: driverOccurredAtSchema,
 });
 export type VehicleDepartureInput = z.infer<typeof vehicleDepartureSchema>;
-
-export const VEHICLE_DEPARTURE_REQUIRED_MESSAGE =
-    'Confirma la salida del vehículo en la pestaña Vehículo antes de iniciar ruta.';
-export const VEHICLE_DEPARTURE_ALREADY_REGISTERED_MESSAGE = 'La salida de este vehículo ya fue registrada hoy.';
-export const DEPARTURE_CHECKLIST_REQUIRED_MESSAGE =
-    'Completa todos los puntos de la revisión antes de iniciar la ruta.';
 export type StartRoute = z.infer<typeof startRouteSchema>;
 
 export const driverConfirmUnloadSchema = z.object({

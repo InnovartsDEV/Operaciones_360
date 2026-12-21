@@ -34,6 +34,7 @@ import { ServiceTypeBadge } from "./ServiceTypeBadge";
 import { WasteTypeChips } from "./WasteTypeChips";
 import type { MapPoint } from "./ServiceLocationMap";
 import { useBusinessTerms } from '../../../../lib/business-terms';
+import { scheduleEvidencePhotoUrl } from "@/lib/collection-evidence";
 
 const ServiceLocationMap = lazy(() =>
   import("./ServiceLocationMap").then((module) => ({
@@ -326,6 +327,43 @@ export function ScheduleServiceDetailDialog({
                   <p className="text-sm text-muted-foreground">
                     No se registraron {terms.items} descargados.
                   </p>
+                )}
+                {(service.result.receivedByName ||
+                  service.result.receivedByDocument ||
+                  service.result.signature) && (
+                  <div className="mt-3 flex flex-col gap-3 rounded-lg border border-border p-3">
+                    <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      Recibido por
+                    </h4>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                      {service.result.receivedByName && (
+                        <Field label="Nombre">
+                          {service.result.receivedByName}
+                        </Field>
+                      )}
+                      {service.result.receivedByDocument && (
+                        <Field label="Documento">
+                          {service.result.receivedByDocument}
+                        </Field>
+                      )}
+                    </dl>
+                    {service.result.signature && (
+                      <div className="grid gap-1">
+                        <span className="text-xs text-muted-foreground">
+                          Firma
+                        </span>
+                        <img
+                          src={scheduleEvidencePhotoUrl(
+                            service.id,
+                            service.result.signature.id,
+                          )}
+                          alt="Firma de quien recibe"
+                          loading="lazy"
+                          className="max-h-44 w-full max-w-xs rounded-md border border-border bg-white object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
                 )}
               </Block>
             </>

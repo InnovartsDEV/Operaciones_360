@@ -412,7 +412,7 @@ function BrandPreview({
                         <div className="size-5 rounded-full bg-muted" />
                         <div className="flex flex-col">
                             <span className="text-[9px] font-medium">Ana Torres</span>
-                            <span className="text-[8px] text-muted-foreground">Admin</span>
+                            <span className="text-[8px] text-muted-foreground">Administrador</span>
                         </div>
                     </div>
                 </aside>

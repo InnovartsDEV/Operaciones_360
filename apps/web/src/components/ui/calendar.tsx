@@ -12,6 +12,29 @@ import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react"
 
+const dateFormatter = new Intl.DateTimeFormat("es-CO", { dateStyle: "full" })
+
+const DEFAULT_CALENDAR_LABELS: NonNullable<
+  React.ComponentProps<typeof DayPicker>["labels"]
+> = {
+  labelPrevious: () => "Mes anterior",
+  labelNext: () => "Mes siguiente",
+  labelMonthDropdown: () => "Selecciona el mes",
+  labelYearDropdown: () => "Selecciona el año",
+  labelWeekNumberHeader: () => "Número de semana",
+  labelDayButton: (date, modifiers) => {
+    let label = dateFormatter.format(date)
+    if (modifiers.today) label = `Hoy, ${label}`
+    if (modifiers.selected) label = `${label}, seleccionado`
+    return label
+  },
+  labelGridcell: (date, modifiers) => {
+    let label = dateFormatter.format(date)
+    if (modifiers?.today) label = `Hoy, ${label}`
+    return label
+  },
+}
+
 function Calendar({
   className,
   classNames,
@@ -21,6 +44,7 @@ function Calendar({
   locale,
   formatters,
   components,
+  labels,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
@@ -38,6 +62,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       locale={locale}
+      labels={{ ...DEFAULT_CALENDAR_LABELS, ...labels }}
       formatters={{
         formatMonthDropdown: (date) =>
           date.toLocaleString(locale?.code, { month: "short" }),

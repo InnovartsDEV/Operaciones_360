@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { DriverVehicleDepartureStatus } from '@repo/shared';
+import type { DriverAppChecklistItem, DriverVehicleDepartureStatus } from '@repo/shared';
 import { AlertCircle, CheckCircle2, Loader2, Truck } from 'lucide-react';
 import {
     driverVehicleDeparturesQueryOptions,
     formatTime,
     useRegisterVehicleDeparture,
 } from '../lib/driver-portal';
+import { useDriverChecklist } from '../lib/driver-terms';
 import {
-    EMPTY_DEPARTURE_CHECKLIST,
+    emptyDepartureChecklist,
     isDepartureChecklistComplete,
     type DepartureChecklistValue,
 } from '../lib/departure-checklist';
@@ -21,6 +22,8 @@ import { DepartureChecklist } from './DepartureChecklist';
 
 export function VehicleDepartureSection() {
     const { data: statuses, isPending, error } = useQuery(driverVehicleDeparturesQueryOptions());
+    const items = useDriverChecklist();
+    const itemsKey = items.map((item) => `${item.key}:${item.label}`).join('|');
 
     return (
         <section aria-labelledby="vehicle-departure-title" className="flex flex-col gap-3">
@@ -45,16 +48,24 @@ export function VehicleDepartureSection() {
                 </p>
             )}
 
-            {statuses?.map((status) => <VehicleDepartureCard key={status.vehicleId} status={status} />)}
+            {statuses?.map((status) => (
+                <VehicleDepartureCard key={`${status.vehicleId}:${itemsKey}`} status={status} items={items} />
+            ))}
         </section>
     );
 }
 
-function VehicleDepartureCard({ status }: { status: DriverVehicleDepartureStatus }) {
-    const [checklist, setChecklist] = useState<DepartureChecklistValue>(EMPTY_DEPARTURE_CHECKLIST);
+function VehicleDepartureCard({
+    status,
+    items,
+}: {
+    status: DriverVehicleDepartureStatus;
+    items: readonly DriverAppChecklistItem[];
+}) {
+    const [checklist, setChecklist] = useState<DepartureChecklistValue>(() => emptyDepartureChecklist(items));
     const register = useRegisterVehicleDeparture();
     const departure = status.departure;
-    const complete = isDepartureChecklistComplete(checklist);
+    const complete = isDepartureChecklistComplete(checklist, items);
 
     return (
         <article className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
@@ -75,11 +86,11 @@ function VehicleDepartureCard({ status }: { status: DriverVehicleDepartureStatus
                         Salida registrada a las {formatTime(departure.departedAt)}
                         {departure.source === 'RUTA_FIJA' ? ' desde ruta fija' : ''}.
                     </p>
-                    <DepartureChecklist value={departure.checklist} disabled />
+                    <DepartureChecklist items={items} value={departure.checklist} disabled />
                 </>
             ) : (
                 <>
-                    <DepartureChecklist value={checklist} onChange={setChecklist} disabled={register.isBusy} />
+                    <DepartureChecklist items={items} value={checklist} onChange={setChecklist} disabled={register.isBusy} />
                     <Button
                         type="button"
                         className={cn('h-11 w-full sm:w-fit', !complete && 'opacity-50')}
@@ -87,7 +98,7 @@ function VehicleDepartureCard({ status }: { status: DriverVehicleDepartureStatus
                         disabled={register.isBusy}
                         onClick={() => {
                             if (!complete) return;
-                            void register.register(status);
+                            void register.register(status, checklist);
                         }}
                     >
                         {register.isBusy ? (

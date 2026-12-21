@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { formatSequenceCode, sequenceScopeKey } from '@repo/shared';
 import { nextSequence } from '../../../../common/sequence/next-sequence';
-
-const FOLIO_PREFIX = 'PAB';
-const FOLIO_PAD_LENGTH = 5;
+import { getOrganizationSettings } from '../../../../lib/organization-settings';
 
 @Injectable()
 export class FolioService {
@@ -11,7 +10,16 @@ export class FolioService {
     tx: Prisma.TransactionClient,
     organizationId: string,
   ): Promise<string> {
-    const value = await nextSequence(tx, organizationId, 'ORDER_FOLIO');
-    return `${FOLIO_PREFIX}-${String(value).padStart(FOLIO_PAD_LENGTH, '0')}`;
+    const { orderFolio: format } = await getOrganizationSettings(
+      tx,
+      organizationId,
+      'SEQUENCES',
+    );
+    const now = new Date();
+    const value = await nextSequence(tx, organizationId, 'ORDER_FOLIO', 1, {
+      scopeKey: sequenceScopeKey(format, now),
+      startAt: format.startAt,
+    });
+    return formatSequenceCode(format, value, now);
   }
 }

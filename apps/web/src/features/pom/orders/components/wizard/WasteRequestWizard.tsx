@@ -161,8 +161,16 @@ export function WasteRequestWizard({
         transport.onUploadDraftDocument,
     );
 
-    const requiredDocumentCodes = new Set(precheck.result?.requiredDocumentCodes ?? []);
-    if (form.requesterRut?.trim()) requiredDocumentCodes.add(RUT_DOCUMENT_CODE);
+    const requiredDocs = useMemo(() => {
+        const codes = new Set(precheck.result?.requiredDocumentCodes ?? []);
+        if (form.requesterRut?.trim()) codes.add(RUT_DOCUMENT_CODE);
+        return catalogs.requiredDocument.filter((doc) => codes.has(doc.code));
+    }, [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut]);
+
+    const requiredDocumentCodes = useMemo(
+        () => new Set(requiredDocs.map((doc) => doc.code)),
+        [requiredDocs],
+    );
 
     const documentsComplete = [...requiredDocumentCodes].every(
         (code) => !!draft.uploaded[code],
@@ -211,18 +219,12 @@ export function WasteRequestWizard({
     const progress = Math.round((stepIndex / Math.max(1, stepIds.length - 1)) * 100);
     const StepIcon = STEP_ICONS[stepId];
 
-    const requiredDocs = useMemo(
-        () => catalogs.requiredDocument.filter((p) => requiredDocumentCodes.has(p.code)),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
-    );
     const supportDocs = useMemo(
         () =>
             catalogs.requiredDocument.filter(
                 (p) => !requiredDocumentCodes.has(p.code) && isSupportDocument(p.attributes),
             ),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
+        [catalogs.requiredDocument, requiredDocumentCodes],
     );
 
     const documentsMissingFields =

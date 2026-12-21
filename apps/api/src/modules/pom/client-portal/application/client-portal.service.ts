@@ -19,6 +19,8 @@ import { WasteRequestDocumentsService } from '../../waste-requests/application/w
 import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
 import { QuoteAuthorizationDocumentsService } from '../../waste-requests/application/quote-authorization-documents.service';
 import { getEnabledModules } from '../../../../lib/organization-modules';
+import { getOrganizationSettings } from '../../../../lib/organization-settings';
+import type { SequenceFormat } from '@repo/shared';
 
 @Injectable()
 export class ClientPortalService {
@@ -106,6 +108,18 @@ export class ClientPortalService {
         }),
       ),
     );
+    const ticketFormatByOrg = new Map(
+      await Promise.all(
+        organizations.map(async (org) => {
+          const settings = await getOrganizationSettings(
+            this.prisma,
+            org.id,
+            'SEQUENCES',
+          );
+          return [org.id, settings.weighingTicket] as const;
+        }),
+      ),
+    );
     return organizations.map((org) => {
       const branding = parseBranding(org.metadata);
       const clientId = clientIdByOrg.get(org.id) ?? null;
@@ -120,6 +134,7 @@ export class ClientPortalService {
           : false,
         wasteEnabled: enabledModules.includes('WASTE'),
         enabledModules,
+        weighingTicketFormat: ticketFormatByOrg.get(org.id) as SequenceFormat,
         branding: { ...branding, logoUrl: org.logo ?? branding.logoUrl },
       };
     });

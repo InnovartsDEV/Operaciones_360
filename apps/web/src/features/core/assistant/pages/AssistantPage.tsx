@@ -103,7 +103,7 @@ function toolLabels(terms: BusinessTerms): Record<string, string> {
         cambiar_estado_solicitud: 'Cambiando estado de la solicitud…',
         revalidar_cliente_solicitud: 'Revalidando cliente en Siesa…',
         decidir_cartera_solicitud: 'Registrando decisión de cartera…',
-        exportar_solicitudes: 'Generando export de solicitudes…',
+        exportar_solicitudes: 'Generando exportación de solicitudes…',
         eliminar_solicitud: 'Eliminando solicitud…',
     };
 }

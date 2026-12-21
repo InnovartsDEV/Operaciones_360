@@ -4,6 +4,7 @@ import type { Vehicle } from '../domain/entities/vehicle.entity';
 import type { VehicleRepositoryPort } from '../domain/ports/vehicle.repository.port';
 import type { StoredVehicleDocument } from '../domain/vehicle-documents';
 import { VehicleDocumentsService } from './vehicle-documents.service';
+import type { VehicleDocumentCatalogService } from './vehicle-document-catalog.service';
 
 jest.mock('fs/promises', () => ({
   ...jest.requireActual<typeof import('fs/promises')>('fs/promises'),
@@ -13,6 +14,29 @@ jest.mock('fs/promises', () => ({
 const unlinkMock = jest.mocked(unlink);
 
 const ORG = 'org-1';
+const CATALOG = [
+  {
+    code: 'SOAT',
+    label: 'SOAT',
+    active: true,
+    required: true,
+    requiresExpiry: true,
+  },
+  {
+    code: 'TECNOMECANICA',
+    label: 'Revisión técnico-mecánica',
+    active: true,
+    required: true,
+    requiresExpiry: true,
+  },
+  {
+    code: 'POLIZA_AMBIENTAL',
+    label: 'Póliza ambiental',
+    active: true,
+    required: true,
+    requiresExpiry: true,
+  },
+];
 const OLD_DOC: StoredVehicleDocument = {
   storagePath: 'old.pdf',
   fileName: 'soat-viejo.pdf',
@@ -90,11 +114,16 @@ function build(vehicle: Vehicle | null = makeVehicle()) {
     }),
   };
   const fileStorage = { resolvePath: jest.fn((p: string) => `/uploads/${p}`) };
+  const catalog = {
+    findActive: jest.fn(() => Promise.resolve(CATALOG)),
+    findAll: jest.fn(() => Promise.resolve(CATALOG)),
+  };
   const service = new VehicleDocumentsService(
     repo as unknown as VehicleRepositoryPort,
     fileStorage as never,
+    catalog as unknown as VehicleDocumentCatalogService,
   );
-  return { service, repo };
+  return { service, repo, catalog };
 }
 
 function uploadInput(overrides: Record<string, unknown> = {}) {
@@ -256,18 +285,54 @@ describe('VehicleDocumentsService.resolveFile', () => {
 });
 
 describe('VehicleDocumentsService views', () => {
-  it('exposes all document types without storage paths', () => {
+  it('exposes catalog documents without storage paths', async () => {
     const { service } = build();
-    const response = service.toResponse(
+    const response = await service.toResponse(
       makeVehicle(),
       new Date('2026-09-26T15:00:00.000Z'),
     );
     expect(response.documents).toHaveLength(3);
     expect(response.documents[0]).toMatchObject({
       type: 'SOAT',
+      label: 'SOAT',
+      required: true,
+      requiresExpiry: true,
       status: 'VENCIDO',
       hasFile: true,
     });
     expect(JSON.stringify(response)).not.toContain('old.pdf');
+  });
+
+  it('uses the active catalog of the organization and allows optional expiry', async () => {
+    const { service, repo, catalog } = build(makeVehicle({ documents: {} }));
+    catalog.findActive.mockResolvedValueOnce([
+      {
+        code: 'CUSTOM',
+        label: 'Documento propio',
+        active: true,
+        required: false,
+        requiresExpiry: false,
+      },
+    ]);
+    repo.setDocument.mockResolvedValueOnce({
+      vehicle: makeVehicle(),
+      previous: null,
+    } as never);
+
+    await service.upload(uploadInput({ type: 'CUSTOM', expiresAt: undefined }));
+    expect(repo.setDocument).toHaveBeenCalledWith(
+      'veh-1',
+      'CUSTOM',
+      expect.objectContaining({ expiresAt: null }),
+    );
+  });
+
+  it('rejects a catalog document that is inactive when uploading', async () => {
+    const { service, repo, catalog } = build();
+    catalog.findActive.mockResolvedValueOnce([]);
+    await expect(service.upload(uploadInput())).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(repo.setDocument).not.toHaveBeenCalled();
   });
 });

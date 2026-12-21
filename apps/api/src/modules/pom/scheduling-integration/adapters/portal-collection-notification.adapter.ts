@@ -59,7 +59,9 @@ export class PortalCollectionNotificationAdapter implements CollectionNotificati
         clientId,
         userId: account.userId,
         type: COLLECTION_RECORDED_TYPE,
-        title: 'Recolección realizada',
+        title: notification.wasteEnabled
+          ? 'Recolección realizada'
+          : 'Servicio realizado',
         body: wasteRequest
           ? `Servicio ${reference} · Solicitud ${wasteRequest.folio}`
           : `Servicio ${reference} · Ruta fija`,
@@ -86,8 +88,12 @@ export class PortalCollectionNotificationAdapter implements CollectionNotificati
             folio: wasteRequest.folio,
             recordedAt: notification.recordedAt.toISOString(),
             manifestNumber: notification.manifestNumber,
+            documentLabel: notification.documentLabel,
+            wasteEnabled: notification.wasteEnabled,
             discharges: notification.discharges.map((discharge) => ({
-              wasteTypeName: discharge.wasteTypeName ?? 'Residuo',
+              wasteTypeName:
+                discharge.wasteTypeName ??
+                (notification.wasteEnabled ? 'Residuo' : 'Producto'),
               disposalCellName: discharge.disposalCellName,
               quantity: discharge.quantity,
               unitName: discharge.unitName,

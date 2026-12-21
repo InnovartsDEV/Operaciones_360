@@ -7,6 +7,7 @@ import {
 } from '@repo/shared';
 import { ChevronDown, Pencil, Plus, Truck } from 'lucide-react';
 import { formatDateOnly } from '../../../../lib/date-only';
+import { usePortalTicketNumberFormatter } from '../../../../lib/ticket-number';
 import { formatWeightKg } from '../../../../lib/weighing';
 import { cn } from '../../../../lib/utils';
 import { Badge } from '../../../../components/ui/badge';
@@ -15,8 +16,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../..
 import { ResponsiveDialog, ResponsiveDialogContent } from '../../../../components/responsive-dialog';
 import { PortalDeliveryWindowChangeForm } from './PortalDeliveryWindowChangeForm';
 
-function WindowEntries({ window }: { window: ClientDeliveryWindow }) {
+function WindowEntries({ window, organizationId }: { window: ClientDeliveryWindow; organizationId: string }) {
     const [open, setOpen] = useState(false);
+    const formatTicket = usePortalTicketNumberFormatter(organizationId);
     if (window.entries.length === 0) return null;
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
@@ -35,7 +37,7 @@ function WindowEntries({ window }: { window: ClientDeliveryWindow }) {
                         >
                             <span className="text-muted-foreground">
                                 {formatDateOnly(entry.serviceDate)}
-                                {entry.ticketNumber !== null ? ` · Tiquete N.º ${entry.ticketNumber}` : ''}
+                                {entry.ticketNumber !== null ? ` · Tiquete N.º ${formatTicket(entry.ticketNumber)}` : ''}
                             </span>
                             <span className="flex items-center gap-2">
                                 {entry.outsideWindow && <Badge variant="outline">{DELIVERY_WINDOW_OUTSIDE_LABEL}</Badge>}
@@ -115,7 +117,7 @@ export function PortalDeliveryWindowsCard({
                                     )}
                                 </div>
                             </div>
-                            <WindowEntries window={window} />
+                            <WindowEntries window={window} organizationId={wasteRequest.organizationId} />
                         </li>
                     );
                 })}

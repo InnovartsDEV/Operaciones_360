@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Lock, Scale } from 'lucide-react';
 import { formatDateOnly } from '../../../../lib/date-only';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { formatWeightKg } from '../../../../lib/weighing';
+import { useTicketNumberFormatter } from '../../../../lib/ticket-number';
 import { shouldShowWasteRequestProgress } from '../lib/waste-request-progress';
 import { cn } from '../../../../lib/utils';
 import { WasteRequestCloseForm } from './WasteRequestCloseForm';
@@ -66,6 +67,7 @@ export function WasteRequestProgressSection({
 }) {
     const terms = useBusinessTerms();
     const [closing, setClosing] = useState(false);
+    const formatTicket = useTicketNumberFormatter();
     const progress = wasteRequest.progress;
     if (!progress || !shouldShowWasteRequestProgress(wasteRequest)) return null;
 
@@ -175,7 +177,7 @@ export function WasteRequestProgressSection({
                         {progress.trips.map((trip) => (
                             <li key={trip.tripId} className="flex items-baseline justify-between gap-3 py-1.5">
                                 <span className="text-foreground">
-                                    {trip.ticketNumber !== null ? `Tiquete N.º ${trip.ticketNumber}` : 'Sin tiquete'}
+                                    {trip.ticketNumber !== null ? `Tiquete N.º ${formatTicket(trip.ticketNumber)}` : 'Sin tiquete'}
                                     <span className="text-muted-foreground">
                                         {' '}
                                         · <span className="font-mono">{trip.plate}</span> ·{' '}

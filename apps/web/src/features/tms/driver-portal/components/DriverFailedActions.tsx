@@ -8,6 +8,7 @@ import {
     type DriverFailedAction,
 } from '../../../../lib/driver-failed-actions';
 import { formatDateTime } from '../lib/driver-portal';
+import { useDriverTerms } from '../lib/driver-terms';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
@@ -15,30 +16,38 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 type CollectionDetails = {
     manifestNumber?: string;
+    receivedByName?: string;
+    receivedByDocument?: string;
+    signature?: File | null;
     photos?: unknown[];
     discharges?: unknown[];
 };
 
-function collectionSummary(variables: unknown) {
+function collectionSummary(variables: unknown, item: string, items: string) {
     if (!variables || typeof variables !== 'object') return null;
-    const { manifestNumber, photos, discharges } = variables as CollectionDetails;
-    if (!manifestNumber) return null;
-    const parts = [`Manifiesto ${manifestNumber}`];
+    const { manifestNumber, receivedByName, receivedByDocument, signature, photos, discharges } =
+        variables as CollectionDetails;
+    const parts: string[] = [];
+    if (manifestNumber) parts.push(`Documento ${manifestNumber}`);
+    if (receivedByName) parts.push(`Recibe ${receivedByName}`);
+    if (receivedByDocument) parts.push(`Documento de quien recibe ${receivedByDocument}`);
     if (Array.isArray(discharges)) {
-        parts.push(`${discharges.length} ${discharges.length === 1 ? 'residuo' : 'residuos'}`);
+        parts.push(`${discharges.length} ${discharges.length === 1 ? item : items}`);
     }
     if (Array.isArray(photos)) {
         parts.push(`${photos.length} ${photos.length === 1 ? 'evidencia' : 'evidencias'}`);
     }
-    return parts.join(' · ');
+    if (signature) parts.push('Firma adjunta');
+    return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 function FailedActionItem({ entry }: { entry: DriverFailedAction }) {
     const queryClient = useQueryClient();
     const online = useOnlineStatus();
+    const terms = useDriverTerms();
     const [confirmingDiscard, setConfirmingDiscard] = useState(false);
     const retry = useMutation<unknown, Error, Record<string, unknown>>({ mutationKey: entry.mutationKey });
-    const summary = collectionSummary(entry.variables);
+    const summary = collectionSummary(entry.variables, terms.item, terms.items);
 
     async function remove() {
         await removeDriverFailedAction(entry.id);
