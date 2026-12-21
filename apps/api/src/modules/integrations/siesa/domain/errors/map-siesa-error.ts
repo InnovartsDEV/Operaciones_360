@@ -79,7 +79,7 @@ export function mapSiesaError(error: unknown): SiesaIntegrationException {
   }
   if (status === 404) {
     return new SiesaIntegrationException(
-      'Endpoint de Siesa no encontrado (revisar SIESA_*_ENDPOINT)',
+      'Endpoint de Siesa no encontrado (revisa la URL de consultas en Integraciones → Siesa; debe incluir /EjecutarConsulta)',
       HttpStatus.BAD_GATEWAY,
       data,
     );

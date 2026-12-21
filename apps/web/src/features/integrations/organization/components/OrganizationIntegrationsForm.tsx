@@ -144,7 +144,12 @@ function SiesaFields({ organization, initial }: { organization: OrganizationRef;
         },
         onSuccess: (next) => {
             queryClient.setQueryData(siesaKey(organization.id), next);
-            setForm((current) => ({ ...current, conniKey: '', conniToken: '' }));
+            setForm((current) => ({
+                ...current,
+                baseUrl: next.baseUrl ?? '',
+                conniKey: '',
+                conniToken: '',
+            }));
             toast.success('Configuración de Siesa guardada.');
         },
     });
@@ -178,10 +183,10 @@ function SiesaFields({ organization, initial }: { organization: OrganizationRef;
                         </p>
                     </div>
                 </div>
-                <Field id="siesa-url" label="URL de consultas">
+                <Field id="siesa-url" label="URL de consultas" hint="URL completa del endpoint; debe terminar en /EjecutarConsulta.">
                     <Input
                         id="siesa-url"
-                        placeholder="https://…/EjecutarConsulta"
+                        placeholder="http://servidor/Real/v3/EjecutarConsulta"
                         value={form.baseUrl}
                         onChange={(e) => set('baseUrl', e.target.value)}
                     />
