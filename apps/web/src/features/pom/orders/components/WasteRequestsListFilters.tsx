@@ -1,11 +1,15 @@
 import { type Member, type TreatmentWithWasteTypes } from '@repo/shared';
 import { useBusinessTerms } from '../../../../lib/business-terms';
+import { cn } from '../../../../lib/utils';
 import { WasteTypeSelect } from '../../../tms/items/components/WasteTypeSelect';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
-import { CLIENT_STATUS_FILTER_OPTIONS, type ClientStatusFilterValue, FILTER_ALL, REQUIRES_TRANSPORT_FILTER_OPTIONS, type RequiresTransportFilterValue, type StatusFilterValue } from '../lib/orders-list';
+import { CLIENT_STATUS_FILTER_OPTIONS, type ClientStatusFilterValue, FILTER_ALL, REQUIRES_TRANSPORT_FILTER_OPTIONS, type RequiresTransportFilterValue, STATUS_FILTER_ALL, type StatusFilterValue } from '../lib/orders-list';
+
+const ACTIVE_FILTER_CLASS =
+    'rounded-full border-red-500/30 bg-red-500/12 text-red-700 hover:bg-red-500/15 dark:border-red-400/35 dark:bg-red-400/15 dark:text-red-300';
 
 export function WasteRequestsListFilters({
     search,
@@ -53,6 +57,7 @@ export function WasteRequestsListFilters({
     onReadyToCloseOnlyChange: (value: boolean) => void;
 }) {
     const terms = useBusinessTerms();
+    const activeFilterClass = (active: boolean) => (active ? ACTIVE_FILTER_CLASS : undefined);
     return (
         <div className="@container w-full">
         <div className="flex flex-col gap-4 @sm:grid @sm:grid-cols-3 @sm:items-end @7xl:flex @7xl:flex-row @7xl:flex-wrap @7xl:items-end">
@@ -63,6 +68,7 @@ export function WasteRequestsListFilters({
                     value={search}
                     onChange={(e) => onSearchChange(e.target.value)}
                     placeholder="Ej. RCH-00001"
+                    className={cn(activeFilterClass(search.trim().length > 0))}
                 />
             </div>
             <div className="grid gap-2 @sm:order-4 @sm:w-full @7xl:order-0 @7xl:w-56">
@@ -71,7 +77,10 @@ export function WasteRequestsListFilters({
                     value={statusFilter}
                     onValueChange={(v) => onStatusFilterChange(v as StatusFilterValue)}
                 >
-                    <SelectTrigger id="filter-status" className="w-full">
+                    <SelectTrigger
+                        id="filter-status"
+                        className={cn('w-full', activeFilterClass(statusFilter !== STATUS_FILTER_ALL))}
+                    >
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -87,7 +96,10 @@ export function WasteRequestsListFilters({
             <div className="grid gap-2 @sm:order-2 @sm:w-full @7xl:order-0 @7xl:w-56">
                 <Label htmlFor="filter-treatment">Tratamiento</Label>
                 <Select value={treatmentFilter} onValueChange={onTreatmentFilterChange}>
-                    <SelectTrigger id="filter-treatment" className="w-full">
+                    <SelectTrigger
+                        id="filter-treatment"
+                        className={cn('w-full', activeFilterClass(treatmentFilter !== FILTER_ALL))}
+                    >
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -110,6 +122,7 @@ export function WasteRequestsListFilters({
                     clearLabel={`Todos los tipos de ${terms.item}`}
                     searchPlaceholder={`Buscar tipo de ${terms.item}…`}
                     showClassification={terms.wasteEnabled}
+                    className={activeFilterClass(wasteTypeFilter !== FILTER_ALL)}
                 />
             </div>
             <div className="grid gap-2 @sm:order-3 @sm:w-full @7xl:order-0 @7xl:w-56">
@@ -118,7 +131,10 @@ export function WasteRequestsListFilters({
                     value={clientStatusFilter}
                     onValueChange={(v) => onClientStatusFilterChange(v as ClientStatusFilterValue)}
                 >
-                    <SelectTrigger id="filter-client-status" className="w-full">
+                    <SelectTrigger
+                        id="filter-client-status"
+                        className={cn('w-full', activeFilterClass(clientStatusFilter !== FILTER_ALL))}
+                    >
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -136,7 +152,10 @@ export function WasteRequestsListFilters({
                     value={assignedMemberFilter}
                     onValueChange={onAssignedMemberFilterChange}
                 >
-                    <SelectTrigger id="filter-assigned-member" className="w-full">
+                    <SelectTrigger
+                        id="filter-assigned-member"
+                        className={cn('w-full', activeFilterClass(assignedMemberFilter !== FILTER_ALL))}
+                    >
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -155,7 +174,10 @@ export function WasteRequestsListFilters({
                     value={requiresTransportFilter}
                     onValueChange={(v) => onRequiresTransportFilterChange(v as RequiresTransportFilterValue)}
                 >
-                    <SelectTrigger id="filter-requires-transport" className="w-full">
+                    <SelectTrigger
+                        id="filter-requires-transport"
+                        className={cn('w-full', activeFilterClass(requiresTransportFilter !== FILTER_ALL))}
+                    >
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -167,7 +189,12 @@ export function WasteRequestsListFilters({
                     </SelectContent>
                 </Select>
             </div>
-            <div className="flex min-h-9 items-center gap-2 @sm:order-8 @7xl:order-0">
+            <div
+                className={cn(
+                    'flex min-h-9 items-center gap-2 border border-transparent px-1 @sm:order-8 @7xl:order-0',
+                    activeFilterClass(overdueOnly),
+                )}
+            >
                 <Checkbox
                     id="filter-overdue"
                     checked={overdueOnly}
@@ -175,7 +202,12 @@ export function WasteRequestsListFilters({
                 />
                 <Label htmlFor="filter-overdue">Solo atrasadas</Label>
             </div>
-            <div className="flex min-h-9 items-center gap-2 @sm:order-9 @7xl:order-0">
+            <div
+                className={cn(
+                    'flex min-h-9 items-center gap-2 border border-transparent px-1 @sm:order-9 @7xl:order-0',
+                    activeFilterClass(readyToCloseOnly),
+                )}
+            >
                 <Checkbox
                     id="filter-ready-to-close"
                     checked={readyToCloseOnly}
