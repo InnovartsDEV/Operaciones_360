@@ -20,12 +20,20 @@ import {
     contractDurationError,
     emptyVehicleDraft,
     MAX_CONTRACT_MONTHS,
+    splitDriverName,
     type ContractEdits,
     type ContractFormValues,
     type ContractVehicleDraft,
 } from '../lib/quote-contract';
 
-const VEHICLE_FIELDS: { key: keyof ContractVehicleDraft; label: string }[] = [
+const UNIFIED_VEHICLE_FIELDS: { key: keyof ContractVehicleDraft; label: string }[] = [
+    { key: 'nombres', label: 'Nombres' },
+    { key: 'apellidos', label: 'Apellidos' },
+    { key: 'identificacion', label: 'Identificación' },
+    { key: 'plate', label: 'Placa' },
+];
+
+const LEGACY_VEHICLE_FIELDS: { key: keyof ContractVehicleDraft; label: string }[] = [
     { key: 'plate', label: 'Placa' },
     { key: 'vehicleType', label: 'Tipo de vehículo' },
     { key: 'driver', label: 'Conductor' },
@@ -46,13 +54,16 @@ export function QuoteContractFields({
     wasteRequest,
     client,
     values,
+    unifiedContract,
     onChange,
 }: {
     wasteRequest: WasteRequest;
     client: Client | undefined;
     values: ContractFormValues;
+    unifiedContract: boolean;
     onChange: (patch: ContractEdits) => void;
 }) {
+    const vehicleFields = unifiedContract ? UNIFIED_VEHICLE_FIELDS : LEGACY_VEHICLE_FIELDS;
     const terms = useBusinessTerms();
     const missing = missingClientFields(client);
     const dateError = contractDateError(values);
@@ -77,13 +88,17 @@ export function QuoteContractFields({
             <div className="grid gap-1">
                 <Label>Datos del contrato</Label>
                 <p className="text-xs text-muted-foreground">
-                    {terms.wasteEnabled
+                    {unifiedContract
                         ? wasteRequest.requiresTransport
-                            ? 'Contrato de ciclo completo: se usa la dirección de recolección de la solicitud.'
-                            : 'Contrato de disposición final.'
-                        : wasteRequest.requiresTransport
-                          ? `Contrato de transporte: se usa la dirección de ${terms.pickup} de la solicitud.`
-                          : 'Contrato del servicio.'}{' '}
+                            ? 'Contrato unificado: se usa la dirección de recolección de la solicitud.'
+                            : 'Contrato unificado de disposición final.'
+                        : terms.wasteEnabled
+                          ? wasteRequest.requiresTransport
+                              ? 'Contrato de ciclo completo: se usa la dirección de recolección de la solicitud.'
+                              : 'Contrato de disposición final.'
+                          : wasteRequest.requiresTransport
+                            ? `Contrato de transporte: se usa la dirección de ${terms.pickup} de la solicitud.`
+                            : 'Contrato del servicio.'}{' '}
                     Los datos del representante legal quedan guardados en el cliente.
                 </p>
             </div>
@@ -209,9 +224,13 @@ export function QuoteContractFields({
                     {values.vehicles.map((vehicle, index) => (
                         <div
                             key={index}
-                            className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-[repeat(5,1fr)_auto] sm:items-end"
+                            className={`grid gap-2 rounded-md border border-border p-2 sm:items-end ${
+                                unifiedContract
+                                    ? 'sm:grid-cols-[repeat(4,1fr)_auto]'
+                                    : 'sm:grid-cols-[repeat(5,1fr)_auto]'
+                            }`}
                         >
-                            {VEHICLE_FIELDS.map((field) => (
+                            {vehicleFields.map((field) => (
                                 <div key={field.key} className="grid gap-1">
                                     <Label
                                         htmlFor={`wr-contract-vehicle-${index}-${field.key}`}
@@ -224,7 +243,10 @@ export function QuoteContractFields({
                                         value={vehicle[field.key]}
                                         readOnly={
                                             fixedVehicles &&
-                                            (field.key === 'plate' || field.key === 'vehicleType')
+                                            (unifiedContract
+                                                ? field.key === 'plate'
+                                                : field.key === 'plate' ||
+                                                  field.key === 'vehicleType')
                                         }
                                         onChange={(e) =>
                                             updateVehicle(index, { [field.key]: e.target.value })
@@ -238,10 +260,21 @@ export function QuoteContractFields({
                                     onValueChange={(id) => {
                                         const driver = activeDrivers.find((d) => d.id === id);
                                         if (driver) {
-                                            updateVehicle(index, {
-                                                driver: driver.name,
-                                                driverDocument: driver.numberDocument,
-                                            });
+                                            if (unifiedContract) {
+                                                const { nombres, apellidos } = splitDriverName(
+                                                    driver.name,
+                                                );
+                                                updateVehicle(index, {
+                                                    nombres,
+                                                    apellidos,
+                                                    identificacion: driver.numberDocument,
+                                                });
+                                            } else {
+                                                updateVehicle(index, {
+                                                    driver: driver.name,
+                                                    driverDocument: driver.numberDocument,
+                                                });
+                                            }
                                         }
                                     }}
                                 >

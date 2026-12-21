@@ -33,6 +33,7 @@ export const updateTemplateEngineSettingsSchema = z.object({
     templates: z
         .object({
             QUOTE: selectedTemplateSchema.nullable().optional(),
+            CONTRACT: selectedTemplateSchema.nullable().optional(),
             CONTRACT_FULL_CYCLE: selectedTemplateSchema.nullable().optional(),
             CONTRACT_DISPOSAL: selectedTemplateSchema.nullable().optional(),
         })

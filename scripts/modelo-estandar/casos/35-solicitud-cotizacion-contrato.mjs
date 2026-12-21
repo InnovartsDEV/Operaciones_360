@@ -25,7 +25,7 @@ check('Los vehículos del contrato son filas y no JSON', orphans === '0' && json
 
 const [[quoted]] = sql(`select q.order_id from order_quotes q join orders o on o.id = q.order_id join order_contracts c on c.order_id = o.id
   where o.organization_id = '${ORG}' and o.deleted_at is null and q.value is not null and c.start_date is not null order by o.created_at limit 1`);
-check('La base rechaza dos vehículos del contrato en la misma posición', sqlFails(`insert into order_contract_vehicles (order_id, position, plate, driver) values ('${quoted}', 1, 'AAA111', 'X'), ('${quoted}', 1, 'BBB222', 'Y')`, 'order_contract_vehicles_order_id_position_key'));
+check('La base rechaza dos vehículos del contrato en la misma posición', sqlFails(`insert into order_contract_vehicles (order_id, position, plate, nombres, apellidos, identificacion) values ('${quoted}', 1, 'AAA111', 'N', 'A', '1'), ('${quoted}', 1, 'BBB222', 'N', 'B', '2')`, 'order_contract_vehicles_order_id_position_key'));
 
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
 const [[value, start, months, legal]] = sql(`select q.value, c.start_date, coalesce(c.duration_months::text, ''), coalesce(c.legal_representative, '')
@@ -44,7 +44,7 @@ if (withVehicles) {
   const [[org]] = sql(`select organization_id from orders where id = '${withVehicles}'`);
   const session = org === ORG ? bioger : await login(ADMIN.email, ADMIN.password, org);
   const vehicles = await call(session, 'GET', `orders/${withVehicles}`);
-  check('Los vehículos del contrato salen en orden y completos', vehicles.ok && vehicles.data.contractVehicles?.length === Number(vehicleCount) && vehicles.data.contractVehicles.every((v) => v.plate && v.driver), JSON.stringify(vehicles.data?.contractVehicles));
+  check('Los vehículos del contrato salen en orden y completos', vehicles.ok && vehicles.data.contractVehicles?.length === Number(vehicleCount) && vehicles.data.contractVehicles.every((v) => v.plate && v.nombres && v.apellidos && v.identificacion), JSON.stringify(vehicles.data?.contractVehicles));
 }
 
 const [[noContract]] = sql(`select o.id from orders o where o.organization_id = '${ORG}' and o.deleted_at is null and not exists (select 1 from order_contracts c where c.order_id = o.id) limit 1`);

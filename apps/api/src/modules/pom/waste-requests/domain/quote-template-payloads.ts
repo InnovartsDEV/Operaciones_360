@@ -73,7 +73,8 @@ export function missingWasteRequestContractFields(
   code: SystemTemplateCode,
 ): string[] {
   if (
-    code === 'CONTRATO_CICLO_COMPLETO' &&
+    (code === 'CONTRATO_PAB' || code === 'CONTRATO_CICLO_COMPLETO') &&
+    (code !== 'CONTRATO_PAB' || wasteRequest.requiresTransport) &&
     !present(wasteRequest.pickupAddress)
   ) {
     return ['dirección de recolección de la solicitud'];
@@ -160,23 +161,50 @@ function buildContractBase(context: QuotePayloadContext) {
   };
 }
 
-const toTemplateVehicle = (vehicle: ContractVehicle) => ({
-  placa: vehicle.plate,
-  conductor: vehicle.driver,
-  ...(present(vehicle.vehicleType)
-    ? { tipoVehiculo: vehicle.vehicleType }
-    : {}),
-  ...(present(vehicle.driverDocument)
-    ? { cedulaConductor: vehicle.driverDocument }
-    : {}),
-  ...(present(vehicle.arl) ? { arl: vehicle.arl } : {}),
-});
+const toTemplateVehicle = (vehicle: ContractVehicle) => {
+  if (
+    vehicle.nombres !== undefined ||
+    vehicle.apellidos !== undefined ||
+    vehicle.identificacion !== undefined
+  ) {
+    return {
+      nombres: vehicle.nombres,
+      apellidos: vehicle.apellidos,
+      identificacion: vehicle.identificacion,
+      plate: vehicle.plate,
+    };
+  }
+  return {
+    placa: vehicle.plate,
+    conductor: vehicle.driver,
+    ...(present(vehicle.vehicleType)
+      ? { tipoVehiculo: vehicle.vehicleType }
+      : {}),
+    ...(present(vehicle.driverDocument)
+      ? { cedulaConductor: vehicle.driverDocument }
+      : {}),
+    ...(present(vehicle.arl) ? { arl: vehicle.arl } : {}),
+  };
+};
 
 export const QUOTE_TEMPLATE_PAYLOAD_BUILDERS: Record<
   SystemTemplateCode,
   QuotePayloadBuilder
 > = {
   COTIZACION_PAB: buildQuotePayload,
+  CONTRATO_PAB: (context) => {
+    const vehicles = context.contract.vehicles ?? [];
+    return {
+      ...buildContractBase(context),
+      direccionRecoleccion:
+        present(context.wasteRequest.pickupAddress) ??
+        present(context.client.address) ??
+        '',
+      ...(vehicles.length > 0
+        ? { vehiculos: vehicles.map(toTemplateVehicle) }
+        : {}),
+    };
+  },
   CONTRATO_DISPOSICION_FINAL: (context) => {
     const vehicles = context.contract.vehicles ?? [];
     return {
@@ -188,6 +216,7 @@ export const QUOTE_TEMPLATE_PAYLOAD_BUILDERS: Record<
   },
   CONTRATO_CICLO_COMPLETO: (context) => ({
     ...buildContractBase(context),
-    direccionRecoleccion: present(context.wasteRequest.pickupAddress) ?? '',
+    direccionRecoleccion:
+      present(context.wasteRequest.pickupAddress) ?? '',
   }),
 };

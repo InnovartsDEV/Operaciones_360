@@ -100,8 +100,11 @@ export type WasteRequestProgressNotice = (typeof WASTE_REQUEST_PROGRESS_NOTICES)
 
 export type ContractVehicle = {
     plate: string;
+    nombres?: string;
+    apellidos?: string;
+    identificacion?: string;
     vehicleType?: string;
-    driver: string;
+    driver?: string;
     driverDocument?: string;
     arl?: string;
 };

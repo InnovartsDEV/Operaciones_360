@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     INTEGRATION_SECRET_MASK,
-    TEMPLATE_ENGINE_OPERATIONS,
     TEMPLATE_ENGINE_OPERATION_LABELS,
+    templateEngineOperationsForOrganization,
     type SiesaSettings,
     type TemplateEngineAvailableTemplate,
     type TemplateEngineOperation,
@@ -295,6 +295,7 @@ function TemplatesTab({ organization }: { organization: OrganizationRef }) {
 
 function TemplateFields({ organization, initial }: { organization: OrganizationRef; initial: TemplateEngineSettings }) {
     const isOnline = useOnlineStatus();
+    const operations = templateEngineOperationsForOrganization(organization.slug);
     const queryClient = useQueryClient();
     const base = `/api/admin/organizations/${organization.id}/integrations/template-engine`;
     const [apiKey, setApiKey] = useState('');
@@ -411,7 +412,7 @@ function TemplateFields({ organization, initial }: { organization: OrganizationR
                 )}
             </SectionCard>
             <SectionCard title="Plantillas por operación" description="Elige la plantilla y la serie para cada documento.">
-                {TEMPLATE_ENGINE_OPERATIONS.map((operation) => (
+                {operations.map((operation) => (
                     <div
                         key={operation}
                         className="grid min-w-0 gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-[minmax(0,1fr)_8rem]"

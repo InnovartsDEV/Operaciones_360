@@ -40,7 +40,7 @@ TE_API_CONTAINER="${TE_API_CONTAINER:-template-engine-api}"
 EXPECTED_COOKIE="better-auth.session_token"
 EXPECTED_AUTH_API_URL="http://ops360-api:3000"
 EXPECTED_TE_URL="http://plantillas-api:3000"
-TEMPLATE_CODES=(COTIZACION_PAB CONTRATO_CICLO_COMPLETO CONTRATO_DISPOSICION_FINAL)
+TEMPLATE_CODES=(COTIZACION_PAB CONTRATO_PAB)
 LOCAL_HOSTS=" localhost 127.0.0.1 ::1 postgres redis host.docker.internal "
 
 if [[ "$MODE" == "qa" ]]; then

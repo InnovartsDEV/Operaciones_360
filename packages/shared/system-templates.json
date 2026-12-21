@@ -10,6 +10,11 @@
             "serie": "COT-"
         },
         {
+            "code": "CONTRATO_PAB",
+            "category": "CONTRATOS",
+            "serie": "PAB-"
+        },
+        {
             "code": "CONTRATO_DISPOSICION_FINAL",
             "category": "CONTRATOS",
             "serie": "BIO-"

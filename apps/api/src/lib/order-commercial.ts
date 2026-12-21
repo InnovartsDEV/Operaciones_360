@@ -24,6 +24,9 @@ export const ORDER_CONTRACT_SELECT = {
       driver: true,
       driverDocument: true,
       arl: true,
+      nombres: true,
+      apellidos: true,
+      identificacion: true,
     },
   },
 } satisfies Prisma.OrderContractSelect;
@@ -39,9 +42,12 @@ export type OrderQuoteRow = {
 export type OrderContractVehicleRow = {
   plate: string;
   vehicleType: string | null;
-  driver: string;
+  driver: string | null;
   driverDocument: string | null;
   arl: string | null;
+  nombres: string | null;
+  apellidos: string | null;
+  identificacion: string | null;
 };
 
 export type OrderContractRow = {
@@ -81,12 +87,17 @@ export function orderQuoteFields(quote: OrderQuoteRow | null | undefined) {
 function toContractVehicle(row: OrderContractVehicleRow): ContractVehicle {
   return {
     plate: row.plate,
-    driver: row.driver,
+    ...(row.driver !== null ? { driver: row.driver } : {}),
     ...(row.vehicleType !== null ? { vehicleType: row.vehicleType } : {}),
     ...(row.driverDocument !== null
       ? { driverDocument: row.driverDocument }
       : {}),
     ...(row.arl !== null ? { arl: row.arl } : {}),
+    ...(row.nombres !== null ? { nombres: row.nombres } : {}),
+    ...(row.apellidos !== null ? { apellidos: row.apellidos } : {}),
+    ...(row.identificacion !== null
+      ? { identificacion: row.identificacion }
+      : {}),
   };
 }
 
@@ -152,8 +163,11 @@ export function contractVehiclesCreate(
     position: index + 1,
     plate: vehicle.plate,
     vehicleType: vehicle.vehicleType ?? null,
-    driver: vehicle.driver,
+    driver: vehicle.driver ?? null,
     driverDocument: vehicle.driverDocument ?? null,
     arl: vehicle.arl ?? null,
+    nombres: vehicle.nombres ?? null,
+    apellidos: vehicle.apellidos ?? null,
+    identificacion: vehicle.identificacion ?? null,
   }));
 }

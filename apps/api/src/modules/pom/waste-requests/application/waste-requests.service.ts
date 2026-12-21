@@ -59,6 +59,7 @@ import {
   type RescheduleClientDelivery,
   type WasteRequestDeliveryInput,
   normalizePlate,
+  usesUnifiedContract,
   DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE,
   DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE,
   DELIVERY_WINDOW_END_DATE_MESSAGE,
@@ -959,6 +960,26 @@ export class WasteRequestsService {
     wasteRequest: WasteRequest,
     contract: QuoteContract,
   ): Promise<QuoteContract> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: wasteRequest.organizationId },
+      select: { slug: true },
+    });
+    const unified = usesUnifiedContract(organization?.slug);
+    for (const vehicle of contract.vehicles ?? []) {
+      if (unified) {
+        if (
+          !vehicle.nombres?.trim() ||
+          !vehicle.apellidos?.trim() ||
+          !vehicle.identificacion?.trim()
+        ) {
+          throw new BadRequestException(
+            'Indica nombres, apellidos e identificación del conductor.',
+          );
+        }
+      } else if (!vehicle.driver?.trim()) {
+        throw new BadRequestException('Indica el conductor del vehículo.');
+      }
+    }
     if (
       wasteRequest.requiresTransport ||
       (wasteRequest.deliveryVehicleIds?.length ?? 0) === 0
@@ -1000,10 +1021,18 @@ export class WasteRequestsService {
             `Indica el conductor del vehículo ${vehicleLabel(row)}.`,
           );
         }
+        if (unified) {
+          return {
+            plate: vehicleLabel(row),
+            nombres: given.nombres,
+            apellidos: given.apellidos,
+            identificacion: given.identificacion,
+          };
+        }
         return {
           plate: vehicleLabel(row),
           vehicleType: row.vehicleType?.name ?? undefined,
-          driver: given.driver,
+          driver: given.driver ?? '',
           driverDocument: given.driverDocument,
           arl: given.arl,
         };

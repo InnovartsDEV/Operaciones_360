@@ -16,16 +16,30 @@ export const SIESA_DEFAULT_CLIENTS_QUERY = 'TerceroCliente';
 export const SIESA_DEFAULT_ACCOUNT_STATEMENT_QUERY = 'EstadoDeCuentas';
 export const SIESA_DEFAULT_TIMEOUT_MS = 60000;
 
-export type TemplateEngineOperation = 'QUOTE' | 'CONTRACT_FULL_CYCLE' | 'CONTRACT_DISPOSAL';
+export type TemplateEngineOperation =
+    | 'QUOTE'
+    | 'CONTRACT'
+    | 'CONTRACT_FULL_CYCLE'
+    | 'CONTRACT_DISPOSAL';
 
 export const TEMPLATE_ENGINE_OPERATIONS: readonly TemplateEngineOperation[] = [
     'QUOTE',
+    'CONTRACT',
     'CONTRACT_FULL_CYCLE',
     'CONTRACT_DISPOSAL',
 ];
 
+export function templateEngineOperationsForOrganization(
+    organizationSlug: string | null | undefined,
+): TemplateEngineOperation[] {
+    return organizationSlug === 'bioger'
+        ? ['QUOTE', 'CONTRACT']
+        : ['QUOTE', 'CONTRACT_FULL_CYCLE', 'CONTRACT_DISPOSAL'];
+}
+
 export const TEMPLATE_ENGINE_OPERATION_LABELS: Record<TemplateEngineOperation, string> = {
     QUOTE: 'Cotización',
+    CONTRACT: 'Contrato',
     CONTRACT_FULL_CYCLE: 'Contrato con transporte',
     CONTRACT_DISPOSAL: 'Contrato sin transporte',
 };

@@ -70,13 +70,54 @@ export type QuoteItemTariff = z.infer<typeof quoteItemTariffSchema>;
 
 const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (AAAA-MM-DD).');
 
-export const contractVehicleSchema = z.object({
-    plate: z.string().trim().min(1).max(20),
-    vehicleType: z.string().trim().max(60).optional(),
-    driver: z.string().trim().min(1).max(120),
-    driverDocument: z.string().trim().max(30).optional(),
-    arl: z.string().trim().max(60).optional(),
-});
+export const contractVehicleSchema = z
+    .object({
+        plate: z.string().trim().min(1).max(20),
+        nombres: z.string().trim().max(120).optional(),
+        apellidos: z.string().trim().max(120).optional(),
+        identificacion: z.string().trim().max(30).optional(),
+        vehicleType: z.string().trim().max(60).optional(),
+        driver: z.string().trim().max(120).optional(),
+        driverDocument: z.string().trim().max(30).optional(),
+        arl: z.string().trim().max(60).optional(),
+    })
+    .superRefine((vehicle, ctx) => {
+        const hasUnified =
+            vehicle.nombres !== undefined ||
+            vehicle.apellidos !== undefined ||
+            vehicle.identificacion !== undefined;
+        if (hasUnified) {
+            if (!vehicle.nombres?.trim()) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['nombres'],
+                    message: 'Indica los nombres del conductor.',
+                });
+            }
+            if (!vehicle.apellidos?.trim()) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['apellidos'],
+                    message: 'Indica los apellidos del conductor.',
+                });
+            }
+            if (!vehicle.identificacion?.trim()) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['identificacion'],
+                    message: 'Indica la identificación del conductor.',
+                });
+            }
+            return;
+        }
+        if (!vehicle.driver?.trim()) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['driver'],
+                message: 'Indica el conductor.',
+            });
+        }
+    });
 
 export const quoteContractSchema = z
     .object({

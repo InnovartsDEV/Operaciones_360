@@ -1,5 +1,5 @@
 // Configura las integraciones de BIOGER en la base de pruebas: llave del motor de plantillas (TEMPLATE_ENGINE_API_KEY
-// de apps/api/.env, solo como fuente local) y las tres plantillas con sus series de siempre. Correr después de reset.ps1.
+// de apps/api/.env, solo como fuente local) y las dos plantillas con sus series de siempre. Correr después de reset.ps1.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { login, call, ORG, ADMIN, ROOT } from './casos/lib.mjs';
@@ -13,8 +13,8 @@ const env = Object.fromEntries(
 const apiKey = env.TEMPLATE_ENGINE_API_KEY;
 if (!apiKey) throw new Error('Falta TEMPLATE_ENGINE_API_KEY en apps/api/.env');
 
-const SERIES = { QUOTE: 'COT-', CONTRACT_FULL_CYCLE: 'BIO-', CONTRACT_DISPOSAL: 'BIO-' };
-const CODES = { QUOTE: 'COTIZACION_PAB', CONTRACT_FULL_CYCLE: 'CONTRATO_CICLO_COMPLETO', CONTRACT_DISPOSAL: 'CONTRATO_DISPOSICION_FINAL' };
+const SERIES = { QUOTE: 'COT-', CONTRACT: 'PAB-' };
+const CODES = { QUOTE: 'COTIZACION_PAB', CONTRACT: 'CONTRATO_PAB' };
 
 const superadmin = await login(ADMIN.email, ADMIN.password);
 const base = `admin/organizations/${ORG}/integrations/template-engine`;

@@ -5,6 +5,9 @@ export const MAX_CONTRACT_MONTHS = 120;
 
 export type ContractVehicleDraft = {
     plate: string;
+    nombres: string;
+    apellidos: string;
+    identificacion: string;
     vehicleType: string;
     driver: string;
     driverDocument: string;
@@ -33,11 +36,26 @@ export type ContractFormValues = {
 
 export const emptyVehicleDraft: ContractVehicleDraft = {
     plate: '',
+    nombres: '',
+    apellidos: '',
+    identificacion: '',
     vehicleType: '',
     driver: '',
     driverDocument: '',
     arl: '',
 };
+
+export function splitDriverName(fullName: string): { nombres: string; apellidos: string } {
+    const parts = fullName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return { nombres: '', apellidos: '' };
+    if (parts.length === 1) return { nombres: parts[0], apellidos: '' };
+    if (parts.length === 2) return { nombres: parts[0], apellidos: parts[1] };
+    if (parts.length === 3) return { nombres: parts[0], apellidos: parts.slice(1).join(' ') };
+    return {
+        nombres: parts.slice(0, -2).join(' '),
+        apellidos: parts.slice(-2).join(' '),
+    };
+}
 
 export function contractYearEndDate(): string {
     return `${todayInBogota().slice(0, 4)}-12-31`;
@@ -63,26 +81,64 @@ export function contractMonthsBetween(startDate: string, endDate: string): numbe
     return Math.max(1, fullMonths + remainder);
 }
 
-const toDraft = (vehicle: ContractVehicle): ContractVehicleDraft => ({
-    plate: vehicle.plate,
-    vehicleType: vehicle.vehicleType ?? '',
-    driver: vehicle.driver,
-    driverDocument: vehicle.driverDocument ?? '',
-    arl: vehicle.arl ?? '',
-});
+const legacyName = (vehicle: ContractVehicle) =>
+    [vehicle.nombres, vehicle.apellidos].filter(Boolean).join(' ').trim();
+
+const toDraft = (vehicle: ContractVehicle, unifiedContract: boolean): ContractVehicleDraft => {
+    if (unifiedContract) {
+        if (vehicle.nombres || vehicle.apellidos || vehicle.identificacion) {
+            return {
+                ...emptyVehicleDraft,
+                plate: vehicle.plate,
+                nombres: vehicle.nombres ?? '',
+                apellidos: vehicle.apellidos ?? '',
+                identificacion: vehicle.identificacion ?? '',
+            };
+        }
+        const { nombres, apellidos } = splitDriverName(vehicle.driver ?? '');
+        return {
+            ...emptyVehicleDraft,
+            plate: vehicle.plate,
+            nombres,
+            apellidos,
+            identificacion: vehicle.driverDocument ?? '',
+        };
+    }
+    return {
+        ...emptyVehicleDraft,
+        plate: vehicle.plate,
+        vehicleType: vehicle.vehicleType ?? '',
+        driver: vehicle.driver ?? legacyName(vehicle),
+        driverDocument: vehicle.driverDocument ?? vehicle.identificacion ?? '',
+        arl: vehicle.arl ?? '',
+    };
+};
 
 function resolveVehicles(
     wasteRequest: WasteRequest,
     edits: ContractEdits,
+    unifiedContract: boolean,
 ): ContractVehicleDraft[] {
     const delivery = wasteRequest.deliveryVehicles ?? [];
     if (wasteRequest.requiresTransport || delivery.length === 0) {
-        return edits.vehicles ?? (wasteRequest.contractVehicles ?? []).map(toDraft);
+        return (
+            edits.vehicles ??
+            (wasteRequest.contractVehicles ?? []).map((v) => toDraft(v, unifiedContract))
+        );
     }
-    const saved = new Map((wasteRequest.contractVehicles ?? []).map((v) => [v.plate, toDraft(v)]));
+    const saved = new Map(
+        (wasteRequest.contractVehicles ?? []).map((v) => [
+            v.plate,
+            toDraft(v, unifiedContract),
+        ]),
+    );
     return delivery.map((vehicle, index) => {
         const base = edits.vehicles?.[index] ?? saved.get(vehicle.plate) ?? emptyVehicleDraft;
-        return { ...base, plate: vehicle.plate, vehicleType: vehicle.vehicleTypeName ?? '' };
+        return {
+            ...base,
+            plate: vehicle.plate,
+            ...(unifiedContract ? {} : { vehicleType: vehicle.vehicleTypeName ?? '' }),
+        };
     });
 }
 
@@ -90,6 +146,7 @@ export function resolveContractValues(
     wasteRequest: WasteRequest,
     client: Client | undefined,
     edits: ContractEdits,
+    unifiedContract = false,
 ): ContractFormValues {
     const startDate =
         edits.startDate ?? wasteRequest.contractStartDate?.slice(0, 10) ?? todayInBogota();
@@ -118,17 +175,29 @@ export function resolveContractValues(
         durationMonths,
         startDate,
         endDate,
-        vehicles: resolveVehicles(wasteRequest, edits),
+        vehicles: resolveVehicles(wasteRequest, edits, unifiedContract),
     };
 }
 
 const isBlankVehicle = (vehicle: ContractVehicleDraft) =>
     Object.values(vehicle).every((field) => !field.trim());
 
-export function hasIncompleteVehicle(vehicles: ContractVehicleDraft[]): boolean {
-    return vehicles.some(
-        (vehicle) => !isBlankVehicle(vehicle) && (!vehicle.plate.trim() || !vehicle.driver.trim()),
-    );
+export function hasIncompleteVehicle(
+    vehicles: ContractVehicleDraft[],
+    unifiedContract = false,
+): boolean {
+    return vehicles.some((vehicle) => {
+        if (isBlankVehicle(vehicle)) return false;
+        if (unifiedContract) {
+            return (
+                !vehicle.plate.trim() ||
+                !vehicle.nombres.trim() ||
+                !vehicle.apellidos.trim() ||
+                !vehicle.identificacion.trim()
+            );
+        }
+        return !vehicle.plate.trim() || !vehicle.driver.trim();
+    });
 }
 
 export function contractDateError(values: ContractFormValues): string | null {
@@ -148,7 +217,10 @@ export function contractDurationError(values: ContractFormValues): string | null
     return null;
 }
 
-export function toQuoteContract(values: ContractFormValues): QuoteContract | null {
+export function toQuoteContract(
+    values: ContractFormValues,
+    unifiedContract = false,
+): QuoteContract | null {
     const legalRepresentative = values.legalRepresentative.trim();
     const legalRepresentativeDocument = values.legalRepresentativeDocument.trim();
     const legalRepresentativeDocumentPlace = values.legalRepresentativeDocumentPlace.trim();
@@ -162,21 +234,27 @@ export function toQuoteContract(values: ContractFormValues): QuoteContract | nul
         !values.startDate ||
         !values.endDate ||
         values.endDate < values.startDate ||
-        hasIncompleteVehicle(values.vehicles)
+        hasIncompleteVehicle(values.vehicles, unifiedContract)
     ) {
         return null;
     }
-    const vehicles: ContractVehicle[] = values.vehicles
-        .filter((vehicle) => !isBlankVehicle(vehicle))
-        .map((vehicle) => ({
-            plate: vehicle.plate.trim(),
-            driver: vehicle.driver.trim(),
-            ...(vehicle.vehicleType.trim() ? { vehicleType: vehicle.vehicleType.trim() } : {}),
-            ...(vehicle.driverDocument.trim()
-                ? { driverDocument: vehicle.driverDocument.trim() }
-                : {}),
-            ...(vehicle.arl.trim() ? { arl: vehicle.arl.trim() } : {}),
-        }));
+    const filledVehicles = values.vehicles.filter((vehicle) => !isBlankVehicle(vehicle));
+    const vehicles: ContractVehicle[] = unifiedContract
+        ? filledVehicles.map((vehicle) => ({
+              plate: vehicle.plate.trim(),
+              nombres: vehicle.nombres.trim(),
+              apellidos: vehicle.apellidos.trim(),
+              identificacion: vehicle.identificacion.trim(),
+          }))
+        : filledVehicles.map((vehicle) => ({
+              plate: vehicle.plate.trim(),
+              driver: vehicle.driver.trim(),
+              ...(vehicle.vehicleType.trim() ? { vehicleType: vehicle.vehicleType.trim() } : {}),
+              ...(vehicle.driverDocument.trim()
+                  ? { driverDocument: vehicle.driverDocument.trim() }
+                  : {}),
+              ...(vehicle.arl.trim() ? { arl: vehicle.arl.trim() } : {}),
+          }));
     return {
         legalRepresentative,
         legalRepresentativeDocument,

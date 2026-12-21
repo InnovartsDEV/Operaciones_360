@@ -41,11 +41,45 @@ describe('order commercial data', () => {
           driver: 'Luis',
           driverDocument: '9',
           arl: null,
+          nombres: null,
+          apellidos: null,
+          identificacion: null,
         },
       ],
     });
     expect(fields.contractVehicles).toEqual([
       { plate: 'ABC123', driver: 'Luis', driverDocument: '9' },
+    ]);
+  });
+
+  it('returns the unified contract vehicle fields for Bioger', () => {
+    const fields = orderContractFields({
+      legalRepresentative: null,
+      legalRepresentativeDocument: null,
+      legalRepresentativeDocumentPlace: null,
+      contractStartDate: null,
+      contractEndDate: null,
+      contractDurationMonths: null,
+      vehicles: [
+        {
+          plate: 'ABC123',
+          vehicleType: null,
+          driver: null,
+          driverDocument: null,
+          arl: null,
+          nombres: 'Luis',
+          apellidos: 'Pérez',
+          identificacion: '9',
+        },
+      ],
+    });
+    expect(fields.contractVehicles).toEqual([
+      {
+        plate: 'ABC123',
+        nombres: 'Luis',
+        apellidos: 'Pérez',
+        identificacion: '9',
+      },
     ]);
   });
 
@@ -62,6 +96,18 @@ describe('order commercial data', () => {
     ).toEqual([
       [1, 'A', null],
       [2, 'B', 'Sura'],
+    ]);
+  });
+
+  it('numbers unified contract vehicles in order', () => {
+    expect(
+      contractVehiclesCreate([
+        { plate: 'A', nombres: 'X', apellidos: 'Uno', identificacion: '1' },
+        { plate: 'B', nombres: 'Y', apellidos: 'Dos', identificacion: '2' },
+      ]).map((vehicle) => [vehicle.position, vehicle.plate, vehicle.identificacion]),
+    ).toEqual([
+      [1, 'A', '1'],
+      [2, 'B', '2'],
     ]);
   });
 

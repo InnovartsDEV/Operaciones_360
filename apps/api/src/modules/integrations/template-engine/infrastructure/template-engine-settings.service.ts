@@ -11,6 +11,8 @@ import {
   INTEGRATION_SECRET_MASK,
   TEMPLATE_ENGINE_OPERATIONS,
   TEMPLATE_ENGINE_OPERATION_LABELS,
+  templateEngineOperationsForOrganization,
+  usesUnifiedContract,
   type TemplateEngineAvailableTemplate,
   type TemplateEngineOperation,
   type TemplateEngineSelectedTemplate,
@@ -50,7 +52,12 @@ const PROVIDER = 'TEMPLATE_ENGINE' as const;
 const emptyTemplates = (): Record<
   TemplateEngineOperation,
   TemplateEngineSelectedTemplate | null
-> => ({ QUOTE: null, CONTRACT_FULL_CYCLE: null, CONTRACT_DISPOSAL: null });
+> => ({
+  QUOTE: null,
+  CONTRACT: null,
+  CONTRACT_FULL_CYCLE: null,
+  CONTRACT_DISPOSAL: null,
+});
 
 @Injectable()
 export class TemplateEngineSettingsService {
@@ -63,6 +70,24 @@ export class TemplateEngineSettingsService {
 
   private get secretKey(): string | undefined {
     return this.config.get<string>('INTEGRATIONS_SECRET_KEY');
+  }
+
+  async isUnifiedContract(organizationId: string): Promise<boolean> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { slug: true },
+    });
+    return usesUnifiedContract(organization?.slug);
+  }
+
+  private async operationsFor(
+    organizationId: string,
+  ): Promise<TemplateEngineOperation[]> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { slug: true },
+    });
+    return templateEngineOperationsForOrganization(organization?.slug);
   }
 
   private async stored(
@@ -204,7 +229,7 @@ export class TemplateEngineSettingsService {
     const templates = this.templatesOf(config);
     const apiKey = await this.keyFor(organizationId);
     const results: TemplateEngineTestResult[] = [];
-    for (const operation of TEMPLATE_ENGINE_OPERATIONS) {
+    for (const operation of await this.operationsFor(organizationId)) {
       const selected = templates[operation];
       if (!selected) {
         results.push({

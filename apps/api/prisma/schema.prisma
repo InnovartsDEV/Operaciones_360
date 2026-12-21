@@ -2488,9 +2488,12 @@ model OrderContractVehicle {
   position       Int
   plate          String        @db.VarChar(20)
   vehicleType    String?       @map("vehicle_type") @db.VarChar(60)
-  driver         String        @db.VarChar(120)
+  driver         String?       @db.VarChar(120)
   driverDocument String?       @map("driver_document") @db.VarChar(30)
   arl            String?       @db.VarChar(60)
+  nombres        String?       @db.VarChar(120)
+  apellidos      String?       @db.VarChar(120)
+  identificacion String?       @db.VarChar(30)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([orderId, position])

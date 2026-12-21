@@ -9,7 +9,8 @@ import type {
     QuotePreviewDocument,
     WasteRequest,
 } from '@repo/shared';
-import { DEFAULT_QUOTE_VAT_RATE, formatVatRate, quoteVatValue } from '@repo/shared';
+import { DEFAULT_QUOTE_VAT_RATE, formatVatRate, quoteVatValue, usesUnifiedContract } from '@repo/shared';
+import { authClient } from '../../../../lib/auth-client';
 import { Checkbox } from '../../../../components/ui/checkbox';
 import { Input } from '../../../../components/ui/input';
 import { AlertCircle, CheckCircle2, ChevronRight, DollarSign, XCircle } from 'lucide-react';
@@ -98,8 +99,15 @@ export function WasteRequestQuoteForm({
         queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest.clientId}`),
     });
     const [contractEdits, setContractEdits] = useState<ContractEdits>({});
-    const contractValues = resolveContractValues(wasteRequest, client, contractEdits);
-    const contract = toQuoteContract(contractValues);
+    const { data: activeOrganization } = authClient.useActiveOrganization();
+    const unifiedContract = usesUnifiedContract(activeOrganization?.slug);
+    const contractValues = resolveContractValues(
+        wasteRequest,
+        client,
+        contractEdits,
+        unifiedContract,
+    );
+    const contract = toQuoteContract(contractValues, unifiedContract);
 
     const unitName = (id: string) =>
         catalogs?.measurementUnit.find((unit) => unit.id === id)?.name ?? '';
@@ -706,6 +714,7 @@ export function WasteRequestQuoteForm({
                         wasteRequest={wasteRequest}
                         client={client}
                         values={contractValues}
+                        unifiedContract={unifiedContract}
                         onChange={(patch) => setContractEdits((prev) => ({ ...prev, ...patch }))}
                     />
                     {creditStudyEnabled && isCredit && (

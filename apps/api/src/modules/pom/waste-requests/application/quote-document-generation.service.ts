@@ -131,13 +131,21 @@ export class QuoteDocumentGenerationService {
     }
   }
 
-  templateCodesFor(requiresTransport: boolean): SystemTemplateCode[] {
+  async templateCodesFor(
+    organizationId: string,
+    requiresTransport: boolean,
+  ): Promise<SystemTemplateCode[]> {
+    const unified = await this.templateSettings.isUnifiedContract(
+      organizationId,
+    );
     return [
       SYSTEM_TEMPLATE_BY_OPERATION[SYSTEM_TEMPLATE_OPERATIONS.QUOTE],
       SYSTEM_TEMPLATE_BY_OPERATION[
-        requiresTransport
-          ? SYSTEM_TEMPLATE_OPERATIONS.CONTRACT_FULL_CYCLE
-          : SYSTEM_TEMPLATE_OPERATIONS.CONTRACT_DISPOSAL
+        unified
+          ? SYSTEM_TEMPLATE_OPERATIONS.CONTRACT
+          : requiresTransport
+            ? SYSTEM_TEMPLATE_OPERATIONS.CONTRACT_FULL_CYCLE
+            : SYSTEM_TEMPLATE_OPERATIONS.CONTRACT_DISPOSAL
       ],
     ];
   }
@@ -165,7 +173,10 @@ export class QuoteDocumentGenerationService {
     input: QuoteDocumentGenerationInput,
   ): Promise<WasteRequestDocument[]> {
     const { wasteRequest, client } = input;
-    const codes = this.templateCodesFor(wasteRequest.requiresTransport);
+    const codes = await this.templateCodesFor(
+      wasteRequest.organizationId,
+      wasteRequest.requiresTransport,
+    );
     this.assertClientData(client, wasteRequest, codes);
     const credentials = await this.credentialsFor(
       wasteRequest.organizationId,
@@ -246,7 +257,10 @@ export class QuoteDocumentGenerationService {
     input: QuoteDocumentGenerationInput,
   ): Promise<QuotePreviewDocument[]> {
     const { wasteRequest, client } = input;
-    const codes = this.templateCodesFor(wasteRequest.requiresTransport);
+    const codes = await this.templateCodesFor(
+      wasteRequest.organizationId,
+      wasteRequest.requiresTransport,
+    );
     this.assertClientData(client, wasteRequest, codes);
     const credentials = await this.credentialsFor(
       wasteRequest.organizationId,
