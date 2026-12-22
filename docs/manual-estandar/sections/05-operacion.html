@@ -1,0 +1,910 @@
+<section id="operacion-programacion">
+  <div class="kicker">Operación diaria</div>
+  <h2>Programación: la agenda operativa</h2>
+  <p class="lead">La <b>Programación</b> es la vista de trabajo diario de logística: reúne en una sola agenda los servicios que se generan desde las rutas fijas y los servicios puntuales que se crean a mano o que llegan desde una solicitud. Desde aquí se consulta, se filtra, se crea, se edita, se reprograma, se excluye, se cancela, se reasigna vehículo y se registra el resultado de cada servicio.</p>
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Módulo</th><th>Cómo afecta la Programación</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Transporte (<code>TMS_CORE</code>)</td><td>Es la base de la pantalla. Sin este módulo no existen rutas fijas, vehículos, conductores, clientes ni servicios programados. Una organización siempre lo tiene activo.</td></tr>
+        <tr><td>Solicitudes (<code>ORDERS</code>)</td><td>Habilita el origen "solicitud" de los servicios puntuales: la acción <b>Programar</b> de una solicitud y la sincronización de estados, resultados y avance del pedido. Sin <code>ORDERS</code> la agenda sigue funcionando para servicios puntuales creados a mano y para rutas fijas, pero no aparecen solicitudes ni sus acciones asociadas.</td></tr>
+        <tr><td>Báscula (<code>WEIGHING</code>)</td><td>Con báscula, un servicio no termina al registrar la recolección: pasa a <code>PENDIENTE_INGRESO</code> y se completa cuando el vehículo ingresa a báscula. Sin báscula, la recolección lo deja <code>EJECUTADO</code> y el administrador puede cerrarlo desde el resultado o el estado.</td></tr>
+        <tr><td>Citas de entrega (<code>RECEIVING</code>)</td><td>Habilita las propuestas de entrega y las franjas de entrega del cliente. Los servicios marcados como <b>entrega del cliente</b> se muestran en la agenda con su estado y aviso <b>Entrega pendiente</b>, y se relacionan con la franja de ingreso del vehículo.</td></tr>
+        <tr><td>Residuos (<code>WASTE</code>)</td><td>Solo cambia el vocabulario y los catálogos: con Residuos se habla de tipos de residuo, tratamientos y celdas de disposición; sin Residuos se habla de productos, lugares y tipos de producto. La agenda y sus reglas son las mismas.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="scr">
+    <h3>Pantalla <span class="path">Logística &gt; Programación &nbsp;(/route-schedule)</span></h3>
+    <p>Entrar requiere permiso <code>fixedRoute:read</code>. Las acciones de fila dependen de permisos adicionales: <code>scheduledService:create</code>, <code>update</code>, <code>delete</code>, <code>updatePriority</code>, <code>recordResult</code>, y <code>fixedRoute:exclude</code> / <code>fixedRoute:reassignVehicle</code>.</p>
+    <ul class="plain">
+      <li><b>Cabecera:</b> título <b>Programación</b>, rango de fechas visible, botones de semana anterior / <b>Esta semana</b> / semana siguiente y botón <b>Servicio puntual</b> (solo con permiso de creación). La semana siempre empieza en lunes y las fechas se manejan en hora de Bogotá.</li>
+      <li><b>Filtros:</b> <b>Buscar</b> (placa, conductor o número de servicio), <b>Rango de fechas</b>, <b>Vehículo</b> (solo activos; opción "Todos"), <b>Estado</b> (todos o uno de los siete estados) y casilla <b>Solo atrasados</b>. La API también acepta filtros por <code>driverId</code>, <code>priority</code>, <code>source</code> y <code>date</code>, aunque la tabla de la pantalla usa búsqueda, rango, vehículo, estado y atrasados.</li>
+      <li><b>Tabla:</b> columnas <b>Acciones</b> (primera columna, menú de puntos), <b>Tipo</b> (Ruta fija o Puntual), <b>Fecha</b> (día, hora y placa), <b>Servicio</b> (cliente o etiqueta o número; debajo dirección y nombre de ruta), <b>Tipo de residuo/producto</b>, <b>Conductor</b> y <b>Estado</b>. En Estado se combinan las etiquetas de estado, <b>Atrasado</b> o <b>Entrega pendiente</b>, <b>Reprogramado</b> y prioridad alta/urgente.</li>
+      <li><b>Paginación:</b> tamaños 50, 100, 200, 300 y 500 (valor por defecto 50), con paginación en servidor. La búsqueda se aplica tras 300 ms para no consultar en cada tecla.</li>
+      <li><b>Sin conexión:</b> la pantalla usa la última agenda guardada en el dispositivo para el rango y muestra los avisos "No se pudo consultar el servidor; se muestran los datos guardados del rango" y el estado vacío sin caché. En modo sin conexión las acciones de escritura están bloqueadas o se encolan si la mutación lo permite; los botones de crear, editar y reasignar se deshabilitan.</li>
+    </ul>
+  </div>
+
+  <h3>Cómo se llena la agenda</h3>
+  <p>Cada fecha se "materializa" al consultarla: el sistema busca las <b>rutas fijas activas</b> cuyo día de la semana coincide con la fecha y cuya vigencia (fecha de inicio y fin opcionales) cubre ese día, y crea un servicio por cada parada que no esté excluida para esa fecha. Si la parada es de un cliente sin cobertura contractual para ese día, no se genera el servicio: la parada se devuelve como <b>fuera de vigencia del contrato</b> y se muestra en la alerta amarilla de la Programación.</p>
+  <ul class="plain">
+    <li>La generación es idempotente: volver a abrir la fecha no duplica servicios ni cambia el número de servicio ya asignado. Cada servicio nuevo recibe un consecutivo <code>SRV</code> configurable en <b>Ajustes de la empresa &gt; Consecutivos</b>.</li>
+    <li>La agenda semanal consulta la semana completa desde el lunes; la consulta paginada admite rangos de varios días. Para no bloquear la vista, el servidor crea los servicios por fechas en bloques y luego filtra y ordena.</li>
+    <li>Los servicios <b>puntuales</b> se crean directamente en la fecha elegida y no dependen de ninguna ruta fija. Pueden nacer sin solicitud (puntual nativo) o desde la programación de una solicitud (puntual ligado a pedido).</li>
+    <li>Los servicios de <b>entrega del cliente</b> provienen de rutas recurrentes del cliente o de franjas de entrega aprobadas; comparten la agenda pero no se crean desde el formulario de servicio puntual.</li>
+  </ul>
+
+  <div class="diagram">
+    <div class="cap">Orígenes de un servicio en la agenda</div>
+    <div class="flow">
+      <div class="box t-sys"><span class="who">Ruta fija</span><b>Ruta fija activa</b>Día de la semana + vigencia. Un servicio por parada no excluida. Si el contrato del cliente no cubre la fecha, no se genera.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-com"><span class="who">Logística / solicitud</span><b>Servicio puntual</b>Se crea con vehículo, cliente, fecha, hora y residuos/productos. Puede venir de la acción Programar de una solicitud.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-cli"><span class="who">Cliente / Citas</span><b>Entrega del cliente</b>Ruta recurrente o franja de ingreso aprobada; se refleja como servicio del vehículo con su ventana.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-con"><span class="who">Conductor y báscula</span><b>Ejecución</b>Avanza por confirmación, ruta, recolección y, si hay báscula, por ingreso a planta.</div>
+    </div>
+  </div>
+
+  <h3>Bloques fuera de vigencia del contrato</h3>
+  <p>Cuando una parada de ruta fija no genera servicio porque el contrato del cliente no cubre la fecha, la Programación muestra la alerta <b>Fuera de vigencia del contrato</b> con la lista "fecha · cliente · ruta fija".La evaluación toma las ventanas de contrato de las solicitudes del cliente que están en categorías contratadas y tienen fecha de inicio y fin de contrato. Las rutas recurrentes de cliente (las que nacen con cliente dueño de la ruta) no hacen esta validación porque su vigencia la controla la propia ruta y la franja.</p>
+
+  <div class="scr">
+    <h3>Crear un servicio puntual <span class="path">Botón "Servicio puntual"</span></h3>
+    <p>Abre el formulario <b>Registrar servicio puntual</b> en un diálogo. Los campos marcados como obligatorios por la validación son cliente, fecha, hora, vehículo y al menos un tipo de residuo/producto.</p>
+    <ol class="steps">
+      <li><b>Cliente:</b> búsqueda por nombre o documento con resultados en vivo. Al elegirlo se muestra el aviso de cartera del cliente si tiene cartera vencida o si no se pudo verificar. Sin cliente no se pueden elegir residuos.</li>
+      <li><b>Fecha y hora:</b> selector de fecha y selector de hora (formato HH:mm). La fecha y la hora definen la elegibilidad de tarifas y los conflictos del vehículo.</li>
+      <li><b>Tipo de residuo/producto:</b> solo se listan los tipos con tarifa vigente del cliente para esa fecha. Si el cliente no tiene tarifas vigentes con tipos, el campo queda deshabilitado con el mensaje "El cliente no tiene tarifas con tipo de residuo vigentes". Se puede seleccionar uno o varios.</li>
+      <li><b>Vehículo:</b> solo vehículos activos, con placa, nombre y aviso de documentos. Al elegirlo, si el vehículo tiene exactamente un conductor asignado activo, se preselecciona; si tiene más de uno, el conductor queda a elección.</li>
+      <li><b>Conductor:</b> opcional. Selector de conductores activos o, si no hay conductores, texto libre; el botón de crear conductor permite darlo de alta sin salir del formulario. Si se deja vacío y el vehículo tiene un único conductor asignado, el servidor lo usa; si el nombre escrito coincide con un conductor activo único, también lo enlaza.</li>
+      <li><b>Tripulación:</b> editor de tripulantes (nombre, documento, rol y correo). Se notifica a quienes tengan correo y se indican los que quedaron sin correo.</li>
+      <li><b>Prioridad:</b> Baja, Media (por defecto), Alta o Urgente. Con Alta o Urgente se muestra el aviso de que se notificará a la tripulación asignada al vehículo; el servidor envía ese aviso al crear o cambiar la prioridad.</li>
+      <li><b>Detalle y carga:</b> <b>Detalle</b> (etiqueta opcional, máx. 200), <b>Carga estimada</b> en kg (opcional; referencial, no bloquea) y <b>Correo de seguimiento</b> (opcional).</li>
+      <li><b>Registrar:</b> valida y crea el servicio. Si el vehículo ya tiene otra recolección no cancelada a la misma hora, responde con conflicto y no guarda. Al guardar se muestra el resumen de notificación a conductor/tripulación y el servicio aparece en la agenda de su fecha con estado <code>PROGRAMADO</code>.</li>
+    </ol>
+    <div class="tip"><svg><use href="#i-info"/></svg><div>La carga estimada es una referencia para advertir si supera la capacidad del vehículo (se muestra el porcentaje en el detalle). No bloquea la programación ni se compara con lo recolectado después. La validación de capacidad real ocurre al pesar o, si no hay báscula, al revisar el resultado.</div></div>
+  </div>
+
+  <h3>Editar, reprogramar y reasignar</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Situación del servicio</th><th>Qué se puede cambiar</th><th>Reglas y mensajes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Estado <code>PROGRAMADO</code> o <code>CONFIRMADO</code></td><td>Sí se puede editar. El formulario <b>Editar servicio</b> permite vehículo, cliente (solo puntual nativo), direcciones/residuos (puntual nativo), fecha, hora, conductor, tripulación, detalle, carga y correo.</td><td>Si el servicio cambia a estado <code>EN_RUTA</code> o posterior, <code>RECOLECTANDO</code>, <code>PENDIENTE_INGRESO</code>, <code>EJECUTADO</code> o <code>CANCELADO</code>, la edición se rechaza con "Solo se pueden editar servicios programados o confirmados".</td></tr>
+        <tr><td>Servicio de ruta fija</td><td>Vehículo, conductor, tripulación, fecha, hora, correo. El cliente viene de la parada y los tipos de residuo los define la ruta: ambos quedan bloqueados. La fecha no puede ser pasada.</td><td>Cambiar la fecha es <b>reprogramar</b>: la fecha original queda excluida de la ruta para esa parada y el servicio se mueve a la nueva fecha. No se permite la misma fecha, ni reagendar a una fecha pasada, ni mover un servicio que ya tiene recolección registrada. Si la nueva fecha ya tiene servicio de esa misma parada, hay conflicto.</td></tr>
+        <tr><td>Servicio puntual ligado a solicitud</td><td>Fecha, hora, vehículo, conductor, tripulación y correo. Cliente, detalle, carga y tipos de residuo vienen de la solicitud y se muestran bloqueados.</td><td>Los cambios de fecha/hora/vehículo recalculan conflictos y sincronizan la programación de la solicitud. Si el cliente/la fecha ya no admiten los residuos de la solicitud, se rechaza con el aviso de residuos desactualizados.</td></tr>
+        <tr><td>Servicio puntual nativo</td><td>Todo el formulario, incluido cliente y tipos de residuo.</td><td>Si cambia el cliente o la fecha, los tipos de residuo se revalidan contra las tarifas vigentes del cliente; si ya no son válidos se pide volver a elegirlos.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Al cambiar fecha, hora o vehículo el servidor busca conflictos de horario del vehículo (otra recolección no cancelada a la misma hora) y bloquea el guardado con el mensaje "El vehículo ya tiene la recolección ... programada a las ...". En servicios de ruta fija también se verifica que la parada no esté ocupada en la fecha destino y que no choque con otro servicio de la misma ruta. Si otro usuario modificó el servicio mientras se editaba, se responde "El servicio cambió mientras lo editabas. Recarga e intenta de nuevo".</p>
+  <p>La acción <b>Cambiar vehículo</b> abre un diálogo propio para reasignar un servicio sin tocar los demás del día. Pide vehículo activo, conductor activo y un <b>motivo</b> obligatorio. Si el vehículo destino ya tiene servicios ese día, advierte cuáles son y aclara que no se modifican; el cambio aplica solo a la fila. Al guardar se notifica al conductor/tripulación nuevos y, si cambió el conductor, se envía aviso de desasignación al conductor anterior. Queda registrado en auditoría. No está disponible para servicios con recolección registrada ni para cancelados.</p>
+
+  <h3>Prioridad, exclusión y cancelación</h3>
+  <ul class="plain">
+    <li><b>Cambiar prioridad:</b> Baja, Media, Alta o Urgente. No cambia el estado del servicio. Con Alta o Urgente se envía correo de urgencia a los conductores asignados al vehículo que tengan correo. En servicios ya ejecutados/pendientes de ingreso la acción se oculta.</li>
+    <li><b>Excluir para esta fecha:</b> solo para servicios de <b>ruta fija</b> y mientras no tengan recolección registrada. El diálogo aclara que la ruta fija no se modifica y que la exclusión aplica solo a esa fecha; permite un motivo opcional. El servicio de esa fecha desaparece y no se vuelve a generar esa parada para esa fecha. Si el servicio ya tiene recolección registrada se rechaza con "No se puede excluir un servicio que ya tiene la recolección registrada". Si ya estaba excluido, avisa que ya lo está.</li>
+    <li><b>Cancelar servicio:</b> solo para servicios <b>puntuales</b> (<code>AD_HOC</code>) y no completados. Es irreversible. En un puntual nativo se elimina el registro; en un puntual ligado a una solicitud se marca <code>CANCELADO</code>, se libera la programación de la solicitud y se sincroniza su avance. Si el servicio ya tiene la recolección registrada, se rechaza.</li>
+  </ul>
+
+  <h3>Registrar resultado</h3>
+  <p>La acción <b>Registrar resultado</b> (o <b>Editar resultado</b> si ya existe) abre el formulario de resultado del servicio, disponible con el permiso <code>scheduledService:recordResult</code>. El formulario se detalla en <a href="#operacion-servicios">Servicios, viajes y evidencia</a>; aquí basta con saber que al guardar un resultado distinto de "No ejecutado" la pantalla intenta pasar el servicio a <code>EJECUTADO</code>. Si el módulo Báscula está activo y el servicio está en ruta o recolectando, ese cambio de estado es rechazado con el aviso "El servicio se completa cuando el vehículo ingresa a báscula"; el resultado queda guardado y el estado lo cierra el ingreso a báscula. Sin Báscula, el resultado registrado completa el servicio y avisa a la solicitud ligada.</p>
+
+  <div class="scr">
+    <h3>Ver detalle del servicio <span class="path">Acciones &gt; Ver detalle</span></h3>
+    <ul class="plain">
+      <li><b>Cabecera:</b> título (cliente, etiqueta o número de servicio), tipo (Ruta fija / Puntual), estado, <b>Atrasado</b>/<b>Entrega pendiente</b>, <b>Reprogramado</b> si aplica y prioridad. Debajo, día de la semana con fecha, hora y número de servicio.</li>
+      <li><b>Programación:</b> vehículo (placa y tipo), conductor, ruta fija, fecha original si fue reprogramado, tipos de residuo/producto y tripulación.</li>
+      <li><b>Carga estimada:</b> valor en kg, capacidad del vehículo y porcentaje; si no se indicó, lo aclara. En rutas fijas la carga estimada no aplica.</li>
+      <li><b>Ubicación:</b> dirección del punto de recolección, zona, días de la ruta y mapa con el punto de recolección y el destino: sitio de disposición de la ruta o <b>Lugar de entrega</b> cuando no hay sitio de disposición y el servicio tiene dirección de entrega.</li>
+      <li><b>Lo recolectado</b> (si hay resultado): resultado de ejecución, cantidad de servicios atendidos, número de manifiesto, fecha de registro, descargas (tipo, cantidad y unidad), datos de quien recibió y firma si existe.</li>
+      <li><b>Esperado</b> (si aún no hay resultado y el servicio viene de una solicitud): residuos esperados con tratamiento, cantidad y unidad.</li>
+      <li>Sin conexión el mapa y el sitio de disposición se cargan al recuperar internet; se muestra el aviso correspondiente.</li>
+    </ul>
+  </div>
+
+  <h3>Estados del servicio en la agenda</h3>
+  <div class="states">
+    <div class="row head"><span>Estado</span><span>Significado</span><span>Quién lo mueve</span></div>
+    <div class="row"><span><span class="chip s-end">PROGRAMADO</span></span><span>Servicio creado y en agenda; aún sin confirmación de tripulación ni inicio de ruta.</span><span>Sistema al materializar ruta o al crear puntual</span></div>
+    <div class="row"><span><span class="chip s-info">CONFIRMADO</span></span><span>La tripulación confirmó el servicio. Registra <code>confirmedAt</code>.</span><span>Conductor desde su portal</span></div>
+    <div class="row"><span><span class="chip s-info">EN_RUTA</span></span><span>El conductor inició el desplazamiento; registra <code>startedAt</code>. Requiere salida del vehículo y, en ruta fija, ruta iniciada; el conductor no puede tener otro servicio activo.</span><span>Conductor</span></div>
+    <div class="row"><span><span class="chip s-warn">RECOLECTANDO</span></span><span>El conductor llegó al cliente y está recolectando; registra <code>arrivedAt</code>. Aquí se adjuntan evidencias, firma, manifiesto y descargas.</span><span>Conductor</span></div>
+    <div class="row"><span><span class="chip s-info">PENDIENTE_INGRESO</span></span><span>Recolección registrada y servicio esperando el ingreso del vehículo a báscula. Solo existe con el módulo Báscula activo; no se asigna a mano.</span><span>Sistema al cerrar la recolección con báscula</span></div>
+    <div class="row"><span><span class="chip s-ok">EJECUTADO</span></span><span>Servicio completado. Con báscula se alcanza al registrar el ingreso; sin báscula se alcanza al registrar la recolección, al registrar resultado o al cambiar el estado.</span><span>Conductor, báscula o administrador con permiso</span></div>
+    <div class="row"><span><span class="chip s-bad">CANCELADO</span></span><span>Servicio puntual cancelado o servicio de solicitud cancelado desde la solicitud. No vuelve a la agenda como pendiente.</span><span>Logística / solicitud</span></div>
+  </div>
+  <p>Un servicio se considera <b>atrasado</b> cuando sigue en un estado pendiente (no completado ni cancelado) después de terminar el día calendario de su fecha en hora de Bogotá. Si es una entrega del cliente, la etiqueta dice <b>Entrega pendiente</b>; en los demás casos dice <b>Atrasado</b>. La casilla <b>Solo atrasados</b> filtra la agenda por esa condición.</p>
+
+  <h3>Relación con solicitudes y entregas</h3>
+  <ul class="plain">
+    <li><b>Solicitud → Programación:</b> una solicitud en estado <code>PROGRAMADA</code> que requiere transporte y está pendiente de programación muestra la acción <b>Programar</b>. Allí se eligen uno o varios vehículos con conductor, fecha y hora. Al confirmar se crean servicios puntuales <code>AD_HOC</code> ligados a la solicitud; la solicitud queda con esos servicios y la agenda los muestra. Agregar o reprogramar un vehículo desde la solicitud crea o actualiza el servicio correspondiente.</li>
+    <li><b>Cambios de vuelta:</b> editar fecha, hora, vehículo, conductor o tripulación del servicio actualiza la programación de la solicitud (si el servicio está ligado). Cancelar el servicio ligado devuelve la novedad a la solicitud.</li>
+    <li><b>Resultado y cierre:</b> al completar servicios (recolección, ingreso/salida de báscula o resultado manual) se recalcula el avance de la solicitud: kilogramos entregados frente a solicitados, faltante, excedente y sugerencia de cierre. La solicitud pasa a <code>EN_EJECUCION</code> cuando corresponde y puede cerrarse cuando ya no tiene servicios activos. Una solicitud cerrada solo se reabre con permiso <code>wasteRequest:reopen</code> y sin servicios activos; vuelve a pendiente de cotizar.</li>
+    <li><b>Entregas del cliente:</b> son servicios con la marca <code>isClientDelivery</code>, generados por rutas recurrentes del cliente o por franjas de entrega aprobadas. Aparecen en la agenda y en la consulta de placa con su <b>tipo de ingreso</b> "Entrega del cliente". La franja de ingreso define fechas y horario en que el vehículo puede entrar a báscula; si ingresa fuera de ella se marca <b>Fuera de franja</b> y el motivo se ve en la consulta de placa.</li>
+    <li><b>Báscula:</b> con <code>WEIGHING</code>, los servicios en <code>PENDIENTE_INGRESO</code> del mismo vehículo y fecha se agrupan en un viaje a báscula. El ingreso marca esos servicios como <code>EJECUTADO</code> y registra el pesaje lleno; la salida o la confirmación de descarga cierran el viaje y disparan el recálculo de la solicitud. Sin <code>WEIGHING</code> no existe ese viaje y el servicio se cierra en la recolección o manualmente.</li>
+    <li><b>Citas de entrega:</b> sin el módulo <code>RECEIVING</code> no se crean propuestas ni franjas, por lo que la agenda no recibe nuevas entregas del cliente; los servicios ya existentes se conservan y siguen su ciclo.</li>
+  </ul>
+</section>
+
+<section id="operacion-rutas-fijas">
+  <div class="kicker">Operación diaria</div>
+  <h2>Rutas fijas</h2>
+  <p class="lead">Una <b>ruta fija</b> es una plantilla de viaje recurrente: un vehículo, un conductor, una tripulación, uno o varios días de la semana, una vigencia opcional y una lista ordenada de paradas (clientes con dirección, ubicación y tipos de residuo/producto). Cada día en que la ruta está vigente y activa, la Programación genera automáticamente un servicio por cada parada.</p>
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Aspecto</th><th>Comportamiento</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Módulo</td><td>Requiere <code>TMS_CORE</code> (siempre activo). La pantalla de gestión usa permisos <code>fixedRoute:read</code>, <code>create</code>, <code>update</code>, <code>delete</code> y <code>toggleActive</code>.</td></tr>
+        <tr><td>Alcance</td><td>La lista de <b>Rutas fijas</b> muestra solo las rutas de la organización activa que no tienen cliente dueño (<code>clientId</code> vacío). Las rutas recurrentes de un cliente concreto se gestionan desde el flujo de entregas del cliente / propuestas y no aparecen en esta pantalla.</td></tr>
+        <tr><td>Estado</td><td>La ruta tiene <b>Activa</b> o <b>Inactiva</b> (<code>isActive</code>). Una ruta inactiva no genera servicios nuevos; los servicios ya generados se conservan. La eliminación es lógica y también impide generar servicios nuevos. La vigencia por fechas (<code>startDate</code>/<code>endDate</code>) es independiente del estado.</td></tr>
+        <tr><td>Generación</td><td>Al consultar una fecha en la Programación se crea (si no existe) un servicio por parada, con el número de servicio y el estado <code>PROGRAMADO</code>. Si la parada está excluida para esa fecha o el contrato del cliente no cubre la fecha, no se genera.</td></tr>
+        <tr><td>Eliminación de paradas</td><td>Se puede quitar una parada de la ruta solo si esa parada no tiene servicios generados (historial). Si tiene historial, el sistema bloquea el cambio y pide conservarla o agregar al cliente como otra parada.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="scr">
+    <h3>Pantalla <span class="path">Logística &gt; Rutas fijas &nbsp;(/fixed-routes)</span></h3>
+    <ul class="plain">
+      <li><b>Cabecera:</b> título <b>Rutas fijas</b>, botón <b>Crear ruta fija</b> (con permiso <code>fixedRoute:create</code>) y tres indicadores: <b>Rutas totales</b>, <b>Activas</b> y <b>Vehículos con ruta</b>.</li>
+      <li><b>Filtros:</b> búsqueda (placa, conductor, tripulante o parada; también cliente, ruta, sitio o dirección), selector de vehículo (todos o uno), selector de día de la semana (todos, Lun … Dom), selector de conductor (todos o uno activo) y botón <b>Limpiar filtros</b> cuando hay filtros aplicados.</li>
+      <li><b>Lista izquierda:</b> tarjetas de ruta en el orden de creación. Cada tarjeta muestra color de la ruta, nombre (o "Ruta sin nombre"), estado Activa/Inactiva, vehículo, conductor, chips de días, número de paradas y sitio de disposición. El badge de estado es un botón para activar/desactivar si se tiene permiso <code>fixedRoute:toggleActive</code>.</li>
+      <li><b>Panel de la ruta seleccionada:</b> nombre, vehículo, conductor, número de tripulantes, días, vigencia (rango de fechas, "Desde", "Hasta" o "Sin límite de fechas"), sitio de disposición, chips con todos los tipos de residuo de las paradas y aviso si hay paradas sin tipo de residuo. Botones <b>Editar</b> (va a la página de edición) y <b>Eliminar</b>.</li>
+      <li><b>Opciones de mapa:</b> casilla <b>Comparar destino final por cliente</b> (dibuja el destino final registrado de cada cliente cuando difiere del sitio de la ruta y resume cuántas paradas tienen destino distinto o sin resolver); casilla <b>Ver recorrido programado</b> con selector de fecha (dibuja los servicios del vehículo de esa ruta en la fecha: servicios en el mapa, ubicación aproximada y servicios sin ubicación; permite ver la lista de no ubicados).</li>
+      <li><b>Mapa:</b> marcadores numerados por orden de parada, trazado de la plantilla de ruta (carretera si el servicio de rutas lo devuelve, si no línea recta), ícono del sitio de disposición, capa punteada del destino final del cliente, capa del recorrido programado y leyenda con "Plantilla de la ruta", "Sitio de disposición", "Destino final del cliente", "Recorrido programado" y "Ubicación aproximada".</li>
+      <li><b>Sin conexión:</b> si no hay rutas guardadas muestra el estado vacío "No hay rutas fijas guardadas. Conéctate a internet para cargarlas"; con rutas en caché se pueden consultar y el botón de crear/editar/acciones en línea se bloquea.</li>
+      <li>La pantalla <b>Editar ruta fija</b> (<code>/fixed-routes/:id/edit</code>) reutiliza el mismo formulario de cuatro pasos en una página, con la misma validación y los mismos avisos.</li>
+    </ul>
+    <p class="note">Solo se muestran rutas de la organización activa y no eliminadas. Los filtros de búsqueda consultan también nombres de cliente, dirección de parada, nombre de ruta, sitio y tripulación.</p>
+  </div>
+
+  <h3>Crear o editar una ruta fija: asistente de cuatro pasos</h3>
+  <p>El botón <b>Crear ruta fija</b> abre un diálogo con el asistente. Arriba se ve el avance por pasos (Configuración, Conductor y tripulación, Paradas y clientes, Revisión) y un pie con <b>Cancelar</b>, <b>Atrás</b>, <b>Siguiente</b> y, en el último paso, <b>Guardar ruta fija</b>. No se puede avanzar si el paso actual tiene errores: se muestra un recuadro rojo "Revisa estos datos antes de continuar" con la lista de pendientes.</p>
+
+  <div class="scr">
+    <h3>Paso 1 · Configuración de la ruta <span class="path">Vehículo, días y destino</span></h3>
+    <ul class="plain">
+      <li><b>Vehículo:</b> obligatorio; lista de vehículos activos con placa, nombre y aviso de documentos.</li>
+      <li><b>Nombre (opcional):</b> nombre visible de la ruta. Si se deja vacío se muestra "Ruta sin nombre".</li>
+      <li><b>Zona (opcional):</b> zona de la organización o "Sin zona asignada".</li>
+      <li><b>Destino (opcional):</b> sitio de disposición (celda o lugar) de la ruta. Las opciones se filtran por los sitios de disposición que configuran los tipos de residuo de las paradas. Si los residuos de todas las paradas apuntan a un solo sitio, se selecciona automáticamente; si apuntan a varios, se avisa "Los residuos van a N destinos distintos. Elige el destino" y se vuelve obligatorio elegir uno; los tipos sin sitio configurado se listan como advertencia.</li>
+      <li><b>Días de la semana:</b> chips Lun, Mar, Mié, Jue, Vie, Sáb y Dom. Al menos uno.</li>
+      <li><b>Inicio de operación / Fin de operación (opcionales):</b> fechas de vigencia. Si se dejan vacías la ruta se considera operando sin límite hacia ese lado. La fecha de fin no puede ser anterior a la de inicio. Fuera de estas fechas la ruta no genera servicios en la Programación.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Paso 2 · Conductor y tripulación <span class="path">Asignación y avisos</span></h3>
+    <ul class="plain">
+      <li><b>Conductor:</b> obligatorio; selector de conductores activos con botón para crear un conductor nuevo.</li>
+      <li><b>Tripulación:</b> editor de tripulantes (nombre, documento, rol, correo) con botón de agregar plegable. Los tripulantes con correo reciben las notificaciones de asignación; los que no tienen correo se reportan como "sin correo".</li>
+      <li>Al crear la ruta, el servidor notifica al conductor y a la tripulación con el resumen de asignación de ruta fija. Al editar, notifica solo los cambios: vehículo, conductor, tripulantes agregados y desasignación de los retirados.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Paso 3 · Paradas y clientes <span class="path">Orden, dirección, residuos y ubicación</span></h3>
+    <p>A la izquierda está la lista ordenada de paradas y el botón <b>Agregar cliente</b> (búsqueda de clientes por nombre o documento con selección múltiple). Si alguna parada tiene un cliente con cartera vencida se muestra una alerta "1 parada tiene un cliente con cartera vencida en Siesa" o el plural correspondiente. Cada fila muestra número de orden, nombre del cliente, número de tipos de residuo, ícono de ubicación (resaltado si tiene coordenadas) y botones para subir, bajar o quitar la parada. Al seleccionar una parada, a la derecha se edita:</p>
+    <ul class="plain">
+      <li><b>Dirección:</b> se precarga con la dirección del cliente o con la dirección de su última solicitud (indica cuál de las dos). Máximo 300 caracteres. El texto de ayuda indica si la ubicación está fijada en la parada, es aproximada tomada de la última solicitud o está sin ubicar.</li>
+      <li><b>Tipos de residuo/producto:</b> selección múltiple obligatoria (al menos uno, sin duplicados). Se listan solo los tipos con tarifa vigente del cliente para la fecha de referencia (la fecha de inicio si es futura, si no hoy); si el cliente no tiene tarifas vigentes con tipos se muestra el aviso amarillo "El cliente no tiene tarifas con tipo de residuo vigentes. Elige del catálogo general" y se permite elegir del catálogo general. La búsqueda es remota y paginada. Si la tarifa del cliente trae tipos por defecto, se preseleccionan.</li>
+      <li><b>Ubicación en el mapa:</b> editor de pin; si el cliente no tiene coordenadas se muestra "Ubicación en el mapa: sin ubicar. Marca el pin en el mapa". Si la última solicitud tiene referencia recurrente (días habituales, fecha de inicio, frecuencia, dirección) se ofrece aplicarla a la ruta y a la parada.</li>
+      <li>Validaciones del paso: al menos una parada, cada parada con al menos un tipo de residuo y no se puede avanzar con direcciones o selecciones incompletas. No se puede repetir el mismo cliente como dos paradas.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Paso 4 · Revisión y guardado <span class="path">Resumen y validaciones finales</span></h3>
+    <ul class="plain">
+      <li>Muestra alertas si los residuos de las paradas apuntan a varios destinos y no se eligió destino, si hay paradas con cliente en cartera vencida y si hay tipos sin sitio de disposición configurado.</li>
+      <li>Tarjetas de resumen: <b>Vehículo y ruta</b> (vehículo, nombre, zona, destino), <b>Programación</b> (días, vigencia), <b>Conductor y tripulación</b> (conductor, número de tripulantes) y <b>Paradas y clientes</b> (número de paradas, cuántas sin ubicación y listado ordenado con numeración).</li>
+      <li>Al guardar se envía el alta o la edición completa: vehículo, conductor, zona, destino, nombre, días, vigencia, paradas (cliente, coordenadas, dirección, tipos de residuo) y tripulación.</li>
+      <li>Al crear o editar, el servidor valida: vehículo y conductor de la organización; que vehículo y conductor pertenezcan a la flota adecuada cuando las paradas son de clientes con flota propia; sitio de disposición y zona de la organización; días no vacíos; rango de vigencia coherente; y que cada parada tenga al menos un tipo de residuo válido y elegible para el cliente en la fecha de referencia (tarifa o catálogo).</li>
+      <li>Si algún cliente de las paradas no tiene contrato vigente en todo el rango de la ruta, el guardado se completa pero se muestran avisos (toast de advertencia) indicando que los días fuera de vigencia no generarán servicio.</li>
+      <li>El resultado muestra el resumen de notificación a conductor/tripulación (con nombres de los notificados o de los que se omitieron por no tener correo).</li>
+    </ul>
+  </div>
+
+  <h3>Excepciones, vigencia y reprogramación</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Mecanismo</th><th>Qué hace</th><th>Alcance</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Días de la semana</td><td>Solo se genera servicio en los días marcados.</td><td>Toda la ruta.</td></tr>
+        <tr><td>Fecha de inicio y fin</td><td>Fuera de ese rango la ruta no genera servicios, aunque esté activa.</td><td>Toda la ruta.</td></tr>
+        <tr><td>Estado inactivo</td><td>La ruta deja de generar servicios nuevos. Los servicios ya generados no se borran.</td><td>Toda la ruta.</td></tr>
+        <tr><td>Exclusión de parada por fecha</td><td>Se registra una excepción para una parada y una fecha concreta (motivo opcional). La ruta no se modifica. Si existía el servicio de esa fecha y aún no tiene recolección, se elimina.</td><td>Una parada, una fecha.</td></tr>
+        <tr><td>Reprogramación del servicio</td><td>Al cambiar la fecha de un servicio generado desde ruta fija, la fecha original queda excluida automáticamente (con motivo "Reprogramado al ...") y el servicio se mueve a la nueva fecha. Si se mueve de vuelta a la fecha original, se elimina la exclusión automática sin duplicar una exclusión manual previa.</td><td>Un servicio / una parada.</td></tr>
+        <tr><td>Contrato del cliente</td><td>Si el cliente de la parada no tiene contrato que cubra la fecha, la parada no genera servicio y aparece en la alerta "Fuera de vigencia del contrato" de la Programación.</td><td>Una parada, una fecha.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Generación de servicios por fecha y bloqueos por contrato</h3>
+  <p>La generación es perezosa: ocurre cuando se consulta la agenda de una fecha (semana, rango o día) y no antes. Para cada ruta fija activa que corre ese día se recorren sus paradas en orden; si la parada está excluida se salta; si el cliente no tiene ventana de contrato que cubra esa fecha se registra como <b>fuera de contrato</b> (sin crear servicio); en caso contrario se crea el servicio con vehículo, conductor, cliente de la parada, residuos definidos en la parada y el número de servicio siguiente. Las rutas con cliente dueño (entregas recurrentes) se materializan con su propia lógica, con hora de recogida y cantidades declaradas por residuo, y no pasan por el bloqueo de contrato de esta pantalla.</p>
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div>Si un cliente cambia de contrato o se le vence, la ruta no se rompe: simplemente deja de generar servicios en los días sin cobertura. La alerta de la agenda permite detectar esos días y corregir el contrato o la ruta. Habilitar de nuevo la vigencia en el contrato no reescribe servicios ya pasados; la agenda los generará cuando se consulte la fecha.</div></div>
+
+  <h3>Activar, desactivar y eliminar</h3>
+  <ul class="plain">
+    <li><b>Activar/Desactivar:</b> se hace desde el badge de estado de la tarjeta o del panel de la ruta, con permiso <code>fixedRoute:toggleActive</code>. Inactiva significa "no generar más servicios"; el historial y los servicios vigentes permanecen. Al reactivarla, las fechas que se consulten a partir de ese momento volverán a generar los servicios que falten, respetando exclusiones y contrato.</li>
+    <li><b>Eliminar:</b> pide confirmación con el texto "Esta acción no se puede deshacer. La programación ya generada se conserva, pero no se generarán nuevos servicios para esta ruta". Es una eliminación lógica: la ruta sale de la lista y deja de materializar servicios; no libera ni borra los servicios ya creados ni la exclusión histórica.</li>
+    <li><b>Editar:</b> cambia vehículo, conductor, tripulación, zona, destino, nombre, días, vigencia y paradas. Los cambios aplican a los servicios que se generen de aquí en adelante y a la configuración de la ruta; los servicios ya generados conservan su vehículo, conductor y residuos hasta que se editen individualmente o se reasignen.</li>
+  </ul>
+
+  <h3>Clonación y rutas recurrentes de cliente</h3>
+  <p>En la pantalla de Rutas fijas no existe un botón de "clonar" ni una copia automática de una ruta: para replicar una ruta se crea una nueva con los mismos datos (vehículo, días, vigencia, paradas, tripulación) o se parte de la edición de una existente cambiando lo necesario. Ten en cuenta que al crear la copia se revalidan los tipos de residuo de cada parada contra las tarifas vigentes y se puede bloquear si un cliente ya no tiene tipos elegibles; tampoco se copian las exclusiones ni los servicios ya generados. Las copias deben tener su propio vehículo/conductor si se quiere evitar que dos rutas generen servicios simultáneos para el mismo vehículo.</p>
+  <p>Las <b>rutas recurrentes de cliente</b> se crean desde el flujo de Citas de entrega: una propuesta de tipo <b>Entregas recurrentes</b> aprobada crea una ruta con cliente dueño, un conductor y un vehículo de la flota del cliente, un horario de recogida, días de la semana, vigencia y una parada con las cantidades declaradas por residuo. Esa ruta se administra desde el cliente (pausar, reanudar o terminar antes de la fecha) y no aparece en la lista de Rutas fijas; cuando se pausa, se eliminan los servicios futuros abiertos y, cuando termina antes, los servicios futuros abiertos pasan a <code>CANCELADO</code>.</p>
+
+  <h3>Estados que pueden verse en rutas fijas</h3>
+  <div class="states">
+    <div class="row head"><span>Estado</span><span>Significado</span><span>Dónde se ve</span></div>
+    <div class="row"><span><span class="chip s-ok">Activa</span></span><span>La ruta participa en la generación de servicios en sus días y vigencia.</span><span>Tarjeta y panel de la ruta</span></div>
+    <div class="row"><span><span class="chip s-end">Inactiva</span></span><span>La ruta no genera servicios nuevos; conserva historial y configuración.</span><span>Tarjeta y panel de la ruta</span></div>
+    <div class="row"><span><span class="chip s-end">Eliminada</span></span><span>Eliminación lógica: sale de la lista, no se puede recuperar desde la pantalla y no genera más servicios.</span><span>No se lista</span></div>
+    <div class="row"><span><span class="chip s-warn">Fuera de vigencia</span></span><span>Parada que no generó servicio por contrato del cliente no vigente o por ruta fuera de fechas/días.</span><span>Alerta en Programación</span></div>
+    <div class="row"><span><span class="chip s-info">Con historial</span></span><span>Parada con servicios ya generados: se puede conservar y editar, pero no quitar de la ruta.</span><span>Validación al guardar</span></div>
+    <div class="row"><span><span class="chip s-end">Activa / Pausada / Terminada</span></span><span>Estados de una ruta recurrente de cliente (entrega recurrente): activa, sin generar servicios futuros por pausa, o vencida por fecha de fin.</span><span>Flujo del cliente / propuestas</span></div>
+  </div>
+</section>
+
+<section id="operacion-servicios">
+  <div class="kicker">Operación diaria</div>
+  <h2>Servicios, viajes y evidencia</h2>
+  <p class="lead">En el modelo estándar conviven dos piezas distintas que conviene no confundir: el <b>servicio programado</b> (<code>ScheduledService</code>, también llamado parada o <i>trip stop</i>) y el <b>viaje a báscula</b> (<code>DisposalTrip</code>). El servicio es la unidad de trabajo en la agenda (un cliente/parada, un vehículo, un conductor, una fecha). El viaje es la unidad física de pesaje: un vehículo que ingresa a una báscula puede atender uno o varios servicios pendientes del día en el mismo viaje. Sin el módulo Báscula, el viaje no existe y el servicio se cierra por recolección o por resultado manual.</p>
+
+  <div class="scr">
+    <h3>El servicio en la operación <span class="path">/route-schedule &nbsp;·&nbsp; /conductor &nbsp;·&nbsp; /api/trip-stops</span></h3>
+    <ul class="plain">
+      <li><b>Datos que lo definen:</b> origen (ruta fija o puntual), estado, prioridad, vehículo, conductor (usuario o nombre), fecha, hora de recogida, cliente, etiqueta/detalle, carga estimada, correo de seguimiento, tripulación, tipos de residuo/producto, número de servicio y, si viene de solicitud, el identificador del pedido. Si es entrega del cliente, lleva la marca de entrega y la franja de entrega asociada.</li>
+      <li><b>Número de servicio:</b> consecutivo propio de la organización con el formato que se configure en <b>Ajustes de la empresa &gt; Consecutivos</b> (prefijo, dígitos, año, reinicio anual, número inicial). Es único por organización y no se repite al eliminar o cancelar servicios.</li>
+      <li><b>Prioridad:</b> Baja, Media, Alta o Urgente. No bloquea ni cambia el orden de la agenda, pero se muestra como badge y las prioridades altas disparan avisos por correo a la tripulación.</li>
+      <li><b>Formularios propios del servicio:</b> el alta/edición en Programación, el formulario de resultado del servicio y el formulario de recolección del portal del conductor. El módulo <b>Formularios</b> (formularios personalizables con respuestas) es independiente y no está enlazado automáticamente al servicio: sus respuestas no cambian el estado del servicio ni de la solicitud.</li>
+    </ul>
+  </div>
+
+  <h3>Estados y ciclo de vida</h3>
+  <div class="diagram">
+    <div class="cap">Ciclo estándar del servicio</div>
+    <div class="flow">
+      <div class="box t-sys"><span class="who">Sistema / logística</span><b>PROGRAMADO</b>Servicio en agenda, sin confirmar.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-con"><span class="who">Conductor</span><b>CONFIRMADO</b>La tripulación confirma la asignación.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-con"><span class="who">Conductor</span><b>EN_RUTA</b>Sale con el vehículo; solo un servicio activo a la vez.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-con"><span class="who">Conductor</span><b>RECOLECTANDO</b>Llega al cliente y registra evidencias y descargas.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-bas"><span class="who">Con báscula</span><b>PENDIENTE_INGRESO</b>Espera ingreso a báscula; luego EJECUTADO al ingresar.</div>
+    </div>
+  </div>
+  <p>Sin el módulo Báscula, al guardar la recolección el servicio pasa directamente de <code>RECOLECTANDO</code> a <code>EJECUTADO</code>. Con Báscula pasa a <code>PENDIENTE_INGRESO</code> y solo el ingreso a báscula lo marca <code>EJECUTADO</code>. El administrador también puede registrar un resultado o cambiar el estado por API con las restricciones de la tabla siguiente.</p>
+
+  <div class="states">
+    <div class="row head"><span>Estado</span><span>Significado y marcas de tiempo</span><span>Restricciones</span></div>
+    <div class="row"><span><span class="chip s-end">PROGRAMADO</span></span><span>Creado por materialización de ruta, alta manual o programación de solicitud. Es el estado inicial.</span><span>Editable y reasignable. No se puede avanzar a EN_RUTA sin salida del vehículo ni iniciar ruta fija sin ruta iniciada.</span></div>
+    <div class="row"><span><span class="chip s-info">CONFIRMADO</span></span><span>La tripulación confirmó. Se guarda <code>confirmedAt</code>.</span><span>Editable y reasignable. El conductor avanza a EN_RUTA cuando registra la salida del vehículo (o la ruta ya fue iniciada).</span></div>
+    <div class="row"><span><span class="chip s-info">EN_RUTA</span></span><span>Desplazamiento al cliente. Se guarda <code>startedAt</code>.</span><span>El conductor no puede tener otro servicio en estado EN_RUTA o RECOLECTANDO. Pasa a RECOLECTANDO al marcar llegada.</span></div>
+    <div class="row"><span><span class="chip s-warn">RECOLECTANDO</span></span><span>En el punto de recolección. Se guarda <code>arrivedAt</code>. Es la única ventana para registrar la recolección con evidencias.</span><span>Al registrar la recolección termina en PENDIENTE_INGRESO (con báscula) o EJECUTADO (sin báscula).</span></div>
+    <div class="row"><span><span class="chip s-info">PENDIENTE_INGRESO</span></span><span>Recolección registrada; espera ingreso del vehículo a báscula. Se guarda <code>completedAt</code>.</span><span>No se puede asignar manualmente; el cambio de estado se rechaza mientras esté pendiente de ingreso. El ingreso a báscula lo pasa a EJECUTADO.</span></div>
+    <div class="row"><span><span class="chip s-ok">EJECUTADO</span></span><span>Servicio terminado. Se guarda <code>completedAt</code>; con báscula también queda la referencia al viaje y al pesaje.</span><span>Ya no se edita ni se reasigna; sigue visible en agenda y detalle. Es el estado que dispara el avance/cierre de la solicitud.</span></div>
+    <div class="row"><span><span class="chip s-bad">CANCELADO</span></span><span>Servicio anulado (puntual ligado a solicitud).</span><span>No editable; libera la programación de la solicitud.</span></div>
+  </div>
+
+  <h3>Hitos de recolección y entrega (portal del conductor)</h3>
+  <p>El conductor trabaja solo con los servicios de hoy y en el orden en que el sistema los numera. Cada paso guarda su marca de tiempo y se ve en la <b>línea de tiempo</b> del detalle del servicio en su portal: Programado, Confirmado por tripulación, En ruta, Recolectando, Pendiente de ingreso (si hay báscula) o Completado, y Ejecutado (con la etiqueta "Completado · ingresado a báscula" cuando hay ingreso).</p>
+  <ol class="steps">
+    <li><b>Salida del vehículo:</b> antes de iniciar ruta el conductor registra la salida del vehículo en <b>Mi vehículo</b> con el checklist configurado en <b>Ajustes de la empresa &gt; App del conductor</b>. Si el checklist tiene puntos obligatorios, deben estar marcados. Una salida por vehículo y día; si ya existe, no se repite.</li>
+    <li><b>Confirmar tripulación:</b> desde el detalle del servicio (estado PROGRAMADO), salvo en rutas fijas, donde la confirmación y el inicio se hacen desde <b>Mis rutas</b> con el checklist de salida; al iniciar la ruta se confirman los servicios de la ruta de ese día y se registra la salida del vehículo si no existía.</li>
+    <li><b>Iniciar ruta:</b> desde CONFIRMADO, requiere la salida del vehículo registrada y que no haya otro servicio en curso del mismo conductor. Si falta la salida, el aviso pide confirmarla en Mi vehículo.</li>
+    <li><b>Marcar llegada al cliente:</b> de EN_RUTA a RECOLECTANDO (o "En servicio" si la empresa no usa Residuos). Se guarda la hora y la posición si el dispositivo la permite.</li>
+    <li><b>Registrar recolección:</b> en RECOLECTANDO se abre el formulario de recolección. Se adjuntan fotos (la cantidad mínima la define la App del conductor; máximo y tipos permitidos por el sistema), se puede adjuntar firma PNG, y se registran manifiesto, residuos descargados con cantidad y unidad, y datos de quien recibe (nombre y documento) según lo exigido por la configuración. Los campos pueden estar ocultos, opcionales u obligatorios por configuración de la organización.</li>
+    <li><b>Cierre del paso:</b> al guardar se crea o actualiza el resultado del servicio con ejecución "Ejecutado", las descargas, fotos, firma, recibido por y manifiesto. Si Báscula está activa, el servicio queda <code>PENDIENTE_INGRESO</code> y el viaje abierto del vehículo se prepara para la báscula; si no, queda <code>EJECUTADO</code> y se notifica a la solicitud ligada. Si falla la red, el portal del conductor encola la operación en el dispositivo y avisa "Sin conexión. Quedó guardado en el dispositivo y se enviará al recuperar la señal".</li>
+  </ol>
+  <div class="tip"><svg><use href="#i-info"/></svg><div>El estado del servicio solo puede avanzar desde el estado que el dispositivo cree vigente. Si otro usuario o el sistema ya lo movió, el servidor responde con el mensaje de estado desactualizado y el portal debe recargar. No se permite saltar de PROGRAMADO a RECOLECTANDO ni registrar recolección fuera de RECOLECTANDO.</div></div>
+
+  <h3>Resultado del servicio</h3>
+  <p>El resultado del servicio es el registro de cumplimiento y descargas. Se crea desde el portal del conductor o, con el permiso <code>scheduledService:recordResult</code>, desde la acción <b>Registrar resultado</b> de la Programación. El formulario administrativo pide:</p>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Campo</th><th>Valores y reglas</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Resultado</td><td><b>Ejecutado</b>, <b>Ejecutado parcialmente</b> o <b>No ejecutado</b>.</td></tr>
+        <tr><td>Servicios atendidos</td><td>Número entero mayor o igual a 0. Si el resultado es "No ejecutado" debe ser 0 y no puede haber descargas; el formulario oculta esos campos en ese caso.</td></tr>
+        <tr><td>Descargas realizadas</td><td>Filas de tipo de residuo/producto y cantidad positiva. Si el servicio tiene cliente, el selector solo ofrece los tipos habilitados para el cliente a la fecha del servicio; si no hay ninguno, avisa "El cliente no tiene tipos de residuos habilitados". Se pueden agregar o quitar filas.</td></tr>
+        <tr><td>Datos de báscula</td><td>Si el módulo Báscula está activo y el servicio ya tiene viaje, se muestra un resumen de solo lectura: tiquete, placa, peso neto, peso de entrada, tara o peso de salida y hora de fin/salida. Si el viaje es compartido con otros servicios, aclara que el peso corresponde a todo el viaje.</td></tr>
+        <tr><td>Manifiesto, fotos y firma</td><td>No se editan en este formulario: provienen de la recolección del conductor y se ven en el detalle y en las evidencias.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Al guardar, si el resultado no es "No ejecutado" la pantalla intenta marcar el servicio como <code>EJECUTADO</code>. Con Báscula activa y el servicio aún en ruta/recolectando, el servidor rechaza ese cambio (el servicio se completará al ingresar a báscula) y la pantalla muestra un aviso; el resultado sí queda guardado. Sin Báscula, el cambio se aplica y se notifica la finalización del servicio a la solicitud ligada. Si el servicio ya estaba ejecutado y se edita el resultado, el formulario actualiza el resultado sin volver a mover el estado.</p>
+
+  <h3>Evidencias</h3>
+  <ul class="plain">
+    <li><b>Qué se guarda:</b> fotos de la recolección (hasta el máximo permitido; JPG, PNG o WebP), firma opcional u obligatoria (PNG), número de manifiesto, descargas con tipo de residuo, cantidad y unidad, y nombre/documento de quien recibe. El registro guarda también el resultado de ejecución y la fecha/hora de recolección.</li>
+    <li><b>Dónde se ve:</b> en el detalle del viaje a báscula (pestaña de evidencias por servicio, requiere <code>scheduledService:viewEvidence</code>), en el portal del cliente en el detalle del servicio/pesaje, y en el detalle del servicio en la línea de tiempo del portal del conductor. Las fotos y la firma se sirven por URL autenticada con permiso; no son enlaces públicos.</li>
+    <li><b>Firma y documentos adjuntos:</b> la firma es una imagen PNG; los documentos propios de la solicitud (cotización, contrato, RUT, etc.) se gestionan en la solicitud y no son parte del resultado del servicio.</li>
+    <li><b>Celda de disposición:</b> si el resultado registra descargas, la evidencia muestra la celda de disposición cuando se puede resolver por el viaje, la solicitud o la ruta; si no, muestra el nombre del residuo sin celda.</li>
+  </ul>
+
+  <h3>Cancelar, excluir y reabrir</h3>
+  <ul class="plain">
+    <li><b>Cancelar un servicio puntual</b> (<code>DELETE /api/trip-stops/:id</code>) solo aplica a servicios <code>AD_HOC</code> sin recolección. Si es nativo se borra; si está ligado a una solicitud se marca <code>CANCELADO</code> y la solicitud recupera su programación. No se puede cancelar un servicio de ruta fija por esta vía: para eso se usa <b>Excluir para esta fecha</b>, que deja la ruta intacta.</li>
+    <li><b>Excluir una parada de ruta fija</b> por fecha está descrito en Programación y Rutas fijas. No modifica la plantilla y no aplica si el servicio ya tiene recolección registrada.</li>
+    <li><b>Reabrir una solicitud cerrada</b> no es una acción sobre el servicio, sino sobre la solicitud: con el módulo Cotización y contrato activo y el permiso <code>wasteRequest:reopen</code>, una solicitud en <code>CERRADA</code> y sin servicios activos puede volver a <code>PENDIENTE_COTIZACION</code>. No se puede reabrir si tiene servicios activos; primero se cancelan o excluyen. Al reabrir se limpia la marca de "pendiente de programación".</li>
+    <li><b>Servicio ya ejecutado:</b> no se reabre ni se devuelve a agenda. Si el resultado o los datos de pesaje necesitan corrección, se corrigen desde el resultado (administrativo) o desde el ajuste de reparto del viaje, según corresponda y con auditoría.</li>
+  </ul>
+
+  <h3>Relación con viajes y pesajes</h3>
+  <div class="diagram">
+    <div class="cap">Del servicio al viaje y al cierre</div>
+    <div class="flow">
+      <div class="box t-con"><span class="who">Conductor</span><b>Recolección registrada</b>Fotos, firma, manifiesto y descargas. Estado pasa a pendiente de ingreso si hay báscula.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-bas"><span class="who">Báscula</span><b>Pesaje lleno</b>El viaje abierto del vehículo agrupa los servicios pendientes del día; el ingreso los marca EJECUTADO y crea las líneas de pesaje.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-bas"><span class="who">Conductor / báscula</span><b>Descarga y salida</b>Confirmación de descarga en celda y pesaje vacío (o tara del vehículo). El viaje pasa a FINALIZADO.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-sys"><span class="who">Sistema / comercial</span><b>Avance y cierre</b>Se reparte el peso neto entre residuos y se recalcula el avance de la solicitud; se puede cerrar con tolerancia.</div>
+    </div>
+  </div>
+  <ul class="plain">
+    <li><b>Viaje abierto:</b> un vehículo puede tener a lo sumo un viaje abierto por fecha de servicio. Se crea automáticamente al ingresar si hay servicios en <code>PENDIENTE_INGRESO</code> para ese vehículo y esa fecha. El viaje agrupa todos los servicios pendientes del vehículo; no es necesario elegir uno solo salvo cuando la placa tiene servicios pendientes de fechas/servicios distintos y se marca el que se va a pesar.</li>
+    <li><b>Resultado vs. ingreso:</b> el ingreso a báscula exige que los servicios estén en <code>PENDIENTE_INGRESO</code> y cubre los residuos registrados en la recolección (si el conductor declaró descargas, el pesaje debe declarar esos mismos tipos; si no declaró, se eligen en báscula). El ingreso exige generador por residuo y tratamiento con celda de disposición, y manifiesto obligatorio si el residuo es peligroso (RESPEL).</li>
+    <li><b>Sin WEIGHING:</b> no hay viaje ni pesaje ni tiquete; el servicio queda <code>EJECUTADO</code> al registrar la recolección o al guardar el resultado. Los campos de báscula (tara, configuración de ejes, requiere pesaje de salida) no se exigen ni se editan en el vehículo.</li>
+  </ul>
+
+  <h3>Cómo cambia sin el módulo Báscula (programación y cierre manual)</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Con <code>WEIGHING</code></th><th>Sin <code>WEIGHING</code></th></tr>
+      </thead>
+      <tbody>
+        <tr><td>La recolección del conductor deja el servicio en <code>PENDIENTE_INGRESO</code>.</td><td>La recolección del conductor deja el servicio en <code>EJECUTADO</code>.</td></tr>
+        <tr><td>El servicio no se puede completar a mano desde EN_RUTA/RECOLECTANDO; espera el ingreso a báscula.</td><td>El administrador puede registrar resultado y, con el cambio de estado por API, pasar el servicio a <code>EJECUTADO</code>; el resultado no se bloquea por báscula.</td></tr>
+        <tr><td>Aparecen viaje, líneas de pesaje, reparto de peso neto, tiquetes y exportación de pesaje.</td><td>No existen viajes ni pesajes ni tiquetes. El cierre es el resultado del servicio (descargas, evidencias, manifiesto, firma) más el estado.</td></tr>
+        <tr><td>El vehículo exige tara, configuración de ejes y definición de pesaje de salida.</td><td>El vehículo no muestra ni exige esos campos; la capacidad se maneja como referencia.</td></tr>
+        <tr><td>El detalle del viaje muestra evidencias de recolección y el resumen de pesaje.</td><td>Las evidencias se consultan desde el resultado del servicio y el portal del cliente.</td></tr>
+        <tr><td>La solicitud pasa a ejecución/cierre con la finalización de los servicios al ingresar o salir de báscula.</td><td>La solicitud se recalcula al registrar la recolección o el resultado manual.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="operacion-bascula">
+  <div class="kicker">Operación diaria</div>
+  <h2>Báscula: básculas, pesaje y tiquete</h2>
+  <p class="lead">El módulo <b>Báscula</b> (<code>WEIGHING</code>) convierte la recolección en un pesaje controlado: el vehículo ingresa con carga (peso lleno), descarga en las celdas o lugares de disposición y sale vacío (o se usa la tara del vehículo). El sistema calcula el peso neto, lo reparte entre los servicios y residuos del viaje, genera el tiquete de 80 mm y deja trazabilidad para la solicitud, el cliente y los reportes.</p>
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Condición</th><th>Efecto</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Módulo <code>WEIGHING</code> activo</td><td>El superadministrador lo activa por organización en <b>Organizaciones &gt; Configurar &gt; Módulos</b>. Solo entonces existen las pantallas de Báscula, el grupo Báscula del menú, las básculas, los vehículos con tara/ejes, los viajes y los tiquetes. Apagarlo oculta el grupo, bloquea los endpoints con el mensaje de módulo no activo y conserva los datos históricos.</td></tr>
+        <tr><td>Permisos de pesaje</td><td><code>weighing:read</code> (consultar, ver detalle, exportar, regenerar tiquete), <code>weighing:registerEntry</code> (pesaje lleno), <code>weighing:registerExit</code> (pesaje vacío, confirmar descarga), <code>weighing:adjustAllocation</code> (ajustar reparto). El rol integrado <b>Báscula</b> (<code>bascula</code>) trae lectura, entrada y salida, sin ajuste de reparto; el administrador tiene todo.</td></tr>
+        <tr><td>Básculas</td><td><code>scale:read/create/update/delete/toggleActive</code>. El rol <b>Báscula</b> no administra básculas.</td></tr>
+        <tr><td>Conexión de báscula</td><td>Se configura con permiso <code>organization:update</code> desde el botón <b>Conexión de báscula</b>. Aplica a toda la organización y a cada equipo de báscula en particular.</td></tr>
+        <tr><td>Configuración del vehículo</td><td>Con Báscula activa, el formulario de vehículos muestra y exige tara, configuración de ejes y la decisión <b>¿Requiere pesaje de salida en báscula?</b> (Sí: peso neto = entrada − salida; No: solo entrada, peso neto = entrada − tara). El rol de báscula no edita vehículos.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Báscula: activación -->
+  <div class="scr">
+    <h3>Pantalla <span class="path">Báscula &gt; Básculas y pesaje &nbsp;(/scales)</span></h3>
+    <ul class="plain">
+      <li>El menú muestra una sola entrada, <b>Básculas y pesaje</b>, dentro del grupo <b>Báscula</b>. La ruta antigua <code>/weighing</code> redirige a <code>/scales?tab=weighing</code>.</li>
+      <li>Si el usuario tiene acceso a ambas secciones (<code>scale</code> y <code>weighing</code>) se muestran las pestañas <b>Pesaje</b> y <b>Básculas</b>, con la pestaña recordada en la URL (<code>?tab=scales</code> o <code>?tab=weighing</code>). Si solo tiene acceso a una, se muestra directamente su contenido sin pestañas.</li>
+      <li>La pestaña <b>Básculas</b> lista las básculas de la organización; la pestaña <b>Pesaje</b> es el tablero operativo de viajes y pesajes.</li>
+    </ul>
+  </div>
+
+  <h3>Activación del pesaje y configuración de la conexión</h3>
+  <p>El pesaje se habilita cuando la organización tiene el módulo <code>WEIGHING</code> activo. Además, la configuración de la organización (<code>GET/PATCH /api/organization/weighing-settings</code>) guarda el <b>método de lectura</b> de la báscula y sus parámetros; esa configuración se consume en cada lectura de peso desde el navegador. Solo un usuario con permiso <code>organization:update</code> ve el botón <b>Conexión de báscula</b> en la pestaña Básculas; no se muestra sin conexión.</p>
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Método</th><th>Cuándo usarlo</th><th>Qué se configura</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><b>Agente</b> (por defecto)</td><td>El navegador se conecta a un aplicativo instalado en el mismo equipo de la báscula, que habla con el indicador.</td><td><b>URL del agente</b> (<code>ws://localhost:PUERTO</code> o <code>wss://...</code>; vacía desactiva la lectura automática), <b>mensaje de lectura</b> (texto que se envía al abrir la conexión, por ejemplo <code>{"type":"obtener_peso"}</code>; vacío si el agente envía solo), <b>llave AES</b> e <b>IV AES</b> (se entregan con el agente para descifrar peso y código de báscula; vacías si el agente no cifra). La llave y el IV se guardan y se devuelven enmascarados.</td></tr>
+        <tr><td><b>Puerto serie (directo)</b></td><td>El navegador lee el puerto COM directamente mediante Web Serial (Google Chrome o Microsoft Edge). El agente debe estar cerrado para no ocupar el puerto.</td><td><b>Velocidad</b> (1200 a 115200 en el selector; el modelo admite hasta 921600), <b>bits de datos</b> (7 u 8), <b>bits de parada</b> (1 o 2), <b>paridad</b> (Ninguna, Par, Impar), <b>comando de lectura</b> (texto opcional, admite <code>\r</code>, <code>\n</code>, <code>\xHH</code>; vacío si el indicador envía de forma continua) y <b>lecturas iguales para aceptar</b> (1 a 20; por defecto 3).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="scr">
+    <h3>Vincular el puerto serie de este equipo <span class="path">Conexión de báscula &gt; Puerto serie</span></h3>
+    <ol class="steps">
+      <li>En el equipo de la báscula, abre la configuración de conexión y elige el método <b>Puerto serie (directo)</b>.</li>
+      <li>En la sección <b>Este equipo</b>, elige la <b>báscula de este equipo</b> (código y nombre de una báscula ya creada) y pulsa <b>Vincular puerto</b>. El navegador pide permiso para elegir el puerto; guarda la vinculación (código de báscula y datos USB) en el almacenamiento local de ese navegador y equipo.</li>
+      <li>Con el puerto vinculado puedes pulsar <b>Probar lectura</b>: muestra las últimas tramas recibidas y el resultado ("Peso leído: X kg" o el error). <b>Desvincular</b> borra la vinculación local y, si el navegador lo permite, olvida el puerto.</li>
+      <li>Al leer el peso en un formulario de pesaje, se valida que el código de la báscula vinculada coincida con la báscula seleccionada; si no coincide, se rechaza con "La báscula conectada a este equipo (...) no es la seleccionada (...)".</li>
+    </ol>
+    <p class="note">Si el navegador no soporta Web Serial se muestra "Este navegador no permite leer el puerto serie. Usa Google Chrome o Microsoft Edge en el equipo de la báscula". La configuración se prueba con el botón <b>Probar lectura</b>; en operación, la lectura se dispara con el botón de lectura junto al campo de peso (ícono de báscula) y tarda como máximo 8 segundos.</p>
+  </div>
+
+  <h3>Pestaña Básculas</h3>
+  <ul class="plain">
+    <li><b>Indicadores:</b> Básculas totales y Activas. La tabla (y la vista de tarjetas en móvil) muestra Acciones, Código, Nombre, Capacidad máx. y Estado.</li>
+    <li><b>Crear báscula:</b> con <code>scale:create</code> y conexión. Campos: <b>Código</b> (obligatorio; al escribir el nombre se propone un código a partir de él y se puede corregir), <b>Nombre</b> (obligatorio), <b>Capacidad máxima</b> opcional y casilla <b>Activa</b>.</li>
+    <li><b>Editar / Eliminar:</b> acciones de fila con permisos <code>scale:update</code> y <code>scale:delete</code>. Eliminar pide confirmación; los viajes históricos que referencian la báscula se conservan por su nombre si estaba registrada.</li>
+    <li><b>Activar / Desactivar:</b> el badge de estado es un botón si se tiene <code>scale:toggleActive</code>. Una báscula inactiva no se puede usar para registrar ingreso o salida ("La báscula no existe o está inactiva").</li>
+    <li><b>Capacidad máxima:</b> se valida en los formularios de ingreso y salida y en el servidor: un peso mayor a la capacidad de la báscula se rechaza con "El peso supera la capacidad máxima de la báscula (X kg)".</li>
+  </ul>
+
+  <h3>Pestaña Pesaje: consulta de placa y tablero de viajes</h3>
+  <div class="scr">
+    <h3>Consulta de placa <span class="path">Campo "Consultar placa" + botón Consultar</span></h3>
+    <p>Escribe una placa (se normaliza: sin espacios, guiones ni minúsculas) y pulsa <b>Consultar</b>. El botón requiere conexión; si el equipo está sin línea, la consulta no se puede hacer. El resultado abre un diálogo con:</p>
+    <ul class="plain">
+      <li><b>Vehículo:</b> placa, nombre, tipo de vehículo, capacidad, avisos <b>Sin pesaje de salida</b> y <b>Falta tara</b>, estado del viaje abierto (Pendiente de ingreso, En planta, Finalizado) y aviso <b>Esperando descarga</b> si aplica. Debajo, conductor del viaje abierto y conductores asignados al vehículo.</li>
+      <li><b>Siguiente paso sugerido:</b> "Vehículo listo para ingresar" con botón <b>Registrar pesaje lleno</b> (si está pendiente de ingreso y hay servicios pendientes o llegada de cliente), "Llegada registrada" (si falta el pesaje lleno), "Vehículo en planta" con <b>Registrar pesaje vacío</b> o <b>Confirmar descarga</b>, y aclaraciones cuando el vehículo no requiere salida o cuando hay una franja de entrega.</li>
+      <li><b>Tara y último pesaje:</b> tara configurada del vehículo (o "Sin tara"), si requiere pesaje de salida y el último pesaje con método (tara usada o vacío), lleno, neto, fecha/hora y número de tiquete.</li>
+      <li><b>Entregas del cliente:</b> si el vehículo pertenece a la flota de un cliente, muestra "Flota de [cliente]", la <b>franja de ingreso</b> vigente (solicitud, rango de fechas, horario, ingresos registrados, kg entregados frente a kg solicitados y motivo si está fuera de franja) y las entregas pendientes del vehículo con botón de aviso "Entrega pendiente" cuando están atrasadas.</li>
+      <li><b>Servicios pendientes de pesaje:</b> lista de servicios pendientes del vehículo para hoy, con selector único. Cada uno muestra título (número o etiqueta), tipo de ingreso (Ruta fija, Puntual o Entrega del cliente) y cliente. Al seleccionarlo se ve su detalle: cliente, NIT/documento, conductor del servicio, manifiesto, generador (por defecto el cliente; el real se confirma al pesar), residuos declarados (con badge RESPEL si es peligroso) y tratamientos permitidos con su celda/sitio, y los residuos habilitados del cliente. El texto aclara que "El pesaje cubre todos los servicios pendientes del vehículo".</li>
+      <li><b>Próximos servicios de hoy</b> (Programado, Confirmado, En ruta, Recolectando) e <b>Historial de pesajes</b> plegable con los últimos 10 viajes (fecha, número de viaje, tiquete, tipos de ingreso, pesos lleno/tara/vacío/neto y desglose por cliente/residuo/generador), más el botón <b>Ver en la tabla</b> que traslada la placa al buscador del tablero.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Tablero de viajes <span class="path">Pestaña Pesaje</span></h3>
+    <ul class="plain">
+      <li><b>Filtros:</b> <b>Buscar registro</b> (placa, conductor, cliente o número de manifiesto), <b>Estado</b> (Todos, Pendiente ingreso, En planta, Finalizado) y <b>Fecha</b> (vacía = "Hoy y viajes abiertos"; se puede limpiar con el botón de la X). Botón <b>Exportar</b> (Excel) visible con <code>weighing:read</code>.</li>
+      <li><b>Columnas:</b> Acciones (primera), Estado, Placa (con número de viaje), Tipo de ingreso, Clientes (con generadores si difieren y número de solicitudes atendidas), Sitio · báscula, Entrada, Salida y Neto. En móvil se muestran tarjetas con los mismos datos.</li>
+      <li><b>Actualización:</b> la lista se refresca automáticamente cada 60 segundos y al volver a la pestaña; las acciones de escritura también invalidan la consulta.</li>
+      <li><b>Estados del viaje:</b>
+        <ul class="plain">
+          <li><code>PENDIENTE_INGRESO</code>: viaje abierto, aún sin pesaje lleno. Se crea automáticamente cuando hay servicios pendientes de ingreso del vehículo en la fecha.</li>
+          <li><code>EN_PLANTA</code>: ya se registró el pesaje lleno; el vehículo está en planta para descargar y luego pesar vacío o confirmar descarga. Lleva el aviso <b>Esperando descarga</b> si la celda exige confirmación y aún no se registra.</li>
+          <li><code>FINALIZADO</code>: viaje cerrado con peso neto calculado y reparto asignado. Puede quedar marcado <b>Revisar fechas</b> si la salida quedó registrada antes de la entrada.</li>
+        </ul>
+      </li>
+      <li><b>Acciones por fila según estado y permisos:</b> <b>Ver detalle</b>; <b>Registrar pesaje lleno</b> (pendiente de ingreso + <code>registerEntry</code>); <b>Confirmar descarga</b> o <b>Confirmar descarga (opcional)</b> (en planta + <code>registerExit</code> + sin descarga confirmada); <b>Registrar pesaje vacío</b> (en planta + <code>registerExit</code> + método distinto de tara + descarga confirmada o no exigida); <b>Ajustar reparto</b> (finalizado con neto y líneas + <code>adjustAllocation</code>); <b>Regenerar tiquete de entrada</b> (si ya ingresó) y <b>Regenerar tiquete de salida</b> (solo finalizado).</li>
+    </ul>
+  </div>
+
+  <h3>Pesaje lleno (ingreso)</h3>
+  <p>Se abre desde la fila (estado <code>PENDIENTE_INGRESO</code>) o desde la consulta de placa. El formulario muestra la placa, el número de viaje y la fecha del servicio; la hora de entrada la toma el sistema al guardar.</p>
+  <ol class="steps">
+    <li><b>Báscula de entrada:</b> solo básculas activas. Es obligatoria. Si no hay básculas activas el selector está vacío.</li>
+    <li><b>Peso lleno:</b> se digita en kg (acepta miles con punto y decimales con coma; máximo dos decimales) o se obtiene con el botón de lectura de la báscula seleccionada. Debe ser mayor a 0 y no superar la capacidad máxima de la báscula. Junto al campo puede aparecer un ícono de información con el <b>peso declarado en ruta</b> (suma convertida a kg de lo declarado por el conductor o por el cliente; los residuos sin conversión a kg se indican como no incluidos).</li>
+    <li><b>Resumen del registro:</b> identificador corto del viaje, número de solicitudes/servicios atendidos y clientes.</li>
+    <li><b>Primera vez sin tara:</b> si el vehículo no tiene tara y no requiere pesaje de salida, se muestra "Primera vez de este vehículo en báscula: no tiene tara. Pésalo también a la salida, vacío; ese peso quedará guardado como su tara". Si el vehículo no requiere salida y tiene tara, se muestra el cálculo "peso neto = entrada − tara del vehículo" con la tara, el neto estimado y el error si el ingreso es menor que la tara.</li>
+    <li><b>Resumen del vehículo:</b> placa, tipo de vehículo y conductor(es) del servicio; pide confirmar que coinciden con el vehículo que está en la báscula.</li>
+    <li><b>Por cada servicio y residuo:</b>
+      <ul class="plain">
+        <li>Si el servicio no tiene cliente asignado, se elige un cliente con buscador; si el creado desde solicitud ya tiene cliente, se muestra fijo.</li>
+        <li><b>Generador:</b> obligatorio. Se elige del directorio del cliente (o del generador preferido de la solicitud); por defecto el cliente.</li>
+        <li><b>N.º de manifiesto:</b> obligatorio cuando el residuo es peligroso/RESPEL; opcional en los demás.</li>
+        <li><b>Kg declarados:</b> se precarga con la sugerencia (declarado por el conductor o por el cliente) y se puede corregir; si no hay sugerencia y el residuo está presente, es obligatorio digitarlo. Se usa para repartir el peso neto del viaje.</li>
+        <li><b>Origen:</b> campo de solo lectura con la dirección registrada del cliente (o del cliente elegido); si no tiene dirección lo indica.</li>
+        <li><b>Residuo y tratamiento:</b> si el conductor declaró descargas, los residuos vienen bloqueados y solo se elige el tratamiento entre los sugeridos para ese residuo; si no declaró, se elige el residuo (solo los habilitados para el cliente) y luego el tratamiento. El tratamiento debe tener celda de disposición configurada para ese residuo; si falta, se muestra "Sin celda parametrizada" y no deja guardar.</li>
+        <li>Los bloques se repiten por cada servicio pendiente del viaje. Si el servicio ya no tiene pendientes, avisa que cierre y vuelva a buscar la placa.</li>
+      </ul>
+    </li>
+    <li><b>Observaciones (opcional):</b> hasta 1000 caracteres; quedan en el viaje y en el tiquete.</li>
+    <li><b>Registrar pesaje lleno:</b> valida báscula, peso, generador, tratamiento/celda, manifiesto de peligrosos y kg declarados. Si el peso neto supera la capacidad máxima de carga del vehículo (calculada con la configuración de ejes: peso máximo × (1 + tolerancia %)), responde 422 con "El peso neto supera la capacidad del vehículo..." y ofrece <b>Guardar de todos modos</b>, que reintenta con confirmación explícita y queda auditado como sobrecapacidad confirmada.</li>
+  </ol>
+  <p>Al guardar se crea el número de tiquete (si es el primero del viaje), el viaje pasa a <code>EN_PLANTA</code>, se guarda la hora y el peso de entrada, se marcan los servicios del viaje como <code>EJECUTADO</code>, se crean las líneas de pesaje (generador, manifiesto, origen, tratamiento, celda, kg declarados y su fuente, reparto si aplica) y se abre en una pestaña el <b>tiquete de entrada</b> en PDF. Si el vehículo no requiere pesaje de salida, tiene tara y ninguna celda del viaje exige confirmar descarga, el viaje se finaliza en el mismo acto: kg neto = entrada − tara, se reparte el peso, se completa la solicitud y se abre un nuevo viaje si quedan servicios pendientes del vehículo.</p>
+
+  <h3>Descarga en celdas</h3>
+  <ul class="plain">
+    <li>El sitio de disposición (celda o lugar) puede o no exigir <b>confirmación de descarga</b>. Si no hay sitios asociados, la confirmación se exige por defecto.</li>
+    <li>Con el viaje <code>EN_PLANTA</code> y descarga confirmada pendiente, el conductor puede confirmarla desde su portal ("Confirmar descarga en celda") o el operador desde Báscula con <b>Confirmar descarga</b>. El diálogo advierte: "El conductor no ha confirmado la descarga. ¿Confirmas que el vehículo [placa] ya descargó en celda? Quedará registrado a tu nombre." Queda registro de fecha/hora, origen (<code>BASCULA</code>), miembro que confirma y, si aplica, coordenadas del conductor.</li>
+    <li>Si la celda no exige confirmación, el botón se muestra como <b>Confirmar descarga (opcional)</b> y la salida puede registrarse igual sin confirmar; al registrar la salida se marca descarga automática por <code>SISTEMA</code>.</li>
+    <li>Si el vehículo no requiere pesaje de salida (método <code>ENTRADA_TARA</code>), al confirmar la descarga el viaje pasa a <code>FINALIZADO</code> con el peso neto calculado contra la tara y se completa la solicitud; no hay formulario de salida.</li>
+  </ul>
+
+  <h3>Pesaje vacío (salida)</h3>
+  <ol class="steps">
+    <li><b>Báscula de salida:</b> báscula activa obligatoria; se preselecciona la misma de la entrada si sigue activa.</li>
+    <li><b>Peso vacío:</b> se digita o se lee de la báscula. Debe ser mayor a 0, no superar la capacidad de la báscula y no puede ser mayor que el peso lleno (el neto no puede ser negativo). El formulario muestra en vivo peso lleno, peso vacío y peso neto = lleno − vacío.</li>
+    <li><b>Fecha y hora de salida:</b> se precarga la actual; se puede editar. El servidor rechaza fechas futuras (más allá de una tolerancia mínima de reloj). Si la salida es anterior a la entrada, el formulario avisa "La salida es anterior a la entrada: se guardará y quedará marcada como 'Revisar fechas'" y el viaje queda con esa marca para revisión de un supervisor.</li>
+    <li><b>Resumen:</b> registro, solicitudes atendidas, clientes, sitio de disposición, conductor, residuos, hora de entrada y peso lleno.</li>
+    <li><b>Observaciones del viaje (opcional):</b> hasta 1000 caracteres; reemplazan las observaciones de la entrada si se escriben.</li>
+    <li><b>Registrar pesaje vacío:</b> exige la descarga confirmada si la celda la requiere. Aplica la misma validación de sobrecapacidad (neto contra capacidad de ejes con tolerancia) y permite confirmar. Al guardar: el viaje pasa a <code>FINALIZADO</code>, se guarda el peso/hora de salida, si el vehículo no tenía tara se guarda el peso vacío como su tara, se reparte el peso neto entre las líneas según los kg declarados, se abre el <b>tiquete de salida</b> y se notifica la finalización de los servicios. Si el vehículo tenía servicios pendientes sin ingresar, se abre un viaje nuevo para la misma fecha.</li>
+  </ol>
+
+  <h3>Peso neto, tara y tolerancia de capacidad</h3>
+  <div class="ticket">
+    <div><span class="kg">Lleno</span><small>Peso de entrada del vehículo con carga</small></div>
+    <div><span class="kg">Vacío / Tara</span><small>Peso de salida vacío o tara registrada del vehículo</small></div>
+    <div class="net"><span class="kg">Neto</span><small>Lleno − vacío (o lleno − tara). Redondeo a 2 decimales</small></div>
+  </div>
+  <ul class="plain">
+    <li><b>Método <code>ENTRADA_SALIDA</code>:</b> dos pesajes en báscula (lleno y vacío). Neto = lleno − salida. Es el método de los vehículos con "Requiere pesaje de salida" en Sí.</li>
+    <li><b>Método <code>ENTRADA_TARA</code>:</b> un solo pesaje (lleno) contra la tara del vehículo. Neto = lleno − tara. Es el método de los vehículos con "Requiere pesaje de salida" en No. Si el vehículo aún no tiene tara, en el primer pesaje se registra también la salida vacía para guardar esa tara.</li>
+    <li><b>Tara obligatoria:</b> con Báscula activa, el alta y la edición de un vehículo (clase Vehículo) exige una tara mayor que 0. La maquinaria puede tener tara opcional.</li>
+    <li><b>Capacidad y tolerancia:</b> el peso máximo de ejes (<code>pesoMaximoKg</code>) y la tolerancia positiva (%) se toman de la <b>configuración de ejes</b> del vehículo. El límite permitido es <code>pesoMaximoKg × (1 + tolerancia/100)</code>. Si el peso neto lo supera, el guardado se bloquea con un mensaje de sobrecapacidad que muestra el neto y el límite permitido; el operador puede confirmarlo de forma explícita ("Guardar de todos modos") y esa confirmación queda auditada. La capacidad de la báscula (capacidad máxima del equipo) es un límite duro distinto: nunca se puede superar.</li>
+    <li><b>Presentación:</b> todos los pesos se muestran en kg con dos decimales y separador de miles colombiano.</li>
+  </ul>
+
+  <h3>Reparto del peso neto entre residuos y solicitudes</h3>
+  <ul class="plain">
+    <li><b>Reparto automático:</b> al finalizar el viaje, el peso neto se reparte entre todas las líneas (servicio + residuo) en proporción a sus <b>kg declarados</b>. El redondeo se hace al centésimo de kg y la diferencia residual se asigna a la línea con mayor peso declarado. Todas las líneas deben tener kg declarados mayores que 0; si falta alguno, el pesaje no debe cerrarse y se pide completarlos.</li>
+    <li><b>Cuándo se asigna:</b> al ingreso si el viaje se finaliza sin salida (vehículo sin pesaje de salida y sin descarga exigida); al registrar la salida; o al confirmar la descarga si el método es entrada-tara.</li>
+    <li><b>Ajuste manual del reparto:</b> en un viaje <code>FINALIZADO</code> con peso neto y líneas, la acción <b>Ajustar reparto</b> permite escribir los kg reales de cada línea. Reglas: todos los kg deben ser mayores que 0; deben estar todas las líneas; la suma debe ser exactamente igual al peso neto (al centésimo); debe escribirse un <b>motivo</b> de al menos 5 caracteres; si no hay cambios reales, no deja guardar. El formulario muestra Peso neto, Suma asignada y Diferencia. El ajuste queda en auditoría y vuelve a notificar la finalización a la solicitud. Se requiere <code>weighing:adjustAllocation</code>.</li>
+  </ul>
+
+  <h3>Origen del residuo</h3>
+  <p>El origen del residuo es la dirección de donde se recogió. En el pesaje lleno se muestra como campo de solo lectura tomado de la dirección registrada del cliente del servicio (o del cliente que se elige si el servicio no tenía cliente). Si el viaje guarda además un parámetro de origen del catálogo <code>ORIGEN_RESIDUO</code>, el tiquete y la exportación muestran la dirección de origen y, si no existe, el nombre del parámetro. El origen forma parte de la evidencia de trazabilidad del tiquete y de las columnas <code>origen</code> de la exportación de pesaje.</p>
+
+  <h3>Evidencias y fotografías en el viaje</h3>
+  <p>El detalle del viaje (botón <b>Ver detalle</b>) muestra los datos del viaje, las líneas agrupadas por servicio (residuo, manifiesto, generador, celda, origen, tratamiento, declarado y neto asignado) y, si el usuario tiene <code>scheduledService:viewEvidence</code>, la sección <b>Evidencias de recolección</b> por servicio: fotos, firma, manifiesto, descargas y datos de quien recibió. El viaje en sí no captura fotos propias; las evidencias son las que registra el conductor al recolectar. El portal del cliente ve las mismas evidencias del servicio y el tiquete desde el detalle del pesaje.</p>
+
+  <h3>Tiquete de báscula (PDF 80 mm)</h3>
+  <p>El tiquete se genera en PDF en formato de rollo de <b>80 mm</b> de ancho, con una sola columna, logo opcional, encabezado, número de tiquete, etapa, filas configurables, código QR de 30 mm y nota al pie. Se abre en una pestaña nueva del navegador al terminar el pesaje lleno o el pesaje vacío; desde el visor del navegador se puede imprimir o descargar. Si el navegador bloquea la ventana, aparece un aviso con el botón <b>Abrir tiquete</b>. También se puede pedir <b>Regenerar tiquete de entrada</b> (si ya hubo ingreso) o <b>Regenerar tiquete de salida</b> (solo viaje finalizado).</p>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Elemento del tiquete</th><th>Configuración y comportamiento</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Logo</td><td>Se configura en <b>Ajustes de la empresa &gt; Tiquete</b>. En el PDF solo se incrustan logos PNG o JPG; SVG y WebP se ven en la aplicación pero no en el tiquete impreso. Tamaño máximo de carga 500 KB. El logo es el de la organización y también se usa en correos y portales.</td></tr>
+        <tr><td>Encabezado</td><td>Líneas de título (razón social, NIT, planta o sede) y líneas de detalle (dirección, teléfono). Si razón social o NIT quedan vacíos se usan el nombre y el NIT de la organización. La razón social y el NIT se muestran centrados arriba; dirección y teléfono debajo.</td></tr>
+        <tr><td>Número de tiquete</td><td>Consecutivo por organización configurable en <b>Consecutivos</b>: prefijo, dígitos (1 a 10), número inicial; no admite año ni reinicio anual. Se muestra como "Tiquete No. [número formateado]". El número se asigna en el primer ingreso del viaje y se reutiliza en el tiquete de salida y en las regeneraciones.</td></tr>
+        <tr><td>Etapa</td><td>Texto de <b>Pesaje de entrada</b> o <b>Pesaje completo</b>, configurables en los ajustes del tiquete.</td></tr>
+        <tr><td>Filas visibles</td><td>Cada fila se activa o desactiva en <b>Filas visibles</b>: Cliente, NIT, Generador (solo si el módulo Residuos está activo), Placa (resaltada), Pesos (Fecha Peso 1, Fecha Peso 2 o Fecha descarga, Peso 1, Peso 2 o Tara vehículo, Peso Neto), Método, Reparto neto, Tipo de vehículo, Capacidad, Conductor, Producto o Residuo, Tipo de ingreso, Origen, Destino y Nota. En el tiquete de entrada los pesos de salida y el neto aparecen como "-"; en el de salida se imprimen completos. El reparto neto lista cada residuo y cliente/generador con sus kg asignados.</td></tr>
+        <tr><td>QR</td><td>Codificación QR de 30 mm que apunta a la verificación del pesaje en el portal de clientes: <code>[WEB_URL]/portal/pesajes/[idDelViaje]</code>. El texto bajo el QR es configurable (por defecto "Escanee para ver su servicio en el portal de clientes"). Abre la página del pesaje en el portal del cliente, que exige iniciar sesión con una cuenta con acceso a la organización y al cliente del viaje.</td></tr>
+        <tr><td>Nota al pie</td><td>Texto opcional de hasta 300 caracteres, configurable.</td></tr>
+        <tr><td>Vista previa</td><td>En <b>Ajustes de la empresa &gt; Tiquete</b> hay una vista previa de cómo se verá; el botón de vista previa genera un PDF de ejemplo con la configuración ya guardada.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="tip"><svg><use href="#i-info"/></svg><div>Los ajustes del tiquete se guardan con el permiso <code>organizationSettings:updateTicket</code> (por defecto el administrador de la organización) y solo un administrador o el superadministrador puede cambiar el logo. El tiquete no se puede anular ni reimprimir con otro número: regenerar siempre produce el mismo número del viaje.</div></div>
+
+  <h3>Cierre y anulación del pesaje</h3>
+  <ul class="plain">
+    <li><b>Cierre:</b> el viaje queda cerrado cuando está <code>FINALIZADO</code>: con peso neto calculado, reparto asignado, tiquete de salida disponible y solicitudes notificadas. A partir de ahí solo se permite consultar, regenerar tiquetes o ajustar el reparto con motivo; no se vuelve a pesar ni a cambiar el estado.</li>
+    <li><b>Anulación:</b> la aplicación no tiene acción para anular o eliminar un viaje, un pesaje o un tiquete. Un viaje finalizado no se borra desde la interfaz ni se reabre; si hubo un error de digitación, se corrige el reparto (documentado en auditoría) y se escalan a soporte los casos de peso o viaje registrado por error. Tampoco se pueden cancelar servicios que ya ingresaron a báscula: su estado ya no se modifica.</li>
+    <li><b>Correcciones antes de cerrar:</b> mientras el viaje está en <code>EN_PLANTA</code> no se puede volver a registrar el ingreso; si se detecta un error en el peso lleno antes de la salida, no existe una edición del ingreso y debe evaluarse con soporte. Por eso conviene confirmar el peso lleno y la placa en el paso de ingreso.</li>
+  </ul>
+
+  <h3>Qué pasa si el módulo Báscula no está activo</h3>
+  <ul class="plain">
+    <li>No se muestra el grupo Báscula en el menú ni se puede entrar a <code>/scales</code>; las rutas de Báscula redirigen o quedan bloqueadas.</li>
+    <li>No existen básculas, viajes, pesajes ni tiquetes; los vehículos no exponen tara, configuración de ejes ni pesaje de salida, y no se exige ninguno de esos datos.</li>
+    <li>Los servicios se cierran en <code>EJECUTADO</code> al registrar la recolección (o al registrar resultado/estado sin bloqueo de báscula). Los datos históricos de báscula, si la organización alguna vez la tuvo, no se borran; dejan de mostrarse y de ser operables.</li>
+  </ul>
+</section>
+
+<section id="operacion-reportes">
+  <div class="kicker">Operación diaria</div>
+  <h2>Reportes e informes</h2>
+  <p class="lead">Operations360 ofrece una pantalla de <b>Reportes</b> dentro de Administración, exportaciones operativas en Solicitudes y Pesaje, y un <b>informe de pesajes</b> en el portal del cliente. Cada uno tiene su propio alcance, módulo y permisos; no son intercambiables.</p>
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Reporte o salida</th><th>Dónde está</th><th>Módulo y permiso</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><b>Reportes</b> (tablero de solicitudes)</td><td>Administración &gt; Reportes (<code>/reports</code>)</td><td>Depende del módulo <b>Residuos</b> (<code>WASTE</code>) por el recurso <code>reports</code>, y consulta datos de <b>Solicitudes</b> (<code>ORDERS</code>), por lo que ambos módulos deben estar activos. Permiso <code>reports:read</code>.</td></tr>
+        <tr><td><b>Exportar CSV de Solicitudes</b></td><td>Solicitudes (<code>/orders</code>), botón <b>Exportar CSV</b></td><td>Módulo <code>ORDERS</code>. Permiso <code>wasteRequest:export</code>.</td></tr>
+        <tr><td><b>Exportar pesaje a Excel</b></td><td>Báscula &gt; Básculas y pesaje &gt; pestaña Pesaje, botón <b>Exportar</b></td><td>Módulo <code>WEIGHING</code>. Permiso <code>weighing:read</code>.</td></tr>
+        <tr><td><b>Informe de pesajes del cliente</b></td><td>Portal del cliente &gt; Informes (<code>/portal/informes</code>)</td><td>Cuenta de cliente con acceso a la organización. Endpoint con <code>CUSTOMER_PORTAL</code> + <code>WASTE</code> activos. Permiso de rol global <code>client</code>.</td></tr>
+        <tr><td><b>Certificados del portal</b></td><td>Portal del cliente &gt; Certificados (<code>/portal/certificados</code>)</td><td>Sección informativa "Pronto podrás descargar los certificados de tus servicios desde aquí". Hoy no genera documentos.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="scr">
+    <h3>Pantalla Reportes <span class="path">Administración &gt; Reportes &nbsp;(/reports)</span></h3>
+    <p>Entra con permiso <code>reports:read</code>. El tablero es de toda la organización activa (no tiene filtros de fecha, comercial ni estado): resume las solicitudes no eliminadas y su avance comercial.</p>
+    <ul class="plain">
+      <li><b>Indicadores (parte superior):</b> <b>Propuestas enviadas</b>, <b>Propuestas aceptadas</b>, <b>Propuestas rechazadas</b> y <b>Conversión a contrato</b> (porcentaje). Se calculan por la categoría del estado de la solicitud en el flujo publicado:
+        <ul class="plain">
+          <li><b>Aceptadas</b> = solicitudes en categoría agendada/programada (<code>SCHEDULED</code>).</li>
+          <li><b>Rechazadas</b> = solicitudes en categoría cancelada/rechazada (<code>CANCELLED</code>, incluye rechazo de la empresa y rechazo del cliente).</li>
+          <li><b>Convertidas a contrato</b> = aceptadas + completadas/cerradas (<code>COMPLETED</code>).</li>
+          <li><b>Enviadas</b> = cotizadas/en espera de decisión (<code>QUOTED</code>) + convertidas + rechazadas.</li>
+          <li><b>Conversión</b> = convertidas ÷ enviadas (0 % si no hay enviadas). Se muestra redondeado.</li>
+        </ul>
+      </li>
+      <li><b>Tabla "Solicitudes por estado":</b> lista los estados del flujo de la organización que tienen al menos una solicitud, con su nombre y cantidad. El encabezado muestra el total de solicitudes.</li>
+      <li><b>Tabla "Solicitudes por comercial":</b> cuenta las solicitudes no eliminadas con responsable asignado, agrupadas por miembro; si no hay ninguna asignada muestra "No hay solicitudes asignadas todavía".</li>
+      <li>Los indicadores se recalculan al abrir la pantalla y usan el nombre de los estados y las categorías del flujo publicado de la organización; si se cambia el flujo, los nombres y agrupaciones pueden cambiar.</li>
+    </ul>
+    <div class="tip"><svg><use href="#i-info"/></svg><div>Aunque la interfaz llame "Propuestas" a los indicadores, este tablero mide el avance de las <b>solicitudes</b> por categoría de su flujo (cotización, programación, cierre). No es el listado de propuestas de entrega del módulo Citas de entrega; esas propuestas se revisan en Notificaciones.</div></div>
+  </div>
+
+  <h3>Exportar Solicitudes a CSV</h3>
+  <ul class="plain">
+    <li><b>Dónde:</b> botón <b>Exportar CSV</b> en la cabecera de Solicitudes; requiere <code>wasteRequest:export</code> y conexión (sin conexión el botón se deshabilita).</li>
+    <li><b>Qué exporta:</b> las solicitudes de la organización activa, no eliminadas, que coinciden con el texto de búsqueda y el filtro de estado vigentes en la pantalla (máximo 5000 filas, ordenadas por la consulta). El archivo se descarga como <code>solicitudes-[marca].csv</code> en UTF-8.</li>
+    <li><b>Columnas:</b> Folio, Estado, Canal, Tipo de documento, Número de identificación, RUT, Nombre, Correo, Teléfono, Tipo de residuo, Cantidad aproximada, Unidad de medida, Requiere transporte, Dirección de recolección, Departamento de recolección, Ciudad de recolección, Frecuencia de recolección, Inicio de recolección, Días de recolección, Valor tarifa y Fecha de solicitud.</li>
+    <li><b>Valores múltiples:</b> cuando una solicitud tiene varios residuos, los campos Tipo de residuo, Cantidad aproximada y Unidad de medida se separan por comas dentro de la misma celda; los días de recolección se separan con <code>|</code>. Las fechas se exportan en ISO y los valores nulos como celdas vacías.</li>
+    <li><b>Permisos:</b> el rol Comercial y el Administrador tienen <code>wasteRequest:export</code>; un rol personalizado debe incluirlo explícitamente.</li>
+  </ul>
+
+  <h3>Exportar Pesaje a Excel</h3>
+  <ul class="plain">
+    <li><b>Dónde:</b> pestaña <b>Pesaje</b>, botón <b>Exportar</b>; abre el diálogo <b>Exportar pesaje a Excel</b>. Requiere conexión y permiso <code>weighing:read</code>.</li>
+    <li><b>Filtros del diálogo:</b> fechas <b>Desde</b> y <b>Hasta</b> (por defecto hoy en ambas). Se valida que el rango sea coherente y que ambas fechas existan. Exporta los viajes <code>FINALIZADO</code> cuya fecha de servicio esté en el rango.</li>
+    <li><b>Archivo:</b> <code>pesaje_[desde]_[hasta].xlsx</code>, hoja <b>Pesaje</b>, encabezado en negrita, filtros automáticos y fila congelada. Si no hay viajes finalizados en el rango, avisa "No hay viajes finalizados en el rango seleccionado" y el archivo se genera vacío (solo encabezados).</li>
+    <li><b>Estructura:</b> una fila por cada línea de pesaje (servicio + residuo) del viaje. Columnas: <code>id_registro</code>, <code>fecha_entrada</code>, <code>hora_entrada</code>, <code>fecha_salida</code>, <code>hora_salida</code>, <code>placa</code>, <code>tipo_vehiculo</code>, <code>conductor</code>, <code>cliente</code>, <code>generador</code>, <code>direccion</code>, <code>residuo</code>, <code>corriente_peligrosidad</code> (código RESPEL si es peligroso), <code>origen</code>, <code>Manifiesto</code>, <code>tratamiento</code>, <code>peso_entrada</code>, <code>peso_salida</code>, <code>peso_neto</code>, <code>tara</code>, <code>kg_declarados</code>, <code>fuente_kg_declarados</code> (Conductor, Cliente o Báscula), <code>peso_neto_asignado</code>, <code>metodo_calculo</code> (Entrada - salida o Entrada - tara del vehículo), <code>observaciones</code> y <code>consecutivo_manual</code>.</li>
+    <li><b>Advertencia de totales:</b> el diálogo y el archivo advierten que los pesos del viaje se repiten en cada fila del mismo viaje: no se debe sumar la columna de pesos para obtener un total; el neto repartido por línea es <code>peso_neto_asignado</code>.</li>
+  </ul>
+
+  <h3>Portal del cliente: informe de pesajes y certificados</h3>
+  <p>El portal del cliente (rol global <code>client</code>, con cuenta de portal aprobada para la organización) tiene una sección <b>Informes</b> con el <b>Informe de pesajes</b>. Muestra solo los movimientos del cliente autenticado; si su usuario tiene acceso a varias organizaciones, puede elegirlas en un selector.</p>
+  <ul class="plain">
+    <li><b>Rango de fechas:</b> por defecto los últimos 30 días (desde hace 29 días hasta hoy, hora de Bogotá); usa selector de rango.</li>
+    <li><b>Filtros:</b> tipo de residuo/producto, generador, placa y número de tiquete (texto). Botón <b>Limpiar</b> cuando hay filtros.</li>
+    <li><b>Resumen:</b> cantidad de tiquetes, total solicitado (kg), total neto (kg) y diferencia (solicitado − neto, mostrada con signo y color). Los totales se calculan sobre las filas filtradas.</li>
+    <li><b>Tabla:</b> acciones (Ver pesaje), N.º de ticket, Ingreso, Salida, Cliente (el propio cliente), Vehículo/placa, Tipo de ingreso, Conductor, Residuo/producto y generador, Tratamiento, Solicitado kg, Peso lleno, Peso vacío o tara, Peso neto (con la etiqueta "Tu parte del viaje" si el viaje es compartido con otros clientes y el neto se reparte en proporción a lo declarado por cada uno), Diferencia, Observaciones, Estado del reporte (Pendiente, Completo o Con novedad) y acceso al detalle del pesaje, donde se descarga el tiquete y se ven las evidencias del servicio.</li>
+    <li><b>Disponibilidad:</b> el informe requiere que la organización tenga los módulos <code>CUSTOMER_PORTAL</code> y <code>WASTE</code> activos y que la cuenta de portal del cliente exista y esté asociada a la organización. Si no hay cuenta o no pertenece a la organización, la API responde que no hay acceso al portal.</li>
+    <li><b>Certificados:</b> la sección <b>Certificados</b> del portal es un marcador "Pronto podrás descargar los certificados de tus servicios desde aquí". No genera ni descarga certificados en la versión actual.</li>
+  </ul>
+</section>
+
+<section id="glosario">
+  <div class="kicker">Referencia</div>
+  <h2>Glosario del modelo estándar</h2>
+  <p class="lead">Términos que se usan de forma consistente en la aplicación, la API y este manual. Cuando el módulo Residuos está apagado, algunos nombres cambian (Producto, Lugar) pero el concepto es el mismo.</p>
+
+  <h3>Organización, acceso y configuración</h3>
+  <dl class="gloss">
+    <dt>Organización</dt><dd>Empresa o razón social con datos aislados. Toda consulta y operación pertenece a la organización activa del usuario. No se mezcla información entre organizaciones.</dd>
+    <dt>Módulo</dt><dd>Función que se activa o desactiva por organización (por ejemplo <code>TMS_CORE</code>, <code>ORDERS</code>, <code>WEIGHING</code>, <code>RECEIVING</code>, <code>WASTE</code>, <code>CUSTOMER_PORTAL</code>). Lo que no está activo no aparece en el menú y la API lo bloquea; los datos no se borran.</dd>
+    <dt>Rol</dt><dd>Conjunto de permisos. Roles integrados de organización: <b>Administrador</b> (<code>admin</code>), <b>Miembro</b> (<code>member</code>), <b>Comercial</b> (<code>comercial</code>) y <b>Báscula</b> (<code>bascula</code>); además se pueden crear roles personalizados. Los roles de plataforma o portal (<code>superadmin</code>, <code>driver</code>, <code>client</code>) son globales y distintos de los roles de organización.</dd>
+    <dt>Permiso</dt><dd>Par <code>recurso:acción</code> que autoriza una operación (por ejemplo <code>fixedRoute:exclude</code>, <code>scheduledService:recordResult</code>, <code>weighing:registerEntry</code>). El permiso efectivo resulta de unir los roles asignados y filtrar por los módulos activos.</dd>
+    <dt>Superadministrador</dt><dd>Rol global <code>superadmin</code> de soporte/plataforma: crea organizaciones, activa módulos, edita flujos de solicitudes y puede entrar en modo soporte a una organización. No se asigna desde la pantalla de miembros.</dd>
+    <dt>Miembro</dt><dd>Vínculo entre un usuario y una organización con uno o varios roles. Un usuario puede pertenecer a varias organizaciones.</dd>
+    <dt>Modo soporte</dt><dd>Acceso de un superadministrador a una organización ajena: se le crea o actualiza un miembro administrador en esa organización y las acciones quedan auditadas.</dd>
+    <dt>Auditoría</dt><dd>Registro de cambios de configuración y operación (altas, ediciones, cancelaciones, reasignaciones, sobrecapacidades confirmadas, ajustes de reparto, módulos, tiquete, etc.) consultable en Administración &gt; Auditoría.</dd>
+    <dt>Consecutivo</dt><dd>Formato configurable de numeración por organización: prefijo, dígitos, año, reinicio anual y número inicial. Aplica a folio de solicitudes, número de servicio, folio de propuestas y tiquete de báscula.</dd>
+  </dl>
+
+  <h3>Comercial y solicitudes</h3>
+  <dl class="gloss">
+    <dt>Cliente</dt><dd>Empresa o persona a la que se le presta el servicio. Tiene documento/NIT, contacto, dirección, estado activo, cartera y condiciones de flota y facturación. Se gestiona en Comercial &gt; Clientes.</dd>
+    <dt>Flota propia / flota del cliente</dt><dd>Vehículos y conductores de la organización (flota propia) o de un cliente (flota del cliente, ligados a <code>clientId</code>). En rutas y servicios, la flota debe corresponder al cliente de las paradas cuando aplica.</dd>
+    <dt>Transportadora / empresa de transporte</dt><dd>Tercero que presta transporte, con documento, contacto y estado activo. Se gestiona en Logística &gt; Empresas de transporte.</dd>
+    <dt>Vehículo / maquinaria</dt><dd>Recurso de transporte con clase <b>Vehículo</b> (se identifica por placa y exige tara con Báscula activa) o <b>Maquinaria</b> (se identifica por código interno; tara opcional). Tiene tipo de vehículo, capacidad, documentos y, con Báscula, configuración de ejes, tara y si requiere pesaje de salida.</dd>
+    <dt>Configuración de ejes</dt><dd>Ficha por tipo de vehículo con designación, número de ejes, <b>peso máximo</b> (kg) y <b>tolerancia positiva</b> (%). De ella sale el límite de carga para el control de sobrecapacidad.</dd>
+    <dt>Conductor</dt><dd>Persona que opera un vehículo; puede tener vehículo(s) asignado(s) y cuenta de portal del conductor. Se gestiona en Logística &gt; Conductores.</dd>
+    <dt>Tripulación / tripulante</dt><dd>Personas que acompañan al conductor en la ruta o servicio. Cada tripulante tiene nombre, documento, rol y correo opcional. Reciben avisos de asignación y urgencia.</dd>
+    <dt>Solicitud</dt><dd>Pedido de servicio (antes "solicitud de recolección"). Tiene folio, canal (portal o interno), solicitante, residuos/productos, origen/destino, transporte, frecuencia, pago, cliente y estado del flujo. Se gestiona en Comercial &gt; Solicitudes.</dd>
+    <dt>Flujo (workflow)</dt><dd>Definición de estados y transiciones de las solicitudes, publicable por organización. Cada estado tiene categoría (abierto, bloqueado, cotizando, cotizado, agendado, en progreso, completado, cancelado), requisitos y salidas manuales o automáticas.</dd>
+    <dt>Etapa / estado</dt><dd>Posición de la solicitud en el flujo: por ejemplo <code>PENDIENTE</code>, <code>BLOQUEADA</code>, <code>PENDIENTE_COTIZACION</code>, <code>COTIZADA</code>, <code>PROGRAMADA</code>, <code>EN_EJECUCION</code>, <code>PENDIENTE_CREACION_SIESA</code>, <code>RECHAZADA_CLIENTE</code>, <code>CERRADA</code> o <code>RECHAZADA</code>.</dd>
+    <dt>Requisito</dt><dd>Condición que debe cumplirse para estar en un estado o para ejecutar una transición (cliente verificado, tarifas completas, ejes definidos, contrato firmado, cartera consultada, servicios quietos, etc.).</dd>
+    <dt>Salida / transición</dt><dd>Acción que mueve la solicitud de un estado a otro. Puede ser manual (con permiso), automática (por el sistema) o del cliente (aceptar/rechazar). Algunas piden motivo obligatorio.</dd>
+    <dt>Borrador</dt><dd>Solicitud aún no enviada; se guarda con token temporal mientras el cliente o el comercial completan el asistente.</dd>
+    <dt>Cotización</dt><dd>Propuesta económica de la solicitud: valor por residuo y transporte, IVA, observaciones, documentos y contrato. Con el módulo Cotización y contrato se envía al cliente y se espera su aceptación o rechazo.</dd>
+    <dt>Contrato</dt><dd>Acuerdo con fechas de inicio y fin, duración y vehículos, asociado a la solicitud. La vigencia del contrato determina si una parada de ruta fija genera servicio.</dd>
+    <dt>Cartera</dt><dd>Estado de deudas del cliente consultado en la integración (por ejemplo Siesa): al día o vencida. Con el módulo Cartera, una cartera vencida bloquea la solicitud hasta decisión con permiso <code>wasteRequest:decideCartera</code>.</dd>
+    <dt>Bloqueo (BLOQUEADA)</dt><dd>Estado en que la solicitud queda detenida por cartera vencida, consulta de cartera fallida o porque el cliente no está verificado / no existe aún en el ERP. Requiere revalidación, aprobación o rechazo.</dd>
+    <dt>Estudio de crédito</dt><dd>Estado de crédito del cliente (aprobado/rechazado) y límite de crédito. Lo registra quien tenga <code>client:creditStudy</code>.</dd>
+    <dt>Pago contado / crédito</dt><dd>Condición de pago de la solicitud: <code>CONTADO</code> o <code>CREDITO</code>. En crédito suele incluirse el estado del estudio de crédito en la cotización.</dd>
+    <dt>Tarifa</dt><dd>Precio de referencia configurado por la organización: tarifa por residuo/producto (por unidad de medida), tarifa por vehículo (por viaje, asociada a tipo de vehículo) o tarifa asignada/negociada a un cliente. El tipo de residuo elegible en una fecha sale de las tarifas vigentes.</dd>
+    <dt>Generador</dt><dd>Empresa o persona que produce el residuo. Puede ser un tercero registrado o el propio cliente; en el pesaje se exige elegir el generador real. Se gestiona en el catálogo de generadores.</dd>
+  </dl>
+
+  <h3>Operación, rutas y servicios</h3>
+  <dl class="gloss">
+    <dt>Ruta fija</dt><dd>Plantilla recurrente de viaje: vehículo, conductor, tripulación, días de la semana, vigencia opcional, destino y paradas ordenadas. Genera un servicio por parada en cada fecha activa.</dd>
+    <dt>Parada / trip stop</dt><dd>Punto de una ruta fija o el servicio concreto que se genera de él. Una parada de ruta tiene cliente, dirección, coordenadas y tipos de residuo. En la API el servicio programado es <code>trip-stops</code>.</dd>
+    <dt>Exclusión de parada</dt><dd>Excepción que impide generar el servicio de una parada de ruta fija en una fecha concreta, sin modificar la ruta. Las reprogramaciones crean una exclusión automática en la fecha original.</dd>
+    <dt>Programación / agenda</dt><dd>Vista <code>/route-schedule</code> que reúne los servicios por fecha, con filtros y acciones de operación.</dd>
+    <dt>Servicio programado</dt><dd>Unidad de trabajo con vehículo, conductor, cliente/etiqueta, fecha, hora, prioridad, residuos y estado. Puede ser <b>ruta fija</b> (<code>FIXED_ROUTE</code>) o <b>puntual</b> (<code>AD_HOC</code>).</dd>
+    <dt>Servicio puntual</dt><dd>Servicio no ligado a una ruta fija. Puede crearse a mano o nacer de la programación de una solicitud. Solo los puntuales se pueden cancelar con eliminación; los de ruta fija se excluyen por fecha.</dd>
+    <dt>Entrega del cliente</dt><dd>Servicio con marca de entrega (<code>isClientDelivery</code>), proveniente de ruta recurrente del cliente o de una franja de entrega aprobada. Se ve en agenda y en la consulta de placa con tipo de ingreso "Entrega del cliente".</dd>
+    <dt>Reprogramación</dt><dd>Cambio de fecha, hora o vehículo de un servicio. En ruta fija cambia la fecha y excluye la original. Puede dejar la marca <b>Reprogramado</b> con la fecha de origen.</dd>
+    <dt>Prioridad</dt><dd>Baja, Media, Alta o Urgente. Las altas generan avisos por correo a la tripulación.</dd>
+    <dt>Atrasado</dt><dd>Servicio pendiente (no completado ni cancelado) después de finalizado su día de servicio en hora de Bogotá. En entregas del cliente se muestra como <b>Entrega pendiente</b>.</dd>
+    <dt>Resultado del servicio</dt><dd>Registro de cumplimiento: Ejecutado, Ejecutado parcialmente o No ejecutado; servicios atendidos; descargas por residuo; manifiesto, evidencias y firma cuando provienen del conductor.</dd>
+    <dt>Evidencia</dt><dd>Foto, firma PNG, manifiesto, descarga y datos de quien recibe, registrados al recolectar. Se consultan con <code>scheduledService:viewEvidence</code> y en el portal del cliente.</dd>
+    <dt>Manifiesto</dt><dd>Número de manifiesto de transporte de residuos. Obligatorio cuando el residuo es peligroso (RESPEL); opcional en los demás.</dd>
+    <dt>Propuesta de entrega</dt><dd>Propuesta que el cliente (o el personal) elabora para programar entregas de una solicitud: <b>Entrega de solicitud</b>, <b>Entrega única</b> (adicional) o <b>Entregas recurrentes</b>. Estados: Pendiente, Aprobada, Rechazada, Cancelada. Puede reemplazar un servicio, una ruta o una ventana.</dd>
+    <dt>Ventana / franja de entrega</dt><dd>Rango de fechas y horario en que un vehículo de la flota del cliente puede ingresar a báscula para entregar la cantidad solicitada, con una o varias entradas. Estados: Activa, Completada, Vencida, Cancelada. Si el vehículo ingresa fuera de ella se marca "Fuera de franja".</dd>
+    <dt>Solicitud pendiente de programación</dt><dd>Solicitud en estado programable a la que aún le faltan servicios por asignar (o con vehículos por confirmar). Habilita la acción <b>Programar</b>.</dd>
+  </dl>
+
+  <h3>Báscula y pesaje</h3>
+  <dl class="gloss">
+    <dt>Báscula</dt><dd>Equipo de pesaje con código, nombre, capacidad máxima y estado activo/inactivo. Se selecciona en cada pesaje de entrada o salida.</dd>
+    <dt>Viaje a báscula</dt><dd>Instancia física de pesaje de un vehículo en una fecha. Agrupa uno o varios servicios pendientes de ingreso. Estados: Pendiente de ingreso, En planta, Finalizado.</dd>
+    <dt>Pesaje lleno / peso bruto</dt><dd>Peso del vehículo con carga al ingresar a báscula. Es el "Peso 1 / Peso lleno" del tiquete.</dd>
+    <dt>Pesaje vacío</dt><dd>Peso del vehículo vacío al salir de báscula. Es el "Peso 2 / Peso vacío" del tiquete.</dd>
+    <dt>Tara</dt><dd>Peso del vehículo vacío configurado en su ficha. Con el método entrada-tara se usa para calcular el neto sin pesaje de salida. Si el vehículo no tenía tara, el primer peso vacío registrado se guarda como tara.</dd>
+    <dt>Peso neto</dt><dd>Carga real transportada: lleno − vacío (método <code>ENTRADA_SALIDA</code>) o lleno − tara (método <code>ENTRADA_TARA</code>), redondeado a dos decimales.</dd>
+    <dt>Kg declarados</dt><dd>Cantidad en kg informada por el conductor o por el cliente para cada residuo del servicio. Se usa para repartir proporcionalmente el peso neto entre las líneas del viaje.</dd>
+    <dt>Reparto de peso neto</dt><dd>Asignación del peso neto del viaje a cada línea (servicio + residuo) en proporción a los kg declarados. Se puede ajustar manualmente con motivo, manteniendo la suma igual al neto.</dd>
+    <dt>Tipo de ingreso</dt><dd>Ruta fija, Puntual o Entrega del cliente: origen operativo del servicio pesado, visible en la consulta de placa y en el tiquete.</dd>
+    <dt>Confirmación de descarga</dt><dd>Acto por el cual el conductor (desde su portal) o el operador de báscula confirma que el vehículo ya descargó en la celda. Puede ser obligatoria u opcional según el sitio de disposición; si no se exige, la salida la registra automáticamente como hecha por el sistema.</dd>
+    <dt>Tiquete</dt><dd>Comprobante PDF de 80 mm con número consecutivo, etapa (pesaje de entrada o completo), datos de la organización, placa, pesos, reparto, origen/destino, conductor y QR de verificación. Se regenera siempre con el mismo número.</dd>
+    <dt>QR del tiquete</dt><dd>Código que enlaza a la verificación del pesaje en el portal del cliente (<code>/portal/pesajes/[id]</code>). Requiere iniciar sesión con una cuenta de cliente con acceso.</dd>
+    <dt>Agente de báscula</dt><dd>Aplicativo local que expone el peso por WebSocket (<code>ws://localhost:puerto</code>) y puede cifrar peso y código con AES. Es el método de lectura por defecto.</dd>
+    <dt>Puerto serie (Web Serial)</dt><dd>Lectura directa del puerto COM del equipo de la báscula desde Chrome o Edge, con velocidad, bits, paridad, comando de lectura y lecturas iguales para aceptar. La vinculación puerto-báscula es local del equipo.</dd>
+    <dt>Sobrecapacidad</dt><dd>Peso neto superior a la capacidad máxima de carga del vehículo calculada con la configuración de ejes y su tolerancia positiva. Se bloquea salvo confirmación explícita auditada.</dd>
+    <dt>RESPEL</dt><dd>Corriente de residuo peligroso. Se marca en el tipo de residuo y hace obligatorio el número de manifiesto en la recolección y en el pesaje.</dd>
+  </dl>
+
+  <h3>Portal, notificaciones y reportes</h3>
+  <dl class="gloss">
+    <dt>Portal del conductor</dt><dd>Interfaz móvil para cuentas con rol global <code>driver</code>. Ve los servicios de hoy, registra salida del vehículo, avance, recolección con evidencias y confirma descargas en planta.</dd>
+    <dt>Portal del cliente</dt><dd>Interfaz para cuentas con rol global <code>client</code> creadas por invitación. Ve sus solicitudes, documentos, cotizaciones, servicios, pesajes, evidencias, tiquetes e informe de pesajes.</dd>
+    <dt>Notificación</dt><dd>Correo generado por asignación, modificación, urgencia, recolección, propuestas, cambios de estado de solicitud o recordatorios. Se encola en BullMQ y se registra en <b>Correos enviados</b>.</dd>
+    <dt>Reporte</dt><dd>Tablero agregado de solicitudes por estado y por comercial, y exportaciones CSV/Excel o informe de pesajes del portal según la sección descrita en Reportes.</dd>
+  </dl>
+</section>
+
+<section id="faq">
+  <div class="kicker">Ayuda</div>
+  <h2>Preguntas frecuentes y solución de problemas</h2>
+  <p class="lead">Revisa primero el módulo, el permiso y la organización activa: la mayoría de los bloqueos se explican por una de esas tres capas. Luego revisa el estado del registro o del viaje.</p>
+
+  <details class="faq">
+    <summary>El menú no muestra una opción (Programación, Rutas fijas, Báscula, Reportes, Solicitudes…)</summary>
+    <p>El menú se filtra por módulos activos y permisos efectivos del miembro en la organización activa. Verifica en orden:</p>
+    <ul class="plain">
+      <li>Que estés en la organización correcta (selector de organización en la barra lateral). Cambiar de organización limpia la caché y recalcula permisos.</li>
+      <li>Que tu rol tenga el permiso del recurso: <code>fixedRoute</code> para Programación y Rutas fijas, <code>wasteRequest</code> para Solicitudes, <code>scale</code> o <code>weighing</code> para Báscula, <code>reports:read</code> para Reportes. Un miembro con rol Comercial no ve Programación ni Rutas fijas; un Miembro base no ve Clientes ni Tarifas.</li>
+      <li>Que la organización tenga activo el módulo dueño: <code>TMS_CORE</code> siempre; <code>ORDERS</code> para Solicitudes; <code>WEIGHING</code> para Báscula; <code>WASTE</code> para Reportes y Tratamientos; <code>RECEIVING</code> para propuestas/franjas de entrega. El superadministrador los activa en Organizaciones &gt; Configurar &gt; Módulos.</li>
+      <li>Si el permiso está en un rol personalizado, que el rol esté asignado en el miembro y activo.</li>
+    </ul>
+    <p>Si el botón no aparece dentro de una pantalla, es la misma regla aplicada a la acción concreta (por ejemplo, crear ruta requiere <code>fixedRoute:create</code>; excluir requiere <code>fixedRoute:exclude</code>).</p>
+  </details>
+
+  <details class="faq">
+    <summary>No puedo cotizar una solicitud o el botón de cotización no aparece</summary>
+    <p>La cotización pertenece al módulo <b>Cotización y contrato</b> (<code>QUOTES</code>) y al flujo de solicitudes. Revisa:</p>
+    <ul class="plain">
+      <li>Que <code>QUOTES</code> esté activo en la organización y que tu rol tenga permiso de actualizar la solicitud (<code>wasteRequest:update</code> o <code>wasteRequest:negotiateTariff</code> según la acción).</li>
+      <li>Que la solicitud esté en una etapa con salida hacia cotización (por ejemplo <code>PENDIENTE</code> revisada o <code>BLOQUEADA</code> con decisión de cartera). Si el flujo publicado no tiene salida desde ese estado, no se puede avanzar; revísalo en Plataforma &gt; Flujos de solicitudes.</li>
+      <li>Requisitos que suele exigir el flujo: tarifas vigentes para cada residuo y para el transporte, configuración de ejes si hay transporte, correo o cuenta de portal para invitar al cliente, contrato firmado cuando el estado es cotizado, cliente verificado y cartera al día (o aprobación de mora con <code>wasteRequest:decideCartera</code>).</li>
+      <li>Si el cliente es nuevo o no existe en el ERP, la solicitud puede quedar bloqueada o en <code>PENDIENTE_CREACION_SIESA</code> hasta que se cree/sincronice y se revalide.</li>
+      <li>Para editar tarifas o negociar precios del cliente se requiere <code>wasteRequest:negotiateTariff</code>, que exige <code>ORDERS</code> + <code>QUOTES</code>.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>No puedo programar (la acción Programar no aparece o falla al guardar)</summary>
+    <ul class="plain">
+      <li>La acción <b>Programar</b> de una solicitud solo aparece si el módulo <code>ORDERS</code> está activo, la solicitud está en progreso y en estado programable, requiere transporte y está marcada como pendiente de programación; además tu rol debe tener <code>wasteRequest:update</code>.</li>
+      <li>Debe haber al menos un vehículo activo con conductor activo y, si el cliente tiene flota propia, el vehículo y el conductor deben pertenecer a esa flota.</li>
+      <li>La fecha y hora no pueden quedar en conflicto con otra recolección del mismo vehículo; el sistema responde "El vehículo ya tiene la recolección...". Elige otro vehículo u hora.</li>
+      <li>Si el módulo Báscula está activo y la solicitud tiene un faltante de kg, el formulario advierte si la capacidad de los vehículos elegidos es menor que el faltante; no es un bloqueo por sí solo, pero conviene revisar el número de vehículos.</li>
+      <li>Si al crear un servicio puntual el guardado falla, revisa que el cliente tenga tarifas vigentes con tipos de residuo, que existan tipos elegibles para esa fecha y que el vehículo/conductor estén activos.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>Una ruta fija no genera servicios o un servicio no aparece en la agenda</summary>
+    <ul class="plain">
+      <li>La ruta debe estar <b>Activa</b>, el día de la semana debe estar marcado y la fecha debe estar dentro de la vigencia (inicio/fin). Fuera de eso no se materializa.</li>
+      <li>La parada pudo quedar <b>excluida</b> para esa fecha (acción "Excluir para esta fecha" o una reprogramación previa). No se genera.</li>
+      <li>Si la fecha aparece en la alerta amarilla <b>Fuera de vigencia del contrato</b>, el cliente no tiene contrato que cubra ese día. Corrige la vigencia del contrato o la ruta; la parada no tendrá servicio hasta entonces.</li>
+      <li>Las paradas sin tipos de residuo o con tipos no válidos pueden impedir guardar la ruta; si ya existía, revisa que la tarifa del cliente siga vigente a la fecha.</li>
+      <li>La ruta pudo ser eliminada (eliminación lógica) o estar inactiva: no se generan servicios nuevos. Los servicios ya generados se conservan.</li>
+      <li>La agenda de una fecha puede tardar en refrescarse por la caché de materialización (unos 30 segundos); cambia de fecha o recarga. Las rutas con cliente dueño (entregas recurrentes) no aparecen en la pantalla Rutas fijas pero sí en la agenda.</li>
+      <li>Si el servicio estaba en una fecha y se <b>reprogramó</b>, aparece en la nueva fecha con la marca "Reprogramado" y la fecha original queda excluida.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>Conflicto de horario o de capacidad al programar o reasignar</summary>
+    <ul class="plain">
+      <li><b>Conflicto de horario:</b> el vehículo ya tiene otra recolección no cancelada a la misma hora del día. El sistema pide elegir otra hora o vehículo. Al cambiar vehículo desde un servicio, si el vehículo destino ya tiene servicios ese día, se listan y se avisa que no se modifican; el cambio solo afecta al servicio editado.</li>
+      <li><b>Parada ocupada en ruta fija:</b> la parada ya tiene otro servicio en la fecha destino o la ruta ya tiene programada esa parada. Primero excluye o mueve el otro servicio.</li>
+      <li><b>Capacidad en programación:</b> la carga estimada solo genera un aviso visual (porcentaje frente a la capacidad del vehículo); no bloquea el guardado ni se compara con lo recolectado.</li>
+      <li><b>Capacidad en báscula:</b> el peso neto que supera el peso máximo de ejes con tolerancia se bloquea con un mensaje de sobrecapacidad; el operador puede confirmar "Guardar de todos modos" y queda auditado. La capacidad máxima de la báscula es un límite duro que nunca se puede superar.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>La báscula no lee el peso o el agente no responde</summary>
+    <ul class="plain">
+      <li>Verifica el método de lectura en <b>Básculas &gt; Conexión de báscula</b>: con Agente, el aplicativo debe estar abierto en el mismo equipo y la URL debe ser <code>ws://localhost:PUERTO</code> (o <code>wss://</code>); con Puerto serie, debe usarse Chrome o Edge y el agente debe estar cerrado para no ocupar el COM.</li>
+      <li><b>Agente:</b> revisa el mensaje de lectura configurado (muchos agentes responden a <code>{"type":"obtener_peso"}</code>), que la báscula seleccionada coincida con el código que reporta el agente y que llave e IV AES estén configurados si el agente cifra la respuesta. Si la respuesta es vacía o 0, confirma que el vehículo está sobre la báscula. La lectura falla por tiempo agotado a los 8 segundos.</li>
+      <li><b>Puerto serie:</b> en el equipo de la báscula, la sección "Este equipo" debe mostrar el puerto vinculado con el código correcto. Comprueba velocidad, bits de datos, parada, paridad, comando de lectura y lecturas iguales. Usa <b>Probar lectura</b> y revisa las tramas. Si el puerto está ocupado por otro programa u otra pestaña, ciérralo; si la báscula está en sobrecarga (OL), inestable (US) o sin estabilidad, espera e intenta de nuevo.</li>
+      <li>Si no se puede resolver, digita el peso manualmente: los formularios aceptan el valor escrito y la validación de capacidad y neto sigue aplicando. La lectura automática no es obligatoria para guardar.</li>
+      <li>Si el botón de lectura está deshabilitado, revisa que la báscula seleccionada esté activa y que haya conexión a internet.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>El vehículo está "Pendiente de ingreso" o no dejo registrar la salida</summary>
+    <ul class="plain">
+      <li><b>Pendiente de ingreso</b> significa que la recolección ya se registró y el viaje espera el pesaje lleno. Primero debes registrar el <b>pesaje lleno</b> en la pestaña Pesaje (o desde la consulta de placa). Hasta entonces no hay salida.</li>
+      <li><b>En planta</b> sin poder salir: si la celda exige confirmación de descarga y aún no está registrada, el sistema responde "El conductor aún no confirma la descarga en celda". El conductor la confirma desde su portal o el operador usa <b>Confirmar descarga</b> en la misma fila.</li>
+      <li>Si el vehículo no requiere pesaje de salida (método entrada-tara), no existe pesaje vacío: al confirmar la descarga el viaje se finaliza solo. La acción "Registrar pesaje vacío" no aparece.</li>
+      <li>Error "El peso vacío no puede ser mayor al peso lleno": revisa la cifra; el neto no puede ser negativo.</li>
+      <li>Error "La fecha y hora de salida no puede ser futura": corrige la fecha/hora de salida. Si la salida es anterior a la entrada se permite, pero queda la marca <b>Revisar fechas</b>.</li>
+      <li>Si el viaje ya está finalizado no se puede volver a pesar. Solo se puede ajustar el reparto (si tienes permiso) o regenerar tiquetes. No hay anulación de viaje en la interfaz.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>El conductor está sin conexión o no puede avanzar un servicio</summary>
+    <ul class="plain">
+      <li>El portal del conductor funciona como aplicación instalable con caché. Sin señal, las acciones (avances, salida del vehículo, recolección con fotos) se encolan en el dispositivo y se envían solas al recuperar la señal; el aviso dice "Quedó guardado en el dispositivo y se enviará al recuperar la señal". No cierres sesión ni borres datos del sitio mientras haya operaciones pendientes.</li>
+      <li>El servicio debe ser de <b>hoy</b> y estar en el estado que el botón espera. Si el estado cambió en el servidor, el mensaje es "El servicio cambió..." o similar: recarga el detalle. No se puede saltar de PROGRAMADO a RECOLECTANDO.</li>
+      <li>Para pasar a EN_RUTA debe existir la <b>salida del vehículo</b> del día (en Mi vehículo, con checklist) y no puede haber otro servicio del conductor en EN_RUTA o RECOLECTANDO. En ruta fija, el servicio PROGRAMADO se confirma e inicia desde <b>Mis rutas</b>, no desde el detalle del servicio.</li>
+      <li>Si la recolección exige fotos, firma, manifiesto o residuos, el servidor rechaza con el faltante exacto: revisa la configuración de la App del conductor en Ajustes de la empresa y adjunta todos los campos obligatorios. Las fotos deben ser JPG, PNG o WebP y la firma PNG.</li>
+      <li>Si el usuario no ve su vehículo o sus servicios, revisa que el conductor esté activo, que su cuenta de portal esté invitada/activada y que el vehículo o la ruta correspondan a la organización correcta.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>El cliente no ve el portal o no puede entrar</summary>
+    <ul class="plain">
+      <li>La organización debe tener activos <b>Portal de clientes</b> (<code>CUSTOMER_PORTAL</code>) y el permiso <code>client:invitePortal</code> para invitar. La invitación se envía por correo desde la ficha del cliente; el cliente debe aceptar y verificar su correo.</li>
+      <li>La cuenta de portal (rol global <code>client</code>) se crea o aprovisiona al invitar o al aceptar una cotización/entrega; debe existir una cuenta de portal activa del cliente en esa organización. Un cliente eliminado o sin cuenta no puede entrar.</li>
+      <li>Cada cliente solo ve sus propios datos: si el usuario del cliente pertenece a otra organización, debe elegir la organización correcta en el portal cuando tenga acceso a varias.</li>
+      <li>Las secciones del portal dependen de módulos: las <b>entregas/franjas/flota</b> necesitan <code>RECEIVING</code> (y <code>CUSTOMER_PORTAL</code>); el <b>informe de pesajes</b> necesita <code>WEIGHING</code> para existir datos y que <code>CUSTOMER_PORTAL</code> + <code>WASTE</code> estén activos para consultarse; los <b>certificados</b> son una sección informativa sin descarga todavía.</li>
+      <li>Si el cliente no ve el enlace de un tiquete, verifica que el viaje esté finalizado y que el cliente del servicio sea el mismo de la cuenta; el tiquete de entrada solo está disponible después del ingreso.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>No llegan las notificaciones, llegan tarde o parecen duplicadas</summary>
+    <ul class="plain">
+      <li>Los correos no se envían en línea: se ponen en una cola (BullMQ/Redis) y un procesador los entrega con hasta 3 intentos y espera exponencial. Si el servicio de Redis o SMTP está lento o caído, los avisos se atrasan o quedan pendientes; revisa <b>Administración &gt; Correos enviados</b> y el estado de la cola.</li>
+      <li>Los destinatarios se deduplican por correo antes de enviar: si una persona está repetida como conductor y tripulante, recibe un solo aviso por evento. Pero cada cambio real (asignación, modificación, reasignación, prioridad alta, etc.) genera su propio correo, así que varios cambios seguidos producen varios avisos; no es un fallo.</li>
+      <li>Si falta un correo en conductor o tripulante, el resumen de la operación indica "Sin correo: ..." o "No se pudo notificar a ...". Completa el correo en la ficha del conductor/tripulante y repite o espera el siguiente cambio.</li>
+      <li>Las alertas de solicitudes (cliente nuevo, cartera retenida, cambios de estado) solo se envían si hay <b>correos de aviso</b> comerciales/contabilidad configurados en Ajustes de solicitudes; si no hay destinatarios configurados, no llegan y queda la advertencia correspondiente.</li>
+      <li>Para la prioridad Alta/Urgente se avisa a los conductores asignados al vehículo que tengan correo; si nadie tiene correo, no hay aviso. La asignación de ruta fija avisa al conductor y tripulación con correo al crear o al cambiar recursos.</li>
+      <li>Los correos de plataforma (verificación, restablecimiento de contraseña) son independientes de la marca de la organización y no se encolan igual que los avisos operativos.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>No puedo ver evidencias, fotos o tiquetes</summary>
+    <ul class="plain">
+      <li>Las evidencias requieren el permiso <code>scheduledService:viewEvidence</code> (el administrador lo tiene; el rol Báscula no). En el viaje, la sección se carga solo si el usuario tiene el permiso.</li>
+      <li>Si el servicio aún no tiene recolección registrada no hay evidencias. Si la recolección se encoló sin conexión, aparecerán cuando el conductor recupere señal y se sincronice.</li>
+      <li>El tiquete de entrada solo existe si el viaje ya ingresó (estado EN_PLANTA o FINALIZADO); el de salida solo si está FINALIZADO. Si el navegador bloquea la pestaña, usa el aviso con <b>Abrir tiquete</b>.</li>
+      <li>Si las fotos no cargan, revisa la conexión: se sirven por URL autenticada y requieren sesión válida y acceso a la organización. La firma y las fotos están en almacenamiento de la API; un borrado manual de archivos por soporte dejaría la referencia sin imagen.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>No puedo exportar CSV/Excel o el archivo sale vacío</summary>
+    <ul class="plain">
+      <li><b>Solicitudes CSV:</b> requiere conexión, permiso <code>wasteRequest:export</code> y módulo <code>ORDERS</code>. Exporta hasta 5000 solicitudes con los filtros de búsqueda y estado visibles; si el filtro no tiene resultados, el CSV solo tendrá encabezados.</li>
+      <li><b>Pesaje Excel:</b> requiere conexión, permiso <code>weighing:read</code> y módulo <code>WEIGHING</code>. Solo exporta viajes en estado <code>FINALIZADO</code> con fecha de servicio dentro del rango Desde/Hasta. Si no hay ninguno, el archivo se descarga con encabezados y aparece el aviso "No hay viajes finalizados en el rango seleccionado".</li>
+      <li>Los pesos se repiten en cada fila del mismo viaje; no sumes la columna de pesos del Excel: usa el peso neto asignado por línea.</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>Reportes no carga, sale vacío o da error de permiso</summary>
+    <ul class="plain">
+      <li>La pantalla Reportes requiere el módulo <b>Residuos</b> (<code>WASTE</code>) y el permiso <code>reports:read</code>; además consulta datos de <b>Solicitudes</b>, por lo que también debe estar activo <code>ORDERS</code>. Si falta <code>WASTE</code>, el menú no muestra Reportes; si falta <code>ORDERS</code>, la API rechaza la consulta.</li>
+      <li>Si los indicadores salen en cero y no hay solicitudes, es normal. Si hay solicitudes pero aparecen en cero, revisa que el flujo publicado de la organización tenga estados con categorías correctas (agendado, cotizado, completado, cancelado) y que las solicitudes no estén eliminadas.</li>
+      <li>El informe de pesajes del portal es otra pantalla: requiere cuenta de cliente, módulos <code>CUSTOMER_PORTAL</code> y <code>WASTE</code>, y datos de viajes finalizados en el rango elegido (por defecto últimos 30 días).</li>
+    </ul>
+  </details>
+
+  <details class="faq">
+    <summary>No puedo guardar una ruta fija o un vehículo</summary>
+    <ul class="plain">
+      <li><b>Ruta fija:</b> revisa mensajes del asistente: falta vehículo, día de la semana, conductor, alguna parada o tipos de residuo por parada. La fecha de fin no puede ser anterior a la de inicio. Si el cliente no tiene tarifas con tipos vigentes y se elige del catálogo, los tipos deben seguir siendo elegibles para el cliente y la fecha. Si intentas quitar una parada con servicios ya generados, el sistema lo bloquea: conserva la parada o crea otro cliente como parada nueva.</li>
+      <li><b>Vehículo:</b> con <code>WEIGHING</code> activo y clase Vehículo, la tara es obligatoria (mayor que 0) y debe tener configuración de ejes del tipo de vehículo; la placa es obligatoria y única por organización. La maquinaria usa código interno y tara opcional. La capacidad es libre. Los cambios de tipo/configuración deben ser coherentes.</li>
+      <li><b>Báscula:</b> el código no se puede repetir; el nombre es obligatorio. Para conexión de báscula se requiere <code>organization:update</code>.</li>
+    </ul>
+  </details>
+</section>

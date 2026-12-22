@@ -5,7 +5,7 @@ import { root } from './api.mjs';
 
 const docs = path.resolve(root, '..');
 const out = path.join(root, 'entrega');
-const name = 'Manual Bioger 360';
+const name = 'Manual Operations360 - Modelo Estandar';
 const dir = path.join(out, name);
 const zip = path.join(out, `${name}.zip`);
 

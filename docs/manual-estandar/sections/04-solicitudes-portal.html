@@ -1,0 +1,854 @@
+<section id="solicitudes">
+  <div class="kicker">Operación</div>
+  <h2>Solicitudes y órdenes</h2>
+  <p>Una <b>solicitud</b> es el pedido de un cliente para recoger, transportar o entregar productos o residuos. Tiene un folio propio (prefijo, cantidad de dígitos, año opcional, reinicio anual y número inicial se definen en <b>Administración › Ajustes de la empresa › Consecutivos</b>) y se registra en la organización activa. Mientras hace falta el módulo <b>Residuos</b> se habla de residuos, recolección, tratamiento y celda de disposición; sin ese módulo la interfaz usa producto, recogida y entrega, y el catálogo de rubros se ajusta solo.</p>
+  <div class="tip"><svg><use href="#i-info"/></svg><div>La solicitud nace por dos canales: <b>portal</b> (la crea un cliente autenticado en su portal) o <b>interna</b> (la crea el personal desde <b>Comercial › Solicitudes › Nueva solicitud</b>). Ambas comparten el mismo asistente de cuatro pasos.</div></div>
+
+  <div class="scr">
+    <h3>Acceso y permisos <span class="path">/orders</span></h3>
+    <div class="tbl"><table>
+      <tr><th>Permiso del recurso Solicitudes</th><th>Qué habilita en pantalla</th></tr>
+      <tr><td><b>Ver (read)</b></td><td>Menú <b>Solicitudes</b>, listado, tablero, mapa, detalle, historial y panel de transiciones.</td></tr>
+      <tr><td><b>Crear (create)</b></td><td>Botón <b>Nueva solicitud</b> y envío del asistente.</td></tr>
+      <tr><td><b>Actualizar (update)</b></td><td>Cambiar estado, programar o confirmar programación, cerrar, reprogramar o cancelar vehículos, agregar vehículos, verificar cartera. Editar la solicitud solo para <b>admin</b> o para el comercial asignado.</td></tr>
+      <tr><td><b>Eliminar (delete)</b></td><td>Acción <b>Eliminar</b> en el detalle (irreversible).</td></tr>
+      <tr><td><b>Exportar (export)</b></td><td>Botón <b>Exportar CSV</b>.</td></tr>
+      <tr><td><b>Asignar responsable (assignMember)</b></td><td>Acción <b>Asignar</b> por fila, asignación desde el detalle y modo <b>Seleccionar solicitudes</b> para asignación masiva.</td></tr>
+      <tr><td><b>Validar cliente (validateClient)</b></td><td>Acción <b>Revalidar cliente</b> cuando la etapa lo ofrece.</td></tr>
+      <tr><td><b>Decidir cartera (decideCartera)</b></td><td><b>Aprobar continuidad</b> y <b>Rechazar continuidad</b>. Exige además el módulo <b>Cartera</b>.</td></tr>
+      <tr><td><b>Administrar documentos (manageDocuments)</b></td><td>Cargar, reemplazar y eliminar documentos desde la pestaña <b>Documentos</b>.</td></tr>
+      <tr><td><b>Negociar tarifa (negotiateTariff)</b></td><td>Editar los valores unitarios y por viaje en el formulario de cotización.</td></tr>
+      <tr><td><b>Reabrir (reopen)</b></td><td>Salida <b>Reabrir</b> de una solicitud cerrada, si el flujo la tiene.</td></tr>
+      <tr><td><b>Configurar avisos (manageNotificationSettings)</b></td><td>Botón de engranaje <b>Configuración de solicitudes</b>: tolerancia de cierre y correos de aviso (cuando la empresa tiene habilitada esa opción).</td></tr>
+    </table></div>
+    <p class="note">El recurso <b>Parámetros</b> (<b>parameter:update</b>) también muestra el botón de configuración y, junto con <b>parameter:create</b>, habilita la tarjeta de documentos para firmar.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Vistas: Listado, Tablero y Mapa</h3>
+    <div class="states" role="table">
+      <div class="row head" role="row"><span>Pestaña</span><span>Qué muestra</span><span>Cómo se usa</span></div>
+      <div class="row"><span><b>Listado</b></span><span>Tabla paginada de solicitudes con filtros y columnas configurables.</span><span>Operación diaria: buscar, filtrar, abrir detalle, ejecutar acciones de fila y exportar.</span></div>
+      <div class="row"><span><b>Tablero</b></span><span>Columnas por etapa del flujo, ordenadas por categoría, con las tarjetas de cada solicitud.</span><span>Seguimiento visual por etapa. Clic o Enter sobre una tarjeta abre el detalle.</span></div>
+      <div class="row"><span><b>Mapa</b></span><span>Marcadores de las solicitudes que requieren transporte y tienen dirección geolocalizada.</span><span>Planeación de recogidas por ubicación. Clic en el pin muestra folio, solicitante, dirección y frecuencia.</span></div>
+    </div>
+
+    <h4>Listado</h4>
+    <ul class="plain">
+      <li><b>Búsqueda</b> por folio, solicitante o documento. <b>Filtros</b>: estado (etapas del flujo), tratamiento, tipo de residuo o producto, estado del cliente (nuevo o existente), comercial asignado, requiere vehículo (sí, no o todas), <b>Solo atrasadas</b> y <b>Listas para cerrar</b>.</li>
+      <li><b>Columnas</b>: botón <b>Columnas</b> para mostrar u ocultar columnas; la preferencia queda guardada en el navegador. <b>Mostrar todas</b> restablece la visibilidad.</li>
+      <li><b>Selección múltiple</b>: con permiso de asignar responsable, <b>Seleccionar solicitudes</b> habilita casillas por fila; con al menos una marcada, <b>Asignar responsable</b> abre el formulario masivo y muestra cuántas se actualizaron y cuántas fallaron.</li>
+      <li><b>Exportar CSV</b>: descarga las solicitudes con la búsqueda y el estado seleccionados. Se deshabilita sin conexión.</li>
+    </ul>
+    <div class="tbl"><table>
+      <tr><th>Columna</th><th>Contenido</th></tr>
+      <tr><td><b>Acciones</b></td><td>Primera columna. Menú <b>…</b> con <b>Programar</b>, <b>Detalles</b>, <b>Asignar</b>, <b>Estado</b> y <b>Editar</b>, según permisos y estado.</td></tr>
+      <tr><td><b>ID Solicitud</b></td><td>Folio en tipografía monoespaciada.</td></tr>
+      <tr><td><b>Estado</b></td><td>Insignia de la etapa con su color; <b>Atrasada</b> si la fecha programada venció sin recolección; avance en kilogramos cuando aplica.</td></tr>
+      <tr><td><b>Tarifa</b></td><td>Valor cotizado o tarifa calculada en pesos; guion si no hay valor.</td></tr>
+      <tr><td><b>Solicitante / Razón social</b></td><td>Nombre del solicitante o razón social.</td></tr>
+      <tr><td><b>Documento</b></td><td>RUT del solicitante o número de identificación.</td></tr>
+      <tr><td><b>Tipo de residuo / producto</b></td><td>Tipos incluidos en la solicitud.</td></tr>
+      <tr><td><b>Cantidad</b></td><td>Cantidad y unidad de cada ítem.</td></tr>
+      <tr><td><b>Requiere vehículo</b></td><td><b>Sí</b> o <b>No</b>.</td></tr>
+      <tr><td><b>Frecuencia</b></td><td>Frecuencia de recogida configurada o <b>Sin definir</b>.</td></tr>
+      <tr><td><b>Programación</b></td><td>Fecha, hora y placa del próximo servicio, con <b>+N vehículos</b> si hay varios; solo cuenta vehículos si no hay fecha.</td></tr>
+      <tr><td><b>Comercial</b></td><td>Miembro asignado como responsable.</td></tr>
+      <tr><td><b>Fecha de solicitud</b></td><td>Fecha y hora de registro.</td></tr>
+    </table></div>
+    <p>Las <b>marcas</b> junto al estado resumen condiciones: <b>Existente</b> o <b>Nuevo</b> según la verificación del cliente en el ERP, <b>Cartera</b> si tiene cartera vencida, <b>Aprobada con cartera</b> si se aprobó la continuidad con mora, <b>Asignada a …</b>, y <b>Docs pendientes</b> si faltan soportes obligatorios.</p>
+
+    <h4>Tablero</h4>
+    <ul class="plain">
+      <li>Una columna por etapa visible, con su nombre, color y contador. Por omisión se ocultan <b>Bloqueada</b>, <b>Cerrada</b> y <b>Rechazada</b>; el botón <b>Columnas</b> permite mostrarlas u ocultarlas y recuerda la elección.</li>
+      <li>Si hay solicitudes en columnas ocultas, aparece un aviso con <b>Mostrar</b>; si hay solicitudes con cartera vencida pendientes de decisión, aparece un aviso con <b>Ver</b> que abre la primera y hace visible su columna.</li>
+      <li>Cada tarjeta muestra folio, icono de vehículo si requiere transporte, solicitante, tipos de ítem, tarifa (si existe), fecha, responsable y marcas. El tablero carga hasta 500 solicitudes.</li>
+      <li>En <b>Mapa</b>, la búsqueda también filtra por folio o solicitante; solo se marcan las solicitudes con transporte y coordenadas guardadas.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Detalle de la solicitud</h3>
+    <p>Se abre como panel modal desde cualquier vista; también por enlace directo (<span class="path">/orders?solicitud=ID</span> o <span class="path">/orders?solicitud=ID&amp;cotizar=1</span> para abrir la cotización). El encabezado muestra el folio, la insignia de etapa y las marcas.</p>
+    <div class="tbl"><table>
+      <tr><th>Acción</th><th>Cuándo aparece</th><th>Qué hace</th></tr>
+      <tr><td><b>Editar / Ver detalle</b></td><td>Con permiso de actualizar y rol <b>admin</b> o ser el comercial asignado.</td><td>Alterna el detalle con el asistente de edición incrustado (mismos cuatro pasos, precargado).</td></tr>
+      <tr><td><b>Confirmar programación</b></td><td>Solicitud en categoría en curso o programación, requiere transporte, está pendiente de programación y hay permiso de actualizar.</td><td>Abre el formulario de programación con un vehículo por cada viaje cotizado.</td></tr>
+      <tr><td><b>Generar cotización</b></td><td>Módulo <b>Cotización y contrato</b> activo, la etapa ofrece <b>Enviar cotización</b> y hay permiso de actualizar.</td><td>Refresca tarifas y abre el formulario de cotización.</td></tr>
+      <tr><td><b>Cambiar estado</b></td><td>Hay al menos una salida manual permitida para el usuario y está completo lo que exige.</td><td>Abre el formulario con las acciones disponibles y el campo de motivo.</td></tr>
+      <tr><td><b>Revalidar cliente</b></td><td>La etapa actual ofrece la acción <b>Revalidar con el ERP</b> y el usuario tiene <b>validateClient</b>.</td><td>Consulta el cliente y la cartera en el ERP; si el cliente quedó verificado y al día avanza; si no, permanece o pasa a bloqueada. Ver <a href="#solicitud-cartera">Cartera</a>.</td></tr>
+      <tr><td><b>Asignar responsable</b></td><td>Permiso <b>assignMember</b>.</td><td>Selector buscable de miembros con rol comercial; guarda el responsable.</td></tr>
+      <tr><td><b>Aprobar continuidad / Rechazar continuidad</b></td><td>La etapa actual ofrece <b>Aprobar mora</b>, la cartera está vencida y el usuario tiene <b>decideCartera</b>.</td><td>Registra la decisión con observación obligatoria; aprobar mueve a cotización o programación según el flujo y la empresa; rechazar pasa a <b>Rechazada</b>.</td></tr>
+      <tr><td><b>Eliminar</b></td><td>Permiso de eliminar.</td><td>Pide confirmación y elimina la solicitud de forma irreversible.</td></tr>
+    </table></div>
+    <p>Si la etapa es <b>Rechazada por el cliente</b>, el detalle muestra un aviso con el motivo del rechazo y, si el usuario puede cambiar el estado, los botones <b>Renegociar</b> (vuelve a pendiente de cotizar) y <b>Cerrar como rechazada</b> (pasa a rechazada).</p>
+
+    <h4>Línea de etapas y siguiente paso</h4>
+    <p>Debajo del encabezado, el <b>riel de etapas</b> dibuja el recorrido del flujo con la etapa actual resaltada en su color y las etapas previas marcadas con visto. Las etapas de bloqueo y cancelación no se dibujan en el camino principal, salvo que la solicitud esté en una de ellas.</p>
+    <p>El panel plegable <b>Qué falta para avanzar</b> lista los requisitos de la etapa y los botones del siguiente paso:</p>
+    <ul class="plain">
+      <li>Los requisitos <b>automáticos</b> muestran si están cumplidos o pendientes; el sistema los recalcula al consultar y al ejecutar la acción.</li>
+      <li>Los requisitos <b>manuales</b> se marcan o desmarcan con una casilla, si el usuario tiene el permiso del requisito. Se guarda la fecha, el usuario y la nota opcional; la marca solo vale mientras la solicitud permanezca en esa etapa.</li>
+      <li>Los botones de acción se deshabilitan si falta algún requisito y muestran debajo <b>Falta: …</b>. Si la etapa no pide requisitos, dice <b>Esta etapa no pide requisitos</b>.</li>
+    </ul>
+
+    <h4>Pestañas del detalle</h4>
+    <div class="tbl"><table>
+      <tr class="sub"><td colspan="2">Solicitante</td></tr>
+      <tr><td><b>Tipo de cliente</b></td><td><b>Existente</b> (verificado en el ERP) o <b>Nuevo</b> (sin verificar). <b>Responsable</b> con botón <b>Asignar</b> o <b>Cambiar</b>.</td></tr>
+      <tr><td><b>Documento</b></td><td>Tipo de documento, <b>NIT</b> cuando aplica, número de identificación y <b>RUT</b> si se registró.</td></tr>
+      <tr><td><b>Contacto</b></td><td>Nombre o razón social, correo del solicitante, teléfono y representante legal con cédula y lugar de expedición.</td></tr>
+      <tr><td><b>Otros</b></td><td>Generadores (solo con módulo Residuos) y código <b>NUAP</b> si es empresa prestadora de servicios públicos.</td></tr>
+      <tr class="sub"><td colspan="2">Residuo o Producto</td></tr>
+      <tr><td><b>Ítems</b></td><td>Por cada residuo o producto: tipo, cantidad y unidad, valor unitario, valor de línea, si fue <b>negociado</b> frente al valor de lista y el tratamiento (con módulo Residuos).</td></tr>
+      <tr><td><b>Transporte</b></td><td>Tipo de vehículo, configuración de ejes (con Báscula; si falta, <b>Pendiente: se elige al cotizar</b>), tarifa de transporte por viaje y valor negociado frente a lista.</td></tr>
+      <tr><td><b>Servicio</b></td><td>Viajes, subtotal por ítems, transporte (viajes por valor), valor total, <b>ajuste comercial</b>, valor cotizado, IVA y total con IVA, y observaciones de la cotización.</td></tr>
+      <tr class="sub"><td colspan="2">Logística</td></tr>
+      <tr><td><b>Transporte</b></td><td>Si la empresa recoge: departamento, ciudad, dirección, frecuencia, fecha de inicio y días de recogida. Si el cliente lleva: vehículos con placa y cuál es el principal; primera entrega o aviso <b>Esperando aprobación (PRG-…)</b> si hay una propuesta pendiente.</td></tr>
+      <tr><td><b>Programaciones del cliente</b></td><td>Lista de propuestas de entrega de la solicitud con tipo, período y estado. Con permiso de leer propuestas se abre <b>Revisar</b> o <b>Ver</b> para aprobar, ajustar o rechazar. Ver <a href="#solicitud-programacion">Programación</a>.</td></tr>
+      <tr><td><b>Avance y cierre</b></td><td>Barra de avance en kilogramos frente a lo solicitado, tolerancia de cierre, avisos de <b>Lista para cerrar</b>, exceso pesado o faltante sin vehículos pendientes, y botón <b>Cerrar solicitud</b>.</td></tr>
+      <tr><td><b>Vehículos y franjas</b></td><td>Servicios programados con número, estado, fecha, hora, placa y conductor; acciones <b>Reprogramar</b>, <b>Cancelar</b> (motivo obligatorio) y <b>Agregar vehículo</b>. Franjas de ingreso del cliente con estado, <b>Editar</b> y <b>Cancelar franja</b>; los ingresos fuera de franja se marcan.</td></tr>
+      <tr class="sub"><td colspan="2">Documentos</td></tr>
+      <tr><td><b>Grupos</b></td><td><b>Pendientes por cargar</b>, <b>Documentos del cliente</b>, <b>Documentos generados</b> (cotización y contrato), <b>Documentos aportados en la cotización</b>, <b>Documentos para firmar</b>, <b>Documentos de soporte</b> y <b>Otros documentos</b>.</td></tr>
+      <tr><td><b>Operaciones</b></td><td>Ver en visor, descargar y, con permiso de administrar documentos, cargar, reemplazar o eliminar. Los documentos obligatorios pendientes aparecen arriba.</td></tr>
+      <tr class="sub"><td colspan="2">Autorizaciones</td></tr>
+      <tr><td><b>Pago y permisos</b></td><td>Condición de pago (<b>Anticipado</b> o <b>Crédito</b>), autorización del estudio de crédito y aceptación de la política de datos personales, con su estado.</td></tr>
+      <tr><td><b>Estudio de crédito</b></td><td>Si el pago es a crédito: estado del estudio del cliente (Aprobado o Rechazado), cupo aprobado o motivo del rechazo. Si no hay autorización del estudio se muestra una alerta para no consultar centrales de riesgo.</td></tr>
+      <tr class="sub"><td colspan="2">Historial</td></tr>
+      <tr><td><b>Observaciones</b></td><td>Notas escritas por el solicitante o el comercial.</td></tr>
+      <tr><td><b>Cartera</b></td><td>Estado (cliente nuevo sin crear en el ERP, no se pudo verificar, vencida o al día), último dato válido si falló la verificación, fecha de la última verificación, <b>Aprobada pese a cartera</b>, aviso si la cartera está vencida pero el estado no cambió, y botón <b>Verificar ahora</b>.</td></tr>
+      <tr><td><b>Etapas</b></td><td>Línea de tiempo de cambios de etapa: de dónde a dónde, fecha y hora de Colombia, usuario o <b>Cliente</b>/<b>Sistema</b>, acción y motivo. Una solicitud recién creada dice <b>Registrada en …</b>; sin cambios dice <b>Sin cambios de etapa registrados</b>.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="scr">
+    <h3>Asistente de creación</h3>
+    <p>Se abre desde <b>Nueva solicitud</b> (<span class="path">/orders/new</span>) y desde el portal (<span class="path">/portal/solicitudes/nueva</span>). El personal primero <b>elige un cliente existente y activo</b>: busca por nombre, código o documento y selecciona; la cabecera muestra razón social, documento e insignia <b>Verificado SIESA</b> o <b>No verificado en SIESA</b>, con opción <b>Cambiar cliente</b>. El portal salta ese paso y toma los datos de la cuenta del cliente.</p>
+    <ol class="steps">
+      <li><span><b>Solicitante.</b> Documentación, datos de contacto, representante legal, tipo de recurso y generadores. El sistema valida el documento contra el ERP (<i>precheck</i>) y autocompleta o avisa si el cliente es nuevo, tiene mora o el ERP no responde.</span></li>
+      <li><span><b>Documentos.</b> Se crea un borrador y se cargan los documentos obligatorios y, si se desea, los soportes opcionales.</span></li>
+      <li><span><b>Detalle del residuo o producto.</b> Ítems con cantidad y unidad, tratamiento y tarifa cuando aplica, transporte o flota propia, dirección y frecuencia.</span></li>
+      <li><span><b>Autorizaciones.</b> Condición de pago, autorización del estudio de crédito y aceptación de la política de datos personales. Al enviar se confirma la solicitud con su folio.</span></li>
+    </ol>
+
+    <div class="tbl"><table>
+      <tr><th>Paso y campo</th><th>Reglas y comportamiento</th></tr>
+      <tr class="sub"><td colspan="2">Paso 1 · Solicitante</td></tr>
+      <tr><td><b>Tipo de documento</b></td><td>Obligatorio. Si el tipo es NIT aparece el campo <b>RUT</b>, que se vuelve obligatorio. Al cambiar de tipo se limpia el RUT si ya no aplica.</td></tr>
+      <tr><td><b>Número de identificación</b></td><td>Viene del cliente o del perfil del portal y es de solo lectura. Se valida contra el ERP al cambiar.</td></tr>
+      <tr><td><b>Razón social o nombre</b></td><td>Viene del cliente o del perfil; de solo lectura.</td></tr>
+      <tr><td><b>Correo y teléfono</b></td><td>Obligatorios; el correo debe tener formato válido. Si el precheck reconoce un cliente existente, completa estos datos si estaban vacíos.</td></tr>
+      <tr><td><b>Representante legal</b></td><td>Obligatorios: nombre, cédula (solo dígitos, máximo 10) y lugar de expedición. Si ya estaban guardados en el cliente, se precargan.</td></tr>
+      <tr><td><b>Empresa prestadora de servicios públicos</b></td><td>Solo con módulo Residuos. Si se marca, el <b>Código NUAP</b> es obligatorio.</td></tr>
+      <tr><td><b>Tipo de recursos</b></td><td>Solo con Residuos y obligatorio: <b>Recursos públicos</b>, <b>Recursos privados</b> o <b>Recursos mixtos</b>; se elige uno.</td></tr>
+      <tr><td><b>Generadores de residuos</b></td><td>Solo con Residuos. Al marcar la casilla se despliega el selector múltiple de generadores del cliente. Si no se marca, el generador es el mismo solicitante.</td></tr>
+      <tr><td><b>Avisos del precheck</b></td><td><b>Cliente nuevo:</b> avisa que se pedirán documentos de soporte. <b>Cartera con mora:</b> avisa que el área comercial revisará la solicitud. <b>Sin respuesta del ERP:</b> avisa que quedará pendiente de validación de cartera y que no hacen falta documentos de cliente nuevo. <b>Cliente al día:</b> confirma documento verificado. Si el portal no muestra avisos internos, el cliente solo ve su formulario.</td></tr>
+      <tr class="sub"><td colspan="2">Paso 2 · Documentos</td></tr>
+      <tr><td><b>Documentos obligatorios</b></td><td>Los define la configuración y, si el cliente no está verificado, el catálogo de documentos de cliente nuevo. Admiten PDF, JPG, JPEG o PNG de hasta 10 MB. No se puede avanzar hasta cargar todos; se permite <b>Reemplazar</b>.</td></tr>
+      <tr><td><b>Documentos de soporte</b></td><td>Opcionales. Cualquier documento del catálogo marcado como soporte que no sea obligatorio. Si no hay documentos configurados, informa que se puede continuar.</td></tr>
+      <tr><td><b>Borrador</b></td><td>Al entrar al paso se crea un borrador asociado al cliente y al usuario; los documentos se suben contra ese borrador y el envío final lo convierte en solicitud. Si falla la carga se muestra el error sin perder el borrador.</td></tr>
+      <tr class="sub"><td colspan="2">Paso 3 · Detalle</td></tr>
+      <tr><td><b>Agregar residuo o producto</b></td><td>Diálogo con tipo (buscador), cantidad mayor que cero, unidad de medida y, con Residuos, tratamiento asociado al tipo de residuo. Al elegir tipo se precarga la unidad por defecto si existe y se ofrecen tratamientos y tarifas selectables; al elegir tratamiento se muestra la celda de disposición. La tabla permite <b>Editar</b> y <b>Quitar</b> (si hay más de un ítem).</td></tr>
+      <tr><td><b>Resumen de valores</b></td><td>Muestra cantidad total, subtotales por ítem, viajes (calculados o manuales), transporte y total estimado. El cálculo definitivo lo hace el servidor al guardar.</td></tr>
+      <tr><td><b>Transporte y recogida</b></td><td>Casilla <b>Requiere transporte</b>. Si se marca: tipo de vehículo y tarifa de transporte (por viaje) obligatorios; configuración de ejes con Báscula; sin Báscula se ingresan los viajes manuales. Con Báscula se puede escribir también la cantidad de viajes (y usar <b>Usar automático</b> para volver al cálculo por capacidad).</td></tr>
+      <tr><td><b>Recogida</b></td><td>Departamento y ciudad dependientes, dirección con mapa y geocodificación, fecha de inicio desde hoy, frecuencia opcional y días de la semana. El sistema consulta disponibilidad de la fecha y muestra el resultado.</td></tr>
+      <tr><td><b>Lugar de entrega</b></td><td>Obligatorio cuando el transporte está activo y la empresa no tiene módulo Residuos: departamento, ciudad y dirección de entrega.</td></tr>
+      <tr><td><b>Entrega con flota propia</b></td><td>Cuando no requiere transporte: se eligen uno o varios vehículos activos de la flota del cliente, se marca uno como <b>Principal</b> y se puede indicar la <b>Fecha estimada de entrega</b>. <b>Nuevo vehículo</b> abre el alta rápida y lo deja seleccionado.</td></tr>
+      <tr><td><b>Observaciones</b></td><td>Texto opcional de hasta 1000 caracteres para información adicional de la cotización.</td></tr>
+      <tr class="sub"><td colspan="2">Paso 4 · Autorizaciones</td></tr>
+      <tr><td><b>Condición de pago</b></td><td><b>Anticipado</b> (pago al momento del servicio) o <b>Crédito</b> (requiere estudio de crédito previo).</td></tr>
+      <tr><td><b>Autorización de estudio de crédito</b></td><td>Casilla obligatoria para enviar; queda guardada en la solicitud.</td></tr>
+      <tr><td><b>Política de datos personales</b></td><td>Casilla obligatoria. Si hay documentos de la política con enlace, se pueden abrir en el visor antes de aceptar.</td></tr>
+    </table></div>
+    <p>La barra del asistente muestra el avance y los pasos completados permiten volver a ellos. Al pulsar <b>Siguiente</b> con datos faltantes aparece una alerta roja con la lista de correcciones. El botón final es <b>Enviar solicitud</b> (deshabilitado sin conexión). Al terminar:</p>
+    <ul class="plain">
+      <li>En modo diálogo se muestra un aviso fugaz y se cierra el panel; en el portal se ve la pantalla <b>Solicitud registrada</b> con folio, solicitante, estado, fecha y botón <b>Ver mis solicitudes</b>.</li>
+      <li>Si la solicitud nace bloqueada por cartera se muestra el aviso de que el área comercial la revisará; si es cliente nuevo, el aviso de verificación de datos y documentos.</li>
+      <li>El borrador se convierte en solicitud, se guarda el primer tramo del historial y se disparan los avisos y correos que correspondan.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Edición de una solicitud <span class="path">/orders/:id/edit</span></h3>
+    <p>Disponible desde la fila (<b>Editar</b>, solo si el usuario es admin o el comercial asignado) y desde el botón <b>Editar</b> del detalle. Reutiliza el asistente de cuatro pasos con los datos precargados y permite saltar entre pasos; los documentos se administran en su propio paso (cargar, reemplazar, eliminar por grupos) y al guardar se envían todos los campos junto con la marca de tiempo de la versión abierta (<b>expectedUpdatedAt</b>) para detectar ediciones simultáneas. Si otra persona guardó antes, la API rechaza con el aviso de edición desactualizada y hay que recargar. El guardado se deshabilita sin conexión.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Reglas por módulo</h3>
+    <div class="tbl"><table>
+      <tr><th>Módulo</th><th>Efecto en solicitudes</th></tr>
+      <tr><td><b>Solicitudes (ORDERS)</b></td><td>Sin este módulo no existe el recurso de solicitudes: no aparecen menú, rutas ni APIs de solicitudes. Es la base de todo el flujo.</td></tr>
+      <tr><td><b>Cotización y contrato (QUOTES)</b></td><td>Habilita las etapas de cotización, <b>Generar cotización</b>, la cotización/contrato en PDF y la respuesta del cliente. Al activarse enciende también <b>Portal de clientes</b>. Sin Cotización, la cotización desaparece del flujo y las salidas que apuntaban a cotizar se omiten; la solicitud se programa directamente.</td></tr>
+      <tr><td><b>Cartera (CREDIT_CHECK)</b></td><td>Activa la consulta de cartera contra Siesa y los bloqueos por mora o consulta fallida. Requiere Siesa conectado; si no hay Siesa o el módulo está apagado, no se bloquea ninguna solicitud por cartera.</td></tr>
+      <tr><td><b>Portal de clientes (CUSTOMER_PORTAL)</b></td><td>Permite invitar clientes y dar acceso al portal donde consultan y crean solicitudes. La creación de solicitudes desde el portal exige también <b>Solicitudes</b>.</td></tr>
+      <tr><td><b>Residuos (WASTE)</b></td><td>Cambia el vocabulario a residuos, recolección, tratamiento y celda de disposición; agrega tratamientos, celdas, generadores, NUAP, tipo de recurso y los informes de pesaje del portal. Sin Residuos se trabaja con productos, recogida y entrega.</td></tr>
+      <tr><td><b>Báscula (WEIGHING)</b></td><td>Agrega configuración de ejes, capacidad por vehículo para calcular viajes, pesaje, avance en kilogramos, báscula y tiquetes; el conductor registra la recolección y el servicio queda pendiente de ingreso hasta pesarse. Sin Báscula se ingresan viajes manuales y el servicio se completa al registrar la recolección.</td></tr>
+      <tr><td><b>Recibo (RECEIVING)</b></td><td>Habilita las propuestas de entrega del cliente y las franjas de ingreso a planta.</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section id="solicitud-flujo">
+  <div class="kicker">Configuración</div>
+  <h2>Flujos de estado de las solicitudes</h2>
+  <p>Cada empresa define su propio <b>flujo de solicitudes</b>: qué etapas existen, cómo se llaman, en qué categoría están, qué requisitos piden para salir y a qué etapa lleva cada salida. Las solicitudes nuevas usan el flujo por defecto de la organización y quedan ligadas a la versión con la que nacieron; las que ya están abiertas conservan su versión hasta que se migren o se publique una nueva.</p>
+  <div class="tip"><svg><use href="#i-info"/></svg><div>Una solicitud está siempre en <b>una sola etapa</b>. La etapa no reemplaza la lógica de cotización, cartera, programación o pesaje: esas reglas siguen en el sistema y el flujo solo decide si la solicitud puede pasar de etapa y cuándo.</div></div>
+
+  <div class="diagram">
+    <div class="cap">Los cuatro conceptos del flujo</div>
+    <div class="states" role="table">
+      <div class="row head" role="row"><span>Concepto</span><span>Qué es</span><span>Ejemplo</span></div>
+      <div class="row"><span><b>Flujo</b></span><span>Camino completo que sigue una solicitud en la empresa.</span><span>«Solicitudes» de la empresa</span></div>
+      <div class="row"><span><b>Etapa</b></span><span>Dónde está hoy la solicitud. Tiene nombre, nombre para el cliente, categoría, color y posición.</span><span>Bloqueada, Pendiente de cotizar, Programada</span></div>
+      <div class="row"><span><b>Requisito</b></span><span>Lo que debe cumplirse para salir de la etapa. Puede ser automático (lo calcula el sistema) o manual (lo marca una persona).</span><span>Cartera al día; Contrato firmado; Revisado por cartera</span></div>
+      <div class="row"><span><b>Salida</b></span><span>A qué etapa se pasa, con qué acción, quién la dispara, qué requisitos exige y qué condiciones la eligen.</span><span>«Aprobar mora» → Pendiente de cotizar</span></div>
+    </div>
+  </div>
+
+  <h3>Categorías de etapa</h3>
+  <p>Las categorías son fijas y ocho; el sistema las usa para saber si una solicitud está en curso, terminada o cancelada sin depender del nombre o del código de la etapa. No se juntan etapas de categorías distintas porque los efectos del sistema dependen de la categoría.</p>
+  <div class="states" role="table">
+    <div class="row head" role="row"><span>Categoría</span><span>Significado</span><span>Qué implica</span></div>
+    <div class="row"><span><b>OPEN</b> · Abierta</span><span>Recién registrada, aún sin revisar.</span><span>No cuenta como en ejecución ni cerrada.</span></div>
+    <div class="row"><span><b>BLOCKED</b> · En espera</span><span>Detenida hasta resolver un requisito o una decisión.</span><span>Puede requerir validación de cliente, cartera o ERP.</span></div>
+    <div class="row"><span><b>QUOTING</b> · Cotización</span><span>Se prepara o se renegocia la cotización.</span><span>Habilita cotizar cuando existe el módulo.</span></div>
+    <div class="row"><span><b>QUOTED</b> · Cotizada</span><span>Esperando la respuesta del cliente.</span><span>El portal muestra aceptar o rechazar.</span></div>
+    <div class="row"><span><b>SCHEDULED</b> · Programación</span><span>Aceptada; falta o ya tiene programación de servicios.</span><span>Cuenta como «en curso» para programar.</span></div>
+    <div class="row"><span><b>IN_PROGRESS</b> · En curso</span><span>El servicio se está prestando o ya tiene viajes pesados.</span><span>Cuenta como en curso; no se puede rechazar directo en la plantilla estándar.</span></div>
+    <div class="row"><span><b>COMPLETED</b> · Terminada</span><span>El servicio se cumplió.</span><span>Cerrada; puede reabrirse solo si el flujo tiene salida de reapertura y se cumple.</span></div>
+    <div class="row"><span><b>CANCELLED</b> · Cancelada</span><span>No se va a hacer.</span><span>Etapa final; el rechazo cae aquí.</span></div>
+  </div>
+  <p><b>Pendiente de programación</b> no es una etapa: es una marca que se muestra cuando la solicitud está en una categoría en curso (Programación o En curso) y aún tiene servicios por definir. En la tabla y en el tablero aparece como estado visual <b>Pendiente de programación</b> con su propio color.</p>
+
+  <h3>Etapas y salidas de la plantilla estándar</h3>
+  <p>La plantilla inicial trae las etapas y salidas que se listan abajo; el nombre, el color y el nombre para el cliente se pueden cambiar desde el editor de flujos. Los permisos mostrados son los que aplica la plantilla; las salidas manuales exigen además que la etapa las tenga definidas.</p>
+  <div class="tbl"><table>
+    <tr><th>Etapa</th><th>Categoría</th><th>Cuándo está ahí</th><th>Salidas principales</th></tr>
+    <tr><td><b>Pendiente</b></td><td>OPEN</td><td>Etapa heredada de datos anteriores; no la crea el código.</td><td><b>Revisar</b> (persona): a Pendiente de cotizar si hay Cotización; a Programada si el cliente está verificado. <b>Bloquear</b> con motivo; <b>Cerrar</b> con motivo; <b>Rechazar</b> con motivo.</td></tr>
+    <tr><td><b>Bloqueada</b></td><td>BLOCKED</td><td>Cliente sin verificar, cliente con cartera vencida o cartera sin poder consultarse.</td><td><b>Aprobar mora</b> (permiso <b>decideCartera</b>, motivo): a Pendiente de cotizar cuando hay Cotización y la mora está confirmada; a Programada cuando no hay Cotización y la mora está confirmada. <b>Pasar a cotizar</b> o <b>Pasar a programación</b> (persona, motivo; con mora confirmada exige además <b>decideCartera</b> y programar exige cliente verificado). <b>Rechazar</b> (con mora exige <b>decideCartera</b>); <b>Cerrar</b>.</td></tr>
+    <tr><td><b>Pendiente de cotizar</b></td><td>QUOTING</td><td>Lista para que el comercial prepare y envíe la cotización.</td><td><b>Enviar cotización</b> (exige TARIFAS, EJES y CORREO_PORTAL): a Cotizada. <b>Cerrar</b> o <b>Rechazar</b> con motivo.</td></tr>
+    <tr><td><b>Cotizada</b></td><td>QUOTED</td><td>El cliente recibió la cotización y el contrato.</td><td><b>Aceptar</b> (cliente; exige contrato firmado): a Pendiente de creación en Siesa si el cliente no está verificado; a Programada si lo está. <b>Rechazar</b> (cliente, motivo): a Rechazada por el cliente. <b>Cerrar</b> o <b>Rechazar</b> (persona, motivo).</td></tr>
+    <tr><td><b>Rechazada por el cliente</b></td><td>QUOTING</td><td>El cliente no aceptó la cotización.</td><td><b>Renegociar</b> (persona, motivo, solo con Cotización): a Pendiente de cotizar. <b>Rechazar</b> (persona, motivo): a Rechazada.</td></tr>
+    <tr><td><b>Pendiente de creación en Siesa</b></td><td>BLOCKED</td><td>Cliente nuevo aceptó; falta crearlo en el ERP.</td><td><b>Revalidar</b> (sistema o persona con <b>validateClient</b>; exige cliente verificado y cartera consultada): a Bloqueada si la cartera no está al día; a Programada si está al día. <b>Cerrar</b> o <b>Rechazar</b> con motivo.</td></tr>
+    <tr><td><b>Programada</b></td><td>SCHEDULED</td><td>Cliente verificado y al día, o aceptó la cotización. Puede tener la marca Pendiente de programación.</td><td><b>Iniciar ejecución</b> (sistema, cuando hay un viaje finalizado): a En ejecución. <b>Volver a cotización</b> (persona, motivo, solo con Cotización; exige Pendiente de programación y Sin servicios activos). <b>Cerrar</b> (exige Sin servicios en curso). <b>Rechazar</b> con motivo.</td></tr>
+    <tr><td><b>En ejecución</b></td><td>IN_PROGRESS</td><td>Ya hay al menos un viaje pesado o finalizado.</td><td><b>Cerrar</b> (exige Sin servicios en curso y motivo).</td></tr>
+    <tr><td><b>Cerrada</b></td><td>COMPLETED</td><td>Servicio cumplido.</td><td><b>Reabrir</b> (permiso <b>reopen</b>, motivo, solo con Cotización y sin servicios activos): a Pendiente de cotizar. Si no hay salida de reapertura, es final.</td></tr>
+    <tr><td><b>Rechazada</b></td><td>CANCELLED</td><td>Rechazo definitivo.</td><td>Final.</td></tr>
+  </table></div>
+  <p>En la entrada (solicitud nueva) el sistema dispara <b>Registrar</b> y el flujo decide el destino: si el cliente no está verificado o la cartera no está al día o no se pudo consultar, <b>Bloqueada</b>; en los demás casos, <b>Programada</b>. Cada empresa puede cambiar estos destinos y condiciones en su flujo.</p>
+
+  <h3>Requisitos y condiciones</h3>
+  <div class="tbl"><table>
+    <tr><th>Comprobación automática</th><th>Qué verifica</th></tr>
+    <tr><td><b>Cliente verificado</b></td><td>El cliente existe y está verificado en el ERP (o la empresa no tiene Siesa conectado).</td></tr>
+    <tr><td><b>Cartera al día</b></td><td>La última consulta de cartera no reporta mora.</td></tr>
+    <tr><td><b>Cartera consultada</b></td><td>El ERP respondió la consulta de cartera (no falló por conexión).</td></tr>
+    <tr><td><b>Mora confirmada</b></td><td>La cartera vencida está confirmada; condiciona las salidas de Bloqueada para exigir decisión de cartera.</td></tr>
+    <tr><td><b>Tarifas completas y vigentes</b></td><td>Cada ítem y el transporte tienen tarifa activa y vigente.</td></tr>
+    <tr><td><b>Configuración de ejes definida</b></td><td>Si hay transporte, la solicitud ya tiene cantidad de viajes o configuración de ejes.</td></tr>
+    <tr><td><b>Correo o cuenta de portal</b></td><td>El cliente tiene cuenta de portal o correo de inicio de sesión registrado.</td></tr>
+    <tr><td><b>Contrato firmado</b></td><td>El cliente subió el contrato firmado exigido para aceptar la cotización.</td></tr>
+    <tr><td><b>Pendiente de programación</b></td><td>La marca de pendiente de programación está activa.</td></tr>
+    <tr><td><b>Sin servicios activos</b></td><td>La solicitud no tiene servicios en estado distinto de cancelado.</td></tr>
+    <tr><td><b>Sin servicios en curso</b></td><td>Ningún servicio está en ruta ni recolectando.</td></tr>
+    <tr><td><b>Viaje finalizado</b></td><td>Existe al menos un viaje finalizado o pesado.</td></tr>
+    <tr><td><b>Servicio activo (condición)</b></td><td>Comprueba si un módulo de la empresa está prendido, por ejemplo Cotización; sirve para elegir destino.</td></tr>
+  </table></div>
+  <ul class="plain">
+    <li><b>Requisito automático:</b> no se guarda como marca; se calcula al consultar la solicitud y al ejecutar la salida. Si falta, la acción responde 422 indicando el requisito y no cambia el estado.</li>
+    <li><b>Requisito manual:</b> lo marca una persona con el permiso configurado en el requisito. La marca incluye usuario, fecha y nota opcional, y queda ligada a la entrada a la etapa: si la solicitud sale y vuelve a entrar, la marca se pierde.</li>
+    <li><b>Condición:</b> no bloquea; elige el destino entre varias salidas de la misma acción según su prioridad. Gana la primera condición que se cumple; la última salida se define sin condición. Si una salida tiene una condición que no se cumple, no se ofrece.</li>
+    <li><b>Idempotencia y concurrencia:</b> las acciones pueden enviar una clave de idempotencia; repetirla no cambia dos veces la solicitud. Si otro usuario movió la solicitud antes de aplicar la acción, el sistema responde que la solicitud cambió de estado y pide recargar.</li>
+  </ul>
+
+  <h3>Acciones y permisos</h3>
+  <div class="tbl"><table>
+    <tr><th>Acción</th><th>Quién la dispara</th><th>En qué casos se usa</th></tr>
+    <tr><td><b>Registrar (SUBMIT)</b></td><td>Sistema</td><td>Al crear la solicitud.</td></tr>
+    <tr><td><b>Revisar, Bloquear, Pasar a cotizar, Pasar a programación, Devolver a cotización, Volver a cotizar, Cerrar, Rechazar, Reabrir</b></td><td>Persona</td><td>Salidas manuales del flujo; la UI muestra solo las que el usuario puede usar y las bloqueadas explican qué falta.</td></tr>
+    <tr><td><b>Aprobar mora (CREDIT_APPROVE)</b></td><td>Persona con <b>decideCartera</b></td><td>Decisión de continuidad en Bloqueada.</td></tr>
+    <tr><td><b>Enviar cotización (QUOTE_SEND)</b></td><td>Persona con permiso de actualizar</td><td>Formulario de cotización (pantalla propia).</td></tr>
+    <tr><td><b>Aceptar y Rechazar (cliente)</b></td><td>Cliente en el portal</td><td>Respuesta a la cotización.</td></tr>
+    <tr><td><b>Revalidar con el ERP (ERP_CLIENT_CREATED)</b></td><td>Sistema o persona con <b>validateClient</b></td><td>Botón Revalidar cliente o sincronización con Siesa.</td></tr>
+    <tr><td><b>Iniciar ejecución (START_EXECUTION)</b></td><td>Sistema</td><td>Al finalizar un pesaje o un viaje.</td></tr>
+    <tr><td><b>Acciones manuales propias</b></td><td>Persona con el permiso configurado</td><td>Salidas creadas por la empresa en su flujo personalizado.</td></tr>
+  </table></div>
+  <p>El permiso de cada salida se define en la salida (por ejemplo <b>Solicitudes de recolección: actualizar</b> o <b>Reabrir</b>). Si el usuario no lo tiene, la API responde 403 con el nombre de la acción y el permiso, y la interfaz no la ofrece. Las salidas del cliente y del sistema no tienen permiso manual.</p>
+
+  <h3>Cambio manual de estado y cierre</h3>
+  <ol class="steps">
+    <li><span>Abra <b>Acciones › Cambiar estado</b> en el detalle (o <b>Estado</b> en la fila de la tabla). El formulario muestra la etapa actual y una lista con las acciones disponibles.</span></li>
+    <li><span>Las opciones bloqueadas aparecen deshabilitadas con <b>(falta …)</b> y el motivo del bloqueo. Elija la acción de destino.</span></li>
+    <li><span>Escriba el <b>motivo</b>. Es obligatorio si la salida lo exige (la mayoría de salidas manuales, incluido el cierre); puede ser opcional en salidas como reabrir o cerrar según la configuración. El texto admite hasta 500 caracteres.</span></li>
+    <li><span>Confirme. La solicitud cambia de etapa, se escribe la fila del historial con usuario, fecha, acción y motivo, y se ejecutan los efectos de la salida.</span></li>
+  </ol>
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div><b>Cerrar solicitud</b> siempre es manual. En Programada y En ejecución no se puede cerrar mientras un vehículo esté en ruta o recolectando; el detalle de Logística abre el diálogo de cierre con el motivo (mínimo 5 caracteres) y avisa cuántos vehículos programados se cancelarán. El sistema puede sugerir el cierre cuando lo pesado alcanza el umbral de tolerancia (por defecto 5 %, configurable entre 0 y 50 % en Configuración de solicitudes), pero nunca cierra solo. Al cancelarse una solicitud o entrar en una etapa cancelada o terminada, se cancelan las propuestas de entrega pendientes y las franjas de ingreso activas.</div></div>
+  <p>Al reabrir una solicitud cerrada, o al volver a cotización, se cancelan las propuestas de entrega de solicitud pendientes. Si la solicitud vuelve a una etapa de cotización, la próxima cotización reemplaza los documentos generados anteriores.</p>
+
+  <div class="scr">
+    <h3>Editor de flujos <span class="path">/workflows</span></h3>
+    <p>Se abre desde <b>Plataforma › Flujos de solicitudes</b>. Por omisión solo lo usa el <b>superadministrador</b>; los roles con permisos de <b>Flujos de solicitudes</b> (leer, actualizar, publicar) también pueden entrar. Se trabaja sobre la organización activa.</p>
+    <ul class="plain">
+      <li><b>Versiones:</b> la versión publicada no se modifica. <b>Editar</b> copia la publicada a un borrador (solo hay un borrador por flujo). Al publicar, la versión anterior queda archivada y las solicitudes nuevas usan la nueva; las abiertas conservan la suya. Desde el menú de versiones se puede empezar desde una plantilla, ver por fases o descartar el borrador.</li>
+      <li><b>Lienzo:</b> muestra las etapas como nodos y las salidas como líneas (sólidas para persona, con icono de cliente o punteadas para sistema). <b>+ Etapa</b> agrega una etapa; con una etapa seleccionada, <b>+ Etapa después de X</b> crea la etapa y la salida manual. Al hacer clic en una etapa se abre su ficha y al hacer clic en una línea se abre la salida.</li>
+      <li><b>Etapa:</b> nombre, nombre para el cliente, categoría (las ocho), color, camino principal (automático, siempre o nunca) y requisitos (automáticos del catálogo o manuales con permiso). No se edita el código de la etapa.</li>
+      <li><b>Salida de una persona:</b> nombre del botón, etapa destino, si pide motivo, requisitos de la etapa que debe cumplir, permiso que la autoriza, acción del catálogo o acción propia, condiciones (comprobación o módulo activo, con negación) y orden de prioridad entre salidas de la misma acción. Las salidas que no son de una persona (cliente, sistema) o que tienen pantalla propia solo permiten cambiar el nombre que ven los usuarios.</li>
+      <li><b>Correo por salida:</b> en salidas manuales sin pantalla propia se puede activar «Mandar un correo al tomar esta salida»: destinatarios (cliente, responsable, uno o varios roles, correos fijos), asunto y texto con variables <b>{folio}</b>, <b>{cliente}</b>, <b>{etapa}</b>, <b>{etapa_anterior}</b>, <b>{accion}</b>, <b>{motivo}</b>, <b>{responsable}</b> y <b>{empresa}</b>. El correo se encola y se reintenta; los avisos del código siguen saliendo para las salidas que ya tienen pantalla o lógica propia.</li>
+      <li><b>Probar:</b> el botón <b>Probar</b> pone el lienzo en modo simulación y la ficha de la etapa lista qué pasaría con cada salida según supuestos (comprobaciones y requisitos manuales) o con los datos de una solicitud real cargada por folio. No cambia ninguna solicitud.</li>
+      <li><b>Publicar:</b> el botón principal valida el borrador (nombres, códigos repetidos, prioridades repetidas, salidas que exigen requisitos de otra etapa, acciones del sistema que deben existir, correos mal configurados) y pide confirmación. Los errores se listan abajo y al hacer clic en ellos se centra la etapa o salida.</li>
+    </ul>
+    <p class="note">El código de la etapa se genera desde el nombre al crearla y es la llave interna; no se muestra al cliente. El cliente ve el <b>nombre para el cliente</b> si está definido; si no, el nombre normal. La línea de tiempo del portal usa la categoría y los textos por categoría cuando la etapa no tiene un texto propio conocido.</p>
+  </div>
+</section>
+
+<section id="solicitud-cotizacion">
+  <div class="kicker">Cotización</div>
+  <h2>Cotización y contrato</h2>
+  <p>La cotización y el contrato se preparan en el mismo formulario, se previsualizan en PDF y se envían al cliente. La cotización y el contrato salen del <b>motor de plantillas</b> configurado para la organización; el comercial no sube los PDF, solo revisa y envía.</p>
+
+  <h3>Cuándo se cotiza</h3>
+  <ul class="plain">
+    <li>Requiere el módulo <b>Cotización y contrato</b>, la etapa de la solicitud que ofrezca la acción <b>Enviar cotización</b> (en la plantilla estándar, <b>Pendiente de cotizar</b>) y el permiso de actualizar la solicitud.</li>
+    <li>La acción se abre desde <b>Acciones › Generar cotización</b> en el detalle. Antes de abrir el formulario se refrescan las tarifas selectables de la solicitud.</li>
+    <li>Requisitos que se validan al cotizar: <b>tarifas completas y vigentes</b> para cada ítem y para el transporte si hay recogida; <b>configuración de ejes</b> definida cuando hay transporte; <b>cuenta del portal o correo de inicio de sesión</b> del cliente; y <b>datos completos del cliente</b> para el contrato (dirección, teléfono y correo de facturación o de inicio de sesión).</li>
+  </ul>
+
+  <div class="scr">
+    <h3>Formulario «Generar cotización»</h3>
+    <div class="tbl"><table>
+      <tr><th>Sección</th><th>Qué muestra y qué se puede editar</th></tr>
+      <tr><td><b>Alertas previas</b></td><td>Ítems sin tarifa (con enlace <b>Crear tarifa</b> si el usuario tiene permiso de crear tarifas; el formulario no deja cotizar hasta resolverlo); transporte sin tarifa (enlace <b>Crear tarifa de transporte</b> o aviso para editar la solicitud); configuración de ejes pendiente (selector de configuración si hay Báscula; ingreso de cantidad de viajes y <b>Guardar</b> si no hay Báscula), o cantidad de viajes pendiente sin Báscula.</td></tr>
+      <tr><td><b>Tarifas de la cotización</b></td><td>Una fila por ítem con nombre, tratamiento, cantidad y unidad, valor de lista, campo de <b>valor unitario</b> y subtotal de línea; fila de <b>transporte</b> con tipo de vehículo, cantidad de viajes, valor de lista por viaje, campo de <b>valor por viaje</b> y subtotal. Solo se editan si el usuario tiene <b>Solicitudes: negociar tarifas</b>; si no, dice <b>Sin permiso para negociar tarifas</b>. Cuando un valor difiere del de lista aparece la insignia <b>Negociado</b>.</td></tr>
+      <tr><td><b>Total sugerido y total cotizado</b></td><td>El sistema calcula el total sugerido como suma de líneas más transporte. El campo <b>Total cotizado</b> es editable; si se escribe un valor distinto aparece el <b>Ajuste comercial</b> con su diferencia y se vuelve obligatorio explicar el motivo en <b>Observaciones</b>. Si se modificó el total, el enlace <b>Usar total sugerido</b> lo restablece.</td></tr>
+      <tr><td><b>IVA</b></td><td>Casilla <b>Aplicar IVA</b>; al marcarla se habilita el porcentaje (por omisión 19, mayor que 0 y hasta 100). Se muestran el valor del IVA y el <b>Total con IVA</b>. El IVA se calcula sobre el total cotizado y se guarda con la cotización.</td></tr>
+      <tr><td><b>Datos del contrato</b></td><td>Representante legal, cédula del representante y lugar de expedición (se guardan en el cliente al cotizar); duración en meses (entre 1 y 120); fecha de inicio y fecha de terminación (no puede ser anterior al inicio; al cambiar la duración se calcula la fecha de fin, al cambiar la fecha de fin se recalcula la duración). Si al cliente le falta dirección, teléfono o correo, se muestra la alerta de datos faltantes y no se puede cotizar.</td></tr>
+      <tr><td><b>Vehículos del contrato</b></td><td>Cuando la solicitud no requiere transporte: si eligió vehículos de su flota, aparecen fijos con su placa y tipo, y se elige el conductor activo de la flota del cliente (o se escribe si no hay); si no hay vehículos fijos, se pueden agregar filas opcionales. Con contrato unificado se piden placa, nombres, apellidos e identificación; en el formato anterior, placa, tipo de vehículo, conductor, cédula y ARL. Cada fila se puede quitar.</td></tr>
+      <tr><td><b>Observaciones</b></td><td>Opcionales; obligatorias cuando hay ajuste comercial. Hasta 1000 caracteres; se muestran al cliente en el portal y en la cotización.</td></tr>
+    </table></div>
+    <div class="tip"><svg><use href="#i-info"/></svg><div>El botón <b>Previsualizar</b> se deshabilita si falta un valor unitario o por viaje mayor que cero, si hay ítems sin tarifa, si faltan viajes o surgen datos de contrato incompletos, si el ajuste no tiene observación o si el porcentaje de IVA no es válido. Sin conexión también se deshabilita.</div></div>
+  </div>
+
+  <div class="scr">
+    <h3>Vista previa, motor de plantillas y envío</h3>
+    <ol class="steps">
+      <li><span><b>Previsualizar</b> no guarda nada ni consume consecutivos. La API arma los datos de cada documento y el navegador pide al motor de plantillas el PDF de vista previa; el consecutivo real se asigna solo al enviar.</span></li>
+      <li><span>El visor <b>Revisar cotización</b> muestra una pestaña por documento (cotización y contrato del servicio, con una variante si hay transporte y otra si no). Cada documento se puede <b>Abrir</b> en otra pestaña o <b>Descargar</b>.</span></li>
+      <li><span><b>Volver a editar</b> regresa al formulario con los valores escritos sin perder nada. <b>Enviar al cliente</b> guarda la cotización, genera los PDF definitivos, almacena los documentos en la solicitud, la pasa a <b>Cotizada</b> y envía un correo al cliente con el enlace a su portal.</span></li>
+      <li><span>Cada nueva cotización reemplaza los documentos de cotización y contrato generados antes en esa solicitud. La UI muestra el aviso <b>Cotización enviada al cliente</b> y refresca la solicitud y sus documentos.</span></li>
+    </ol>
+    <div class="tip warn"><svg><use href="#i-alert"/></svg><div><b>Si el motor de plantillas no está disponible</b> el envío falla con un aviso («El motor de plantillas no está disponible en este momento. Intenta de nuevo en unos minutos») y la solicitud <b>no cambia de estado</b> ni se genera documento. Si el usuario no tiene acceso al motor, el mensaje pide registrar su usuario en plantillas con el mismo correo. Si los datos no cumplen la plantilla, se informa el campo observado. Corrija lo indicado y vuelva a intentar.</div></div>
+    <p class="note">Las plantillas se configuran por organización en la integración con el motor de plantillas (pestañas de Integraciones de la organización). El superadministrador puede versionar las plantillas de sistema desde el editor de plantillas.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Documentos para firmar en la cotización <span class="path">/orders/settings</span></h3>
+    <p>La tarjeta <b>Documentos para firmar en la cotización</b> de la página de configuración de solicitudes define los documentos que el cliente debe descargar, firmar y volver a subir al responder una cotización. La ven los usuarios con permiso de actualizar o crear parámetros; las acciones dependen de los permisos de Parámetros.</p>
+    <div class="tbl"><table>
+      <tr><th>Elemento</th><th>Detalle</th></tr>
+      <tr><td><b>Tabla</b></td><td>Documento, Plantilla (enlace <b>Descargar</b> o aviso <b>Sin plantilla — el cliente no podrá descargarlo</b>), Requisito (<b>Obligatorio</b> u <b>Opcional</b>; <b>También se pide al solicitar</b> si aplica), Estado (<b>Activo</b> o <b>Inactivo</b>) y acciones.</td></tr>
+      <tr><td><b>Agregar documento para firmar</b></td><td>Formulario con <b>Nombre</b>, <b>Plantilla</b> (se sube un archivo) y casilla <b>Obligatorio para aceptar la cotización</b>. El código se genera desde el nombre en mayúsculas; si ya existe, se agrega un sufijo. El botón de guardar exige nombre y plantilla.</td></tr>
+      <tr><td><b>Acciones por fila</b></td><td><b>Editar</b>, <b>Activar/Desactivar</b> y <b>Eliminar</b> (con confirmación; las copias subidas por los clientes se conservan en cada solicitud).</td></tr>
+      <tr><td><b>Búsqueda</b></td><td>Filtro por nombre o código.</td></tr>
+    </table></div>
+    <p>El documento marcado como obligatorio bloquea <b>Aceptar cotización</b> hasta que el cliente lo suba; los opcionales no. Un documento inactivo no se pide en cotizaciones nuevas. La plantilla también se puede administrar desde Parámetros, donde figura como documento que pide al cliente.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Respuesta del cliente y renegociación</h3>
+    <p>Mientras la solicitud está en una etapa de categoría <b>Cotizada</b> y sin respuesta, el portal muestra el detalle de la cotización, el contrato, los documentos para autorizar (obligatorios y opcionales) y los botones <b>Aceptar cotización</b> y <b>Rechazar</b>.</p>
+    <ul class="plain">
+      <li><b>Aceptar:</b> exige los documentos obligatorios cargados (incluido el contrato firmado). Si el cliente está verificado, la solicitud pasa a <b>Programada</b> y queda pendiente de programación; si es cliente nuevo, pasa a <b>Pendiente de creación en Siesa</b>. Si la solicitud no requiere transporte, antes de aceptar se piden vehículos, fechas, horario y conductor de la flota propia (o se propone una entrega). La respuesta de aceptación es definitiva.</li>
+      <li><b>Rechazar:</b> pide el <b>motivo del rechazo</b> (obligatorio, hasta 500 caracteres) y pasa a <b>Rechazada por el cliente</b>; el comercial recibe el motivo por correo y en la campana.</li>
+      <li><b>Renegociar:</b> el comercial usa <b>Renegociar</b> (vuelve a Pendiente de cotizar) y envía una nueva cotización; o <b>Cerrar como rechazada</b> (pasa a Rechazada). La renegociación conserva los valores negociados anteriores como punto de partida.</li>
+      <li><b>Tarifas negociadas:</b> al aceptar, cada valor unitario o de transporte que difiera del valor de lista queda guardado como tarifa negociada del cliente (sin vencimiento), de modo que sus siguientes solicitudes parten de ese valor. Un rechazo no modifica las tarifas del cliente.</li>
+    </ul>
+    <div class="diagram">
+      <div class="cap">Estados de la cotización</div>
+      <div class="flow">
+        <div class="box" style="--c:var(--warn);--w:var(--warn-wash)"><b>Pendiente de cotizar</b>El comercial completa y envía</div>
+        <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+        <div class="box" style="--c:var(--cli);--w:var(--cli-wash)"><b>Cotizada</b>El cliente revisa y responde</div>
+        <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+        <div class="box" style="--c:var(--com);--w:var(--com-wash)"><b>Aceptada</b>Programada o Pendiente de creación en Siesa</div>
+      </div>
+      <div class="down"><svg><use href="#i-arrow"/></svg></div>
+      <div class="flow">
+        <div class="box" style="--c:var(--warn);--w:var(--warn-wash)"><b>Rechazada por el cliente</b>Renegociar o cerrar como rechazada</div>
+        <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+        <div class="box" style="--c:var(--sys);--w:var(--sys-wash)"><b>Rechazada</b>Fin del proceso</div>
+      </div>
+    </div>
+    <details class="faq">
+      <summary>¿Por qué no aparece «Generar cotización»?</summary>
+      <p>Porque falta el módulo Cotización, la solicitud no está en una etapa que ofrezca «Enviar cotización», no hay permiso de actualizar o el usuario no tiene acceso a la etapa. En el detalle, revise «Qué falta para avanzar» para ver si faltan tarifas, configuración de ejes o correo del portal.</p>
+    </details>
+    <details class="faq">
+      <summary>¿Qué pasa si el cliente no tiene cuenta de portal?</summary>
+      <p>La cotización se puede preparar, pero al enviarla se exige que el cliente tenga correo de inicio de sesión registrado en su ficha; si no lo tiene, el sistema responde 422 indicando que se agregue en el cliente antes de cotizar. Si no tiene cuenta, el comercial puede invitarlo desde Clientes › Invitar al portal.</p>
+    </details>
+  </div>
+</section>
+
+<section id="solicitud-cartera">
+  <div class="kicker">Opcional</div>
+  <h2>Cartera y Siesa (integración opcional)</h2>
+  <p>La revisión de cartera es opcional por organización: requiere el módulo <b>Cartera</b> y la integración <b>Siesa</b> conectada. Cuando no está activa, no se consulta cartera y <b>ninguna solicitud se bloquea</b> por cartera ni por cliente nuevo; los clientes se consideran verificados desde su creación. Cuando está activa, la cartera se consulta al crear la solicitud, al programar y al revalidar al cliente.</p>
+  <div class="tip"><svg><use href="#i-info"/></svg><div><b>Cliente nuevo</b> es un cliente que aún no está verificado en Siesa. <b>Cliente existente</b> es un cliente verificado. La sincronización con Siesa (manual o automática) es la que pasa un cliente local a verificado cuando lo encuentra por código o por documento.</div></div>
+
+  <div class="scr">
+    <h3>Qué pasa al crear la solicitud</h3>
+    <div class="diagram">
+      <div class="cap">Revisión automática al registrar</div>
+      <div class="q">¿El cliente está verificado en Siesa?</div>
+      <div class="opts c3">
+        <div class="opt"><span class="if">No · cliente nuevo</span><span class="chip s-bad">Bloqueada</span>Motivo: cliente nuevo. Se piden documentos de soporte obligatorios y se avisa al comercial para revisar los datos.</div>
+        <div class="opt"><span class="if">Sí · cartera al día</span><span class="chip s-ok">Programada</span>Si la empresa no usa cotización, queda pendiente de programación. Si usa cotización, el flujo puede llevar a cotizar según su configuración.</div>
+        <div class="opt"><span class="if">Sí · mora o Siesa no responde</span><span class="chip s-bad">Bloqueada</span>Motivo: cartera pendiente (mora confirmada) o cartera sin confirmar (consulta fallida). Se avisa al comercial y, si es mora, el área comercial decide.</div>
+      </div>
+    </div>
+    <p>En el asistente, el <i>precheck</i> del documento muestra al solicitante un aviso temprano (cliente nuevo, cartera pendiente, ERP no disponible o documento verificado). En el portal del cliente no se muestran esos avisos internos, pero el servidor aplica las mismas reglas al enviar. Si el cliente es nuevo, la calificación de cartera no se consulta y la solicitud nace bloqueada.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Qué hacer con una solicitud bloqueada</h3>
+    <div class="tbl"><table>
+      <tr><th>Motivo</th><th>Camino</th></tr>
+      <tr><td><b>Cliente nuevo</b></td><td>El comercial verifica los datos y los documentos de soporte. Con la acción <b>Cambiar estado › Pasar a cotizar</b> (o <b>Pasar a programación</b> si el cliente ya quedó verificado y el flujo lo permite) y un motivo, la solicitud continúa. Si el cliente todavía no está creado en Siesa no se puede programar: primero debe quedar verificado.</td></tr>
+      <tr><td><b>Cartera con mora</b></td><td>Use <b>Aprobar continuidad</b> o <b>Rechazar continuidad</b> (permiso <b>decideCartera</b>). Aprobar pide una observación obligatoria, mueve la solicitud a <b>Pendiente de cotizar</b> (si hay Cotización y la mora está confirmada) o a <b>Programada</b> y deja la marca <b>Aprobada con cartera</b>. Rechazar pide observación y pasa a <b>Rechazada</b>. Ambas decisiones quedan registradas con usuario y fecha. Sin el permiso, las salidas que con mora confirmada exigen decisión de cartera no están disponibles.</td></tr>
+      <tr><td><b>Siesa no respondió</b></td><td>Pulse <b>Verificar ahora</b> en la pestaña Historial › Cartera para reintentar la consulta. La solicitud no se desbloquea sola aunque la cartera responda bien: el comercial la mueve con <b>Cambiar estado</b> y un motivo (o usa la decisión de cartera si la mora quedó confirmada). Si la consulta vuelve a fallar, se conserva el último dato válido y se informa que no se pudo verificar.</td></tr>
+    </table></div>
+    <p>El botón <b>Verificar ahora</b> aparece cuando el cliente está verificado, la solicitud no está cerrada ni rechazada y el usuario tiene permiso de actualizar. Al abrir el detalle se hace una verificación silenciosa de cartera si se cumplen las mismas condiciones; el resultado actualiza el estado mostrado sin mover la etapa de la solicitud.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Revalidar cliente</h3>
+    <ul class="plain">
+      <li>Disponible cuando la etapa actual ofrece la acción <b>Revalidar con el ERP</b> (en la plantilla estándar, <b>Pendiente de creación en Siesa</b>) y el usuario tiene <b>Solicitudes: validar cliente</b>.</li>
+      <li>Consulta el cliente y su cartera en vivo. Si el cliente no está verificado responde 400 y no cambia la etapa; si la consulta falla, responde error sin cambiar el estado.</li>
+      <li>Si el cliente queda verificado y al día, pasa a <b>Programada</b>; si tiene mora, pasa a <b>Bloqueada</b> con motivo de cartera pendiente. En ambos casos se registra la acción en el historial.</li>
+      <li>La sincronización con Siesa puede ejecutar la revalidación automáticamente sobre solicitudes bloqueadas cuyo cliente haya quedado verificado en ese sync.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Sincronización con Siesa y caché de cartera</h3>
+    <ul class="plain">
+      <li><b>Sincronización:</b> se ejecuta desde Clientes con el botón de sincronizar (permiso de Siesa › sincronizar, auditado) y por la sincronización periódica de las organizaciones con Siesa activo. Trae y actualiza los clientes del ERP, escribiendo el correo de facturación, y marca como verificados a los clientes locales que encuentre por código o por documento.</li>
+      <li>La sincronización no cambia el estado de las solicitudes directamente: dispara la revalidación de las que estaban bloqueadas por cliente nuevo.</li>
+      <li><b>Cartera en programación:</b> al abrir la programación de una solicitud se consulta el estado de cartera del cliente. Si está vencida aparece un aviso («Cliente con cartera pendiente en Siesa. Puedes programar el servicio, pero revisa la situación antes de confirmar») y un aviso fugaz; programar no se bloquea por mora.</li>
+      <li><b>Caché de cartera:</b> la consulta de cartera se guarda en caché en memoria (2 minutos) para no repetir la llamada a Siesa dentro del mismo tramo; las consultas fallidas no se guardan. Además, Siesa sincroniza clientes y cartera de forma periódica por organización.</li>
+      <li><b>Lectura directa de cartera:</b> desde la ficha del cliente, con permiso de Siesa › leer, se puede consultar el estado de cuenta en Siesa sin modificar la solicitud.</li>
+      <li><b>Permiso especial del cliente:</b> <b>Permitir acciones con cartera vencida</b> (en la ficha del cliente, permiso <b>client:allowOverdueCartera</b>) autoriza a un cliente a solicitar entregas y entregas recurrentes desde el portal aunque tenga cartera vencida. Pide un motivo y queda en auditoría; quitarlo vuelve a bloquear esas acciones.</li>
+    </ul>
+    <div class="tip"><svg><use href="#i-info"/></svg><div><b>Sin Siesa activo</b> el módulo Cartera no bloquea: los clientes nuevos nacen verificados, no hay sincronización ni consulta de cartera, los motivos de bloqueo por cliente nuevo o cartera no aparecen y la cotización solo exige correo o cuenta de portal. Si Siesa se activa después, los clientes que ya existían quedan verificados y los nuevos deben sincronizarse.</div></div>
+  </div>
+</section>
+
+<section id="solicitud-programacion">
+  <div class="kicker">Logística</div>
+  <h2>Programación de servicios y entregas</h2>
+  <p>La programación define cuándo, con qué vehículo y con qué conductor se mueve la carga. Hay dos caminos según quién transporta: <b>la empresa opera</b> (la solicitud requiere transporte y el comercial programa) o <b>el cliente lleva con su propia flota</b> (propone una entrega y la empresa la aprueba).</p>
+
+  <div class="diagram">
+    <div class="cap">Dos formas de programar</div>
+    <div class="q">¿Quién transporta?</div>
+    <div class="opts c2">
+      <div class="opt"><span class="if">La empresa recoge</span>
+        <span>El comercial usa <b>Programar</b> en la fila o <b>Confirmar programación</b> en el detalle. Por cada vehículo elige fecha, hora, vehículo y conductor.</span>
+        <span>Después puede <b>agregar vehículos</b>, <b>reprogramar</b> o <b>cancelar</b> cada servicio con motivo.</span>
+        <span>El sistema valida disponibilidad, evita choques del mismo vehículo y muestra la capacidad libre.</span>
+      </div>
+      <div class="opt"><span class="if">El cliente lleva con su flota</span>
+        <span>El cliente registra vehículos y conductores en <b>Mis flotas</b> y propone fechas, horarios y vehículos.</span>
+        <span>La propuesta llega a <b>Notificaciones</b> (bandeja) y a la campana del personal.</span>
+        <span>El comercial la <b>aprueba</b>, puede ajustarla antes de aprobar, o la <b>rechaza</b> con motivo.</span>
+      </div>
+    </div>
+    <div class="down"><svg><use href="#i-arrow"/></svg></div>
+    <div class="flow">
+      <div class="box t-com"><b>Servicio programado</b>Aparece en <b>Programación</b> y en el celular del conductor.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-cli"><b>Aviso al cliente</b>Campana en el portal y correo cuando la empresa aprueba o rechaza una entrega.</div>
+    </div>
+  </div>
+
+  <div class="scr">
+    <h3>Programación por la empresa</h3>
+    <p>Se abre con <b>Acciones › Confirmar programación</b> en el detalle o <b>Programar</b> en la fila (solicitud en categoría en curso, con transporte, pendiente de programación y permiso de actualizar). El formulario <b>Programar recogida</b> crea una fila por vehículo (tantas como viajes cotizados) y muestra folio y sugerencia de viajes.</p>
+    <div class="tbl"><table>
+      <tr><th>Campo o aviso</th><th>Comportamiento</th></tr>
+      <tr><td><b>Recoger en / Entregar en</b></td><td>Si la solicitud tiene dirección de entrega (sin módulo Residuos), recuerda la dirección de recogida y la de entrega.</td></tr>
+      <tr><td><b>Cartera pendiente</b></td><td>Aviso ámbar si el cliente tiene cartera vencida; no impide programar.</td></tr>
+      <tr><td><b>Fecha solicitada vencida</b></td><td>Aviso si el cliente pidió una fecha anterior a hoy; se sugiere acordar una nueva antes de confirmar.</td></tr>
+      <tr><td><b>Faltante</b></td><td>Si ya se pesó parte y falta kilogramos por entregar, muestra el faltante, la capacidad sumada de los vehículos elegidos y avisa si no alcanza para cubrirlo.</td></tr>
+      <tr><td><b>Vehículo</b></td><td>Solo vehículos activos. Al elegir la fecha se habilita el selector y se muestra la carga estimada frente a la capacidad (con Báscula) y la disponibilidad del vehículo.</td></tr>
+      <tr><td><b>Fecha y hora</b></td><td>Fecha desde hoy (o desde la fecha de inicio del contrato si es posterior); hora en formato de 24 horas.</td></tr>
+      <tr><td><b>Conductor</b></td><td>Se ofrecen los conductores activos asignados al vehículo. Si hay uno solo, se completa automáticamente; si hay varios, se elige; si el vehículo no tiene conductor asignado, se escribe el nombre a mano.</td></tr>
+      <tr><td><b>Choque de horario</b></td><td>Si el vehículo ya tiene un servicio a la misma fecha y hora, la fila se marca en rojo y el botón de guardar se bloquea.</td></tr>
+      <tr><td><b>Notificación por correo</b></td><td>Campo opcional <b>Correo de aviso</b> para enviar la confirmación a un correo adicional.</td></tr>
+    </table></div>
+    <ul class="plain">
+      <li><b>Confirmar programación</b> guarda los servicios y quita la marca de pendiente de programación cuando ya no faltan vehículos por definir. La solicitud pasa a mostrarse como <b>Programada</b>.</li>
+      <li><b>Agregar vehículo</b> abre el mismo formulario con una fila; <b>Reprogramar</b> abre la fila del servicio con su vehículo, conductor, fecha y hora; <b>Cancelar</b> pide un motivo obligatorio y deja el servicio en estado cancelado.</li>
+      <li>Con Báscula, la capacidad de cada vehículo sale del tipo de vehículo o de la configuración de ejes; sin Báscula no se calcula capacidad y el conductor puede escribirse a mano.</li>
+      <li>Los servicios creados aparecen en <b>Logística › Programación</b> (vista semanal), en el detalle de la solicitud y en la app del conductor.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Propuestas de entrega del cliente</h3>
+    <p>Cuando el cliente lleva la carga, sus programaciones no se crean solas: se registran como <b>propuestas</b> que la empresa revisa. Las propuestas tienen folio propio (consecutivo configurable; por omisión <b>PRG-000000</b>), tipo y estado.</p>
+    <div class="tbl"><table>
+      <tr><th>Tipo</th><th>Nombre en pantalla</th><th>Cuándo se crea</th></tr>
+      <tr><td><b>ENTREGA_SOLICITUD</b></td><td>Entrega de solicitud</td><td>Al aceptar una cotización sin transporte, el cliente indica vehículos, fechas, horario, conductor e ítems; o cuando la empresa rechaza la entrega y el cliente propone otra.</td></tr>
+      <tr><td><b>ENTREGA_ADICIONAL</b></td><td>Entrega única</td><td>El cliente usa <b>Solicitar entrega</b> en <b>Mis servicios</b> para una entrega extra.</td></tr>
+      <tr><td><b>ENTREGA_RECURRENTE</b></td><td>Entregas recurrentes</td><td>El cliente define días de la semana, vigencia, hora, vehículo, conductor e ítems por entrega.</td></tr>
+    </table></div>
+    <div class="flow">
+      <div class="box" style="--c:var(--warn);--w:var(--warn-wash)"><b>Pendiente</b>Espera revisión de la empresa</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box" style="--c:var(--com);--w:var(--com-wash)"><b>Aprobada</b>o <b>Aprobada con cambios</b>Se crean los servicios o la ruta</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box" style="--c:var(--sys);--w:var(--sys-wash)"><b>Rechazada / Cancelada</b>Con motivo; el cliente puede proponer otra</div>
+    </div>
+    <ul class="plain">
+      <li><b>Vehículos por propuesta:</b> las entregas recurrentes y los cambios llevan <b>un solo vehículo</b>; la entrega de solicitud y la entrega única admiten varios vehículos (hasta 20).</li>
+      <li><b>Un pendiente a la vez</b> por solicitud, servicio o ruta: mientras hay una propuesta pendiente no se puede enviar otra del mismo objetivo. La propuesta del cliente se ve en <b>Notificaciones</b> y en <b>Programaciones del cliente</b> del detalle de la solicitud.</li>
+      <li><b>Cancelación:</b> el cliente puede cancelar una propuesta <b>Pendiente</b> desde <b>Mis servicios › Solicitudes de entrega</b> con motivo opcional; queda <b>Cancelada</b>. Si la solicitud se rechaza o se cierra, sus propuestas pendientes pasan a canceladas automáticamente.</li>
+      <li><b>Cliente nuevo:</b> si la solicitud está pendiente de creación en Siesa, la propuesta se crea pero <b>no se puede aprobar</b> hasta que la solicitud pase a Programada tras la revalidación; el botón de aprobar queda bloqueado con el aviso correspondiente.</li>
+      <li><b>Fecha vencida:</b> una propuesta pendiente con fecha anterior a hoy no se aprueba tal cual; el comercial debe ajustar la fecha o rechazarla.</li>
+    </ul>
+
+    <h4>Revisar y decidir una propuesta</h4>
+    <p>Se abre desde <b>Notificaciones</b> (bandeja), desde el aviso de campana o desde <b>Programaciones del cliente</b> en el detalle de la solicitud. El formulario <b>Revisar programación PRG-…</b> muestra tipo, estado, fecha de envío, quién y cuándo revisó, y por cada vehículo una tabla comparativa:</p>
+    <ul class="plain">
+      <li><b>Actual</b> (si es un cambio sobre algo ya aprobado), <b>Propuesto</b> y, si se aprueba con cambios, <b>Aprobado</b>. Las filas comparan fecha, hasta, horario, vehículo, conductor, días y vigencia.</li>
+      <li>Muestra los ítems y cantidades por vehículo y las observaciones del cliente.</li>
+      <li>Con permiso <b>Propuestas de entrega: aprobar</b> y estado Pendiente, el comercial puede ajustar fecha/día, hora, hasta, hora fin, vehículo, conductor (siempre de la flota activa del cliente), y en recurrentes los días y la vigencia. El envío de <b>Aprobar</b> solo manda los cambios; si no cambia nada, aprueba tal cual.</li>
+      <li><b>Rechazar</b> despliega el <b>Motivo del rechazo</b> (obligatorio, hasta 1000 caracteres) y <b>Confirmar rechazo</b>; el cliente lo ve en su portal y puede proponer de nuevo.</li>
+      <li>Al aprobar se generan los servicios (o la ruta fija recurrente) y se avisa al cliente en su portal y por correo; al rechazar también recibe el motivo. Una aprobación con ajustes se muestra como <b>Aprobada con cambios</b> y el cliente ve «Solicitado → aprobado».</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Franjas de ingreso, entregas recurrentes y cambios</h3>
+    <ul class="plain">
+      <li><b>Franjas de ingreso:</b> cada vehículo aprobado para entregar a planta recibe una franja con fecha desde y hasta, hora de inicio y fin, vehículo y conductor. El vehículo puede ingresar a báscula las veces que necesite dentro de la franja hasta completar la cantidad de la solicitud. La franja se muestra en el portal con estado <b>Activa</b>, <b>Completada</b>, <b>Vencida</b> o <b>Cancelada</b>, el listado de ingresos (<b>Ver ingresos</b>), tiquete, peso asignado y la marca <b>Fuera de franja</b> si el ingreso ocurrió fuera de ella.</li>
+      <li><b>Entrega adicional:</b> el cliente la solicita desde <b>Mis servicios › Solicitar entrega</b>; lleva sus propios ítems y cantidades.</li>
+      <li><b>Entrega recurrente:</b> el cliente define días, hora, vigencia, vehículo, conductor e ítems por entrega; al aprobarse se crea una ruta fija recurrente. El cliente puede <b>Pausar</b>, <b>Reanudar</b> y <b>Terminar</b> una recurrente de inmediato (sin aprobación de la empresa); terminar cancela las entregas futuras y no se deshace.</li>
+      <li><b>Cambios:</b> el cliente pide cambiar fecha, hora, vehículo o conductor de un servicio programado, de una recurrente o de una franja. Se crea una <b>propuesta de reemplazo</b>; lo aprobado sigue vigente hasta que la empresa apruebe el reemplazo. Si lo rechaza, queda lo original. Un cambio sobre una franja pide fechas y horario nuevos y usa el mismo flujo de aprobación.</li>
+      <li><b>Reprogramaciones de la empresa:</b> el comercial puede reprogramar cualquier servicio desde <b>Vehículos y franjas</b> en el detalle (no requiere propuesta). Si el cliente pide cambio, queda marcado <b>Cambio en revisión</b>.</li>
+      <li>Las entregas adicionales y recurrentes solo se permiten con el contrato vigente del cliente y con ítems de la solicitud de referencia. Si la cartera está vencida, el portal bloquea la solicitud de entregas salvo que el cliente tenga el permiso especial de cartera vencida.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Notificaciones en tiempo real y bandeja <span class="path">/delivery-proposals</span></h3>
+    <p>El menú <b>Comercial › Notificaciones</b> abre la bandeja de propuestas de entrega del cliente. El elemento del menú muestra un <b>badge</b> con el número de propuestas pendientes, que se actualiza en tiempo real.</p>
+    <div class="tbl"><table>
+      <tr><th>Elemento</th><th>Qué muestra</th></tr>
+      <tr><td><b>Pestaña Bandeja</b></td><td>Propuestas en estado Pendiente, con contador en el menú lateral. Cada tarjeta se abre para revisar. La campana de la barra superior muestra el número de pendientes.</td></tr>
+      <tr><td><b>Pestaña Historial</b></td><td>Propuestas ya revisadas (Aprobada, Rechazada, Cancelada), con filtro por estado.</td></tr>
+      <tr><td><b>Filtros y búsqueda</b></td><td><b>Solo cambios</b>, Tipo (Entrega de solicitud, Entrega única, Entregas recurrentes), Estado en historial, búsqueda por cliente, folio de propuesta o folio de solicitud, orden (más recientes o más antiguas) y agrupación (Fecha o Sin agrupar).</td></tr>
+      <tr><td><b>Eventos en vivo (SSE)</b></td><td>Una conexión de eventos del servidor mantiene actualizada la bandeja sin recargar la página: cuando otro usuario crea, aprueba, rechaza o cancela una propuesta, el badge, la campana, la lista y el aviso fugaz se actualizan solos.</td></tr>
+      <tr><td><b>Aviso fugaz (toast)</b></td><td>Cuando llega una propuesta nueva y no es una ya vista en esta sesión, aparece «Llegó una notificación» con el folio y el cliente y la acción <b>Ver</b> que lleva a la bandeja. Solo se avisa una vez por propuesta y usuario.</td></tr>
+      <tr><td><b>Reconexión</b></td><td>Si se corta la conexión, el cliente reintenta con espera creciente (hasta 30 segundos) y al recuperar la señal vuelve a consultar la bandeja y el contador. Si la pestaña queda en segundo plano, el servidor sigue enviando y la interfaz se actualiza al volver.</td></tr>
+    </table></div>
+    <p>En el portal del cliente hay otra conexión SSE (<b>/api/customer-portal/notifications/stream</b>) que refresca su campana, sus servicios y sus entregas cuando la empresa aprueba o rechaza una programación o cuando el conductor registra una recolección. Si el navegador no mantiene la conexión, consulta las notificaciones al enfocar la ventana y cada cinco minutos como respaldo.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Con y sin Residuos o Báscula</h3>
+    <div class="tbl"><table>
+      <tr><th>Configuración</th><th>Efecto en programación</th></tr>
+      <tr><td><b>Con Báscula</b></td><td>Se exige configuración de ejes en la cotización para calcular viajes; la programación muestra la capacidad del vehículo por tipo o ejes y alerta si el faltante supera la capacidad elegida. El servicio no se completa al registrar la recolección: queda <b>Pendiente de ingreso</b> hasta el pesaje en planta.</td></tr>
+      <tr><td><b>Sin Báscula</b></td><td>El comercial ingresa la cantidad de viajes manualmente; el formulario de programación pide los datos del conductor a mano si el vehículo no tiene uno asignado y no calcula capacidad por báscula. Al registrar la recolección el servicio queda completado (<b>Ejecutado</b>).</td></tr>
+      <tr><td><b>Con Residuos</b></td><td>La programación de la empresa se llama <b>recogida</b>; la del cliente lleva a <b>planta</b> y las franjas se controlan en báscula; se muestran tratamiento y celda de disposición, generadores e informes de pesaje.</td></tr>
+      <tr><td><b>Sin Residuos</b></td><td>Se habla de productos y entregas; el destino de la carga se define con una dirección de entrega en la solicitud; no hay tratamiento, celda ni generadores; el informe de pesaje del portal no se ofrece (requiere Residuos).</td></tr>
+      <tr><td><b>Sin Recibo</b></td><td>No se habilitan propuestas de entrega del cliente ni franjas de ingreso; el cliente no ve <b>Entregas recurrentes</b> ni <b>Solicitar entrega</b> en su portal.</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section id="portal-cliente">
+  <div class="kicker">Portal de clientes</div>
+  <h2>Portal del cliente</h2>
+  <p>El portal es el espacio del cliente para crear solicitudes, responder cotizaciones, seguir sus servicios y descargar soportes. El acceso usa el rol global <b>client</b> y cada usuario solo ve los datos de sus clientes en las organizaciones a las que está vinculado. Se entra por la misma pantalla de inicio de sesión con correo o usuario y contraseña; un usuario con rol cliente es llevado automáticamente a <span class="path">/portal</span>.</p>
+
+  <div class="scr">
+    <h3>Registro e ingreso</h3>
+    <ul class="plain">
+      <li><b>Invitación:</b> la empresa crea o actualiza el cliente y usa <b>Invitar al portal</b> en Clientes; el cliente recibe un correo para crear su contraseña y entrar. Solo se invita con el correo de inicio de sesión del cliente.</li>
+      <li><b>Autorregistro:</b> desde <span class="path">/portal/registro</span> o el enlace de la organización <span class="path">/portal/registro/:slug</span>. Pide razón social o nombre, NIT o número de identificación, persona de contacto (opcional), correo electrónico, teléfono, dirección, contraseña y confirmación. Muestra los requisitos de contraseña y valida que el correo no exista y que el documento no esté ya registrado en la organización; si existe, pide solicitar la invitación al asesor comercial. Al crear la cuenta envía un correo de verificación y redirige a <b>Verificación de correo</b>; hasta verificar el correo no se puede iniciar sesión.</li>
+      <li><b>Ingreso:</b> con correo o usuario y contraseña, recuperación de contraseña y verificación en dos pasos si la cuenta la tiene activa (redirige a <b>Verificar 2FA</b>). Tras entrar, el portal muestra un menú lateral y un encabezado con la marca de la organización cuando el usuario pertenece a una sola.</li>
+    </ul>
+    <div class="tip"><svg><use href="#i-info"/></svg><div>Si el usuario pertenece a varias organizaciones, los selectores de organización aparecen en las pantallas que lo necesitan (servicios, flota, generadores, informes). Los datos de cada organización no se mezclan.</div></div>
+  </div>
+
+  <div class="scr">
+    <h3>Estructura del portal y menú</h3>
+    <div class="menu">
+      <div class="grp"><h4>PORTAL</h4><ul>
+        <li><b>Servicios</b> <span>· grupo desplegable:</span>
+          <ul>
+            <li><b>Mis servicios</b> <span>· servicios programados y realizados, entregas recurrentes y solicitudes de entrega</span></li>
+            <li><b>Mis flotas</b> <span>· vehículos y conductores propios</span></li>
+            <li><b>Mis generadores</b> <span>· solo con módulo Residuos; empresas o personas que generan los residuos</span></li>
+            <li><b>Mis solicitudes</b> <span>· solicitudes, línea de tiempo, cotizaciones y contrato</span></li>
+          </ul>
+        </li>
+        <li><b>Certificados</b> <span>· en preparación</span></li>
+        <li><b>Informes</b> <span>· solo con módulo Residuos; informe de pesajes</span></li>
+      </ul></div>
+    </div>
+    <p>El encabezado tiene un botón de menú, el rastro <b>Portal de clientes / …</b>, botón de ayuda (visible si la organización usa Residuos) y la <b>campana de notificaciones</b> con su contador de no leídas. En la parte inferior del menú está el usuario con acceso a seguridad y cierre de sesión. La aplicación es instalable (PWA) y muestra avisos y caché cuando no hay conexión: las rutas de portal son navegables con datos guardados y las acciones que no se pueden enviar se deshabilitan.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Mis solicitudes <span class="path">/portal</span></h3>
+    <ul class="plain">
+      <li><b>Encabezado:</b> título <b>Mis solicitudes</b>, resumen de cantidad y estado, y botón <b>Nueva solicitud</b>. Si hay cotizaciones esperando respuesta, aparece una tarjeta destacada <b>Tu cotización está lista</b> (o «Tienes N cotizaciones listas») con folio, valor total con IVA y botón <b>Revisar</b>.</li>
+      <li><b>Tabla:</b> Acciones (Ver documentos y Ver detalle), Folio con fecha de radicación, Estado (insignia con el nombre para cliente de la etapa y <b>Atrasada</b> si aplica), Documento (tipo y número), RUT, Tipo de recurso (Público, Privado o Mixto) y Autorizaciones (Datos y Crédito).</li>
+      <li><b>Controles:</b> búsqueda por folio, documento, RUT o ítem; filtro por estado; tamaños de página 10, 25 y 50; paginación. El botón <b>Ver documentos</b> de la fila abre el diálogo con los documentos subidos y generados.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Nueva solicitud <span class="path">/portal/solicitudes/nueva</span></h3>
+    <ol class="steps">
+      <li><span><b>Empresa:</b> si el usuario tiene varias organizaciones elige la empresa en una lista; con una sola pasa directo.</span></li>
+      <li><span><b>Solicitante:</b> se precargan tipo de documento <b>NIT</b> (se puede cambiar), número de documento, nombre, correo y teléfono del cliente, y el cliente puede editarlos. Se ocultan los avisos internos de precheck. Completa RUT si el tipo es NIT, representante legal y, con Residuos, empresa de servicios públicos, NUAP, tipo de recurso y generadores.</span></li>
+      <li><span><b>Documentos:</b> si el cliente no está verificado, se piden los documentos obligatorios del catálogo; se pueden adjuntar soportes opcionales. PDF, JPG o PNG de hasta 10 MB.</span></li>
+      <li><span><b>Detalle:</b> agrega productos o residuos con cantidad y unidad (sin ver precios), elige si requiere transporte y completa la recogida o los vehículos de su flota; con la empresa sin Residuos se pide también el lugar de entrega.</span></li>
+      <li><span><b>Autorizaciones:</b> condición de pago, autorización del estudio de crédito y política de datos; al enviar ve <b>Solicitud registrada</b> con su folio y el botón <b>Ver mis solicitudes</b>.</span></li>
+    </ol>
+    <p>La solicitud queda ligada a la cuenta del cliente y a la organización elegida. El borrador de documentos pertenece al usuario y al cliente, de modo que nadie más puede usar el mismo borrador.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Detalle de la solicitud <span class="path">/portal/:id</span></h3>
+    <p>El encabezado muestra el folio, la insignia de estado con el nombre que ve el cliente (el configurado para la etapa o el genérico por categoría), <b>Atrasada</b> si corresponde, y un resumen de ítems y fecha. La tarjeta de estado describe qué está pasando y la <b>línea de tiempo</b> recorre las etapas visibles para el cliente:</p>
+    <div class="states" role="table">
+      <div class="row head" role="row"><span>Paso</span><span>Qué representa</span><span>Cuándo se marca</span></div>
+      <div class="row"><span><b>Recibida</b></span><span>La solicitud se registró.</span><span>Siempre.</span></div>
+      <div class="row"><span><b>Cotizada</b></span><span>Se envió la cotización.</span><span>Cuando hay documento de cotización, respuesta o etapa cotizada.</span></div>
+      <div class="row"><span><b>Aceptada</b></span><span>El cliente aceptó.</span><span>Cuando hay fecha de respuesta o la etapa ya está en ejecución o cerrada.</span></div>
+      <div class="row"><span><b>Programada</b></span><span>Hay vehículos o franja asignados.</span><span>Cuando existe programación y no queda pendiente de programar.</span></div>
+      <div class="row"><span><b>En camino / En planta / Ingresos</b></span><span>El vehículo va en ruta, llegó o entró a planta.</span><span>Según marcas de los servicios o de los ingresos a franja.</span></div>
+      <div class="row"><span><b>Recolectada / Pesada / Completada</b></span><span>Recolección registrada, pesaje y cierre.</span><span>Según evidencias y pesaje finalizado.</span></div>
+    </div>
+    <h4>Valor y respuesta de la cotización</h4>
+    <ul class="plain">
+      <li>Si hay valor cotizado, la tarjeta superior muestra <b>Valor cotizado</b> o <b>Valor cotizado (IVA incluido)</b>, la forma de pago (crédito o anticipado) y el botón <b>Detalle de la cotización</b>. El detalle lista subtotal por ítem, transporte, ajuste comercial, IVA y total, y los motivos de rechazo si hubo.</li>
+      <li>En estado <b>Cotizada</b> sin respuesta se ven <b>Aceptar cotización</b> y <b>Rechazar</b>. Aceptar queda deshabilitado, con un aviso, si faltan documentos obligatorios para autorizar o si falló su carga. Rechazar pide el <b>Motivo del rechazo</b> y confirma; no exige documentos.</li>
+      <li>La sección <b>Documentos para autorizar</b> lista documentos obligatorios y opcionales con su estado (cargado o pendiente), descarga de la plantilla si la tiene, <b>Cargar</b> o <b>Reemplazar</b> y ver archivo. El contrato aparece con su propio bloque para descargar, firmar y cargar. También hay <b>Documentos adicionales (opcional)</b>.</li>
+      <li>Si la solicitud no requiere transporte, al pulsar <b>Aceptar cotización</b> se abre <b>Aceptar cotización y solicitar entrega</b>: por cada vehículo se indican <b>Desde</b>, <b>Hasta</b>, <b>Hora inicio</b>, <b>Hora fin</b>, <b>Vehículo</b>, <b>Conductor</b> (con acceso a <b>Nuevo</b> para crear un conductor) y los ítems que lleva; se pueden agregar vehículos hasta el máximo permitido. Las fechas deben estar dentro de la vigencia del contrato y desde hoy. Al confirmar se envía la propuesta de entrega. Si la solicitud sí requiere transporte, solo pide confirmación con el valor y el aviso de que la respuesta no se puede cambiar.</li>
+    </ul>
+    <h4>Resto del detalle</h4>
+    <ul class="plain">
+      <li><b>Nota de la cotización</b> (observaciones del comercial), <b>ítems</b> con cantidad y unidad, <b>recogida o entrega</b> con franjas de ingreso y <b>Ver ingresos</b>, observaciones de la solicitud, <b>avance en kg</b> con avisos de cierre o faltante, detalles de los servicios programados y sus evidencias, <b>documentos</b> y <b>documentos de la organización</b> (descargables).</li>
+      <li><b>Franjas de ingreso:</b> tarjeta <b>Franjas de ingreso</b> con placa, conductor, rango de fechas y horas, ingresos y kilogramos entregados frente a solicitados, estado y <b>Solicitar cambio</b> cuando la franja está activa y sin cambio en revisión. Con <b>Agregar vehículo</b> se propone otra franja para el mismo vehículo.</li>
+      <li><b>Solicitante:</b> bloque plegable <b>Ver datos</b> con nombre, documento, correo, teléfono, representante legal, cédula y generadores.</li>
+    </ul>
+    <div class="tip"><svg><use href="#i-info"/></svg><div>Si la solicitud está <b>Atrasada</b>, la tarjeta de estado lo dice primero. Si la solicitud está programada pero aún no tiene fecha, la tarjeta indica que el equipo está programando el servicio. Si terminó una franja y faltan kilogramos, invita a <b>programar una nueva franja</b> para entregar lo que falta.</div></div>
+  </div>
+
+  <div class="scr">
+    <h3>Mis servicios <span class="path">/portal/servicios</span></h3>
+    <p>Muestra los servicios de las solicitudes y rutas fijas. En el encabezado hay selector de organización si aplica, botones <b>Entregas recurrentes</b> y <b>Solicitar entrega</b> (solo con los módulos Portal de clientes y Recibo activos, flota registrada y conexión) y tres pestañas: <b>Servicios</b>, <b>Entregas recurrentes</b> y <b>Solicitudes de entrega</b> (con contador de «en revisión» si hay propuestas pendientes).</p>
+    <div class="tbl"><table>
+      <tr><th>Pestaña</th><th>Contenido y acciones</th></tr>
+      <tr><td><b>Servicios</b></td><td>Tabla con acciones por fila (Ver detalle, Ver solicitud si viene de solicitud, y <b>Solicitar cambio</b> o <b>Cambio en revisión</b> en entregas del cliente no recurrentes que estén Programadas o Confirmadas), número de servicio, estado (con <b>Atrasado</b> o <b>Entrega pendiente</b> y <b>Cambio en revisión</b>), fecha programada, origen (solicitud, entrega recurrente, entrega única o ruta fija) y ítems. Búsqueda y filtros por estado (Todos, Activos, Atrasados y estados del servicio) con contadores, tamaños de página 10, 25 y 50.</td></tr>
+      <tr><td><b>Entregas recurrentes</b></td><td>Tabla por solicitud de referencia, días y hora, vigencia, vehículo y conductor, y estado (Activa, Pausada, Terminada). Acciones: <b>Solicitar cambio</b> (propuesta de reemplazo; deshabilitada si ya hay un cambio en revisión), <b>Pausar</b> o <b>Reanudar</b> según el estado, y <b>Terminar</b> con confirmación. Pausar, reanudar y terminar se aplican de inmediato.</td></tr>
+      <tr><td><b>Solicitudes de entrega</b></td><td>Historial de propuestas del cliente con folio, tipo y marca <b>Cambio</b>, fecha y hora, vehículo y conductor, y estado (Pendiente, Aprobada, Aprobada con cambios, Rechazada, Cancelada). Si hay ajustes muestra «Solicitado → aprobado» y los motivos de rechazo o cancelación. Las pendientes tienen la acción <b>Cancelar solicitud</b> con motivo opcional.</td></tr>
+    </table></div>
+    <p>Al abrir <b>Solicitar entrega</b>, <b>Entregas recurrentes</b> o <b>Agregar vehículo</b>, primero se consulta la cartera del cliente; si está bloqueada, el diálogo muestra el aviso y no permite continuar. <b>Solicitar entrega</b> pide un vehículo de la flota, fecha, hora, ítems y cantidades; <b>Solicitar entregas recurrentes</b> pide días de la semana, hora, vigencia, vehículo, conductor e ítems por entrega. Al enviar se muestra «Enviamos tu entrega a la organización para aprobación» y queda en <b>Solicitudes de entrega</b> como Pendiente.</p>
+    <p><b>Detalle del servicio</b> (<span class="path">/portal/servicios/:serviceId</span>): estado, fecha y origen; riel de pasos <b>Programado, Confirmado, En ruta, En sitio, Recolectado o Recogido, Pesado en planta o Pesado, Completado</b>; ítems programados; recogida o entrega; sección de pesaje con tiquete si existe; evidencias de la recolección con fotos; enlace <b>Ver solicitud</b> cuando corresponde.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Mis flotas <span class="path">/portal/flota</span></h3>
+    <p>Registra los vehículos y conductores con los que el cliente lleva carga a planta. Pestañas <b>Vehículos</b> y <b>Conductores</b>, con búsqueda y botones <b>Agregar vehículo</b> y <b>Agregar conductor</b>.</p>
+    <ul class="plain">
+      <li><b>Vehículo:</b> placa (obligatoria), nombre, tipo de vehículo, configuración de ejes (si el módulo Báscula está activo y hay tipo), código RUNT y tara cuando aplica. Acciones <b>Editar</b>, <b>Desactivar</b> o <b>Activar</b>.</li>
+      <li><b>Conductor:</b> nombre, tipo de documento, número de documento y teléfono. Acciones <b>Editar</b>, <b>Desactivar</b> o <b>Activar</b>.</li>
+      <li>Solo los vehículos y conductores <b>activos</b> se ofrecen al proponer entregas o cambios. Los que están desactivados conservan su historial.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Mis generadores <span class="path">/portal/generadores</span></h3>
+    <p>Disponible con el módulo <b>Residuos</b>. Lista las empresas o personas que generan los residuos del cliente, con nombre, documento y estado. Acciones por fila: <b>Editar</b>, <b>Activar/Desactivar</b> y <b>Quitar de la lista</b> (con confirmación) cuando no es el propio cliente. El botón de agregar abre el formulario de generador. Los generadores activos se pueden elegir al crear una solicitud en el paso Solicitante.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Notificaciones del portal</h3>
+    <ul class="plain">
+      <li>La <b>campana</b> del encabezado muestra un contador de notificaciones sin leer (una insignia con el número; «99+» si pasa de 99). Al abrirla se listan las últimas 30 con título, texto y fecha; las no leídas se distinguen con punto y fondo.</li>
+      <li>Al hacer clic en una notificación se marca como leída y lleva al detalle de la solicitud o del servicio correspondiente. El botón <b>Marcar todas como leídas</b> limpia el contador.</li>
+      <li>Se generan notificaciones cuando el conductor registra una recolección (título «Recolección realizada», con número de servicio y fecha) y cuando la empresa aprueba o rechaza una programación de entrega. La recolección de una solicitud también envía correo con el reporte; la de una ruta fija solo genera campana.</li>
+      <li>La campana se actualiza en tiempo real por la conexión SSE del portal y se resincroniza al enfocar la ventana o cada cinco minutos si la conexión no está disponible.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Informes de pesajes <span class="path">/portal/informes</span></h3>
+    <p>Disponible con módulo <b>Residuos</b> y <b>Portal de clientes</b>. Muestra el <b>Informe de pesajes</b> de los ingresos a planta del cliente.</p>
+    <ul class="plain">
+      <li><b>Filtros:</b> organización si hay varias, período (por omisión los últimos 30 días), producto o residuo, generador, vehículo (placa) y número de tiquete; <b>Limpiar</b> restablece los filtros. Los filtros se aplican sobre los datos del período consultado.</li>
+      <li><b>Totales:</b> tickets, cantidad solicitada, peso neto recibido y diferencia. La tabla lista por tiquete: número, ingreso, salida, cliente, vehículo o placa, tipo de ingreso, conductor, producto o residuo, tratamiento, solicitado, peso lleno, peso vacío, neto recibido, diferencia, observaciones y estado. Cada fila abre el detalle del pesaje. Si el vehículo trajo carga de varios clientes, el neto del tiquete se reparte en proporción a lo declarado por cada uno.</li>
+      <li><b>Detalle del pesaje</b> (<span class="path">/portal/pesajes/:tripId</span>): tiquete con número, estado y botón <b>Descargar tiquete</b> (PDF de entrada o de salida según el estado), aviso de viaje compartido si aplica, datos de placa, tipo de ingreso, tipo de vehículo, conductor, fechas y pesos (peso 1, peso 2 o tara, peso neto y método de cálculo). Por cada servicio: producto, generador, origen, tratamiento, destino, manifiesto, enlace a la solicitud y <b>evidencias de la recolección</b> con fotos. Si el usuario entra con una cuenta que no corresponde al cliente, ve un aviso de no encontrado.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Certificados, permisos y alcance</h3>
+    <ul class="plain">
+      <li><b>Certificados</b> (<span class="path">/portal/certificados</span>) está en preparación: muestra «Pronto podrás descargar los certificados de tus servicios desde aquí».</li>
+      <li>El portal solo atiende al rol <b>client</b>; cualquier otro rol es redirigido a su propia pantalla. Las APIs del portal validan la cuenta del usuario, la organización y que la solicitud, servicio, pesaje o foto pertenezcan a un cliente de ese usuario; si no, responden 404.</li>
+      <li>Las secciones de solicitudes requieren <b>Portal de clientes</b> y <b>Solicitudes</b>; las de entrega requieren además <b>Recibo</b>; generadores e informes requieren <b>Residuos</b>; la flota requiere <b>Portal de clientes</b>. El menú se adapta a los módulos activos.</li>
+      <li>El cliente no tiene permisos de staff: no ve costos internos distintos de los que la empresa publica en la cotización, no cambia el estado interno ni aprueba sus propias entregas (solo propone y responde cotizaciones).</li>
+    </ul>
+  </div>
+</section>
+
+<section id="portal-conductor">
+  <div class="kicker">Portal de conductores</div>
+  <h2>Portal del conductor y app móvil</h2>
+  <p>El conductor entra desde el navegador del celular o desde la app instalada (<b>Portal de conductores</b>) con el rol global <b>driver</b>. La empresa le crea el acceso desde <b>Logística › Conductores</b> con <b>Acceso a la app</b>; el conductor inicia sesión en la misma pantalla de ingreso y, si su rol es conductor, se abre su portal. Está pensado para usarse con una mano y con mala señal: los datos quedan guardados en el dispositivo y las acciones hechas sin conexión se envían al recuperar la señal.</p>
+
+  <div class="scr">
+    <h3>Estructura del portal</h3>
+    <div class="menu">
+      <div class="grp"><h4>CONDUCTOR</h4><ul>
+        <li><b>Hoy</b> <span>· servicios del día, próximo y siguientes, completados y aviso de disposición</span></li>
+        <li><b>Mis rutas</b> <span>· rutas fijas asignadas y servicios puntuales</span></li>
+        <li><b>Mi vehículo</b> <span>· vehículo asignado, salida del día y documentos</span></li>
+        <li><b>Perfil</b> <span>· grupo desplegable:</span>
+          <ul>
+            <li><b>Mi perfil</b> <span>· datos, KPIs del día y accesos rápidos</span></li>
+            <li><b>Historial</b> <span>· servicios atendidos</span></li>
+            <li><b>Notificaciones</b> <span>· avisos enviados por correo</span></li>
+            <li><b>Soporte</b> <span>· contactos de la coordinación</span></li>
+          </ul>
+        </li>
+      </ul></div>
+    </div>
+    <p>El encabezado muestra la marca de la organización, el rastro <b>Portal de conductores / …</b> y, cuando la empresa usa Residuos, el botón de ayuda. Debajo del encabezado se muestran el aviso de conexión, el aviso de <b>acciones sin sincronizar</b> si existe y la invitación a instalar la app. En la parte inferior del menú lateral está el perfil del conductor con acceso a seguridad y cierre de sesión.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Hoy <span class="path">/conductor/hoy</span></h3>
+    <ul class="plain">
+      <li><b>Encabezado:</b> «Servicios de hoy» con el resumen «X de Y completados». La primera vez del día muestra el aviso fugaz <b>Programación de hoy recibida</b> con la cantidad de servicios asignados.</li>
+      <li><b>Aviso de disposición</b> (con Báscula): si hay un viaje en curso hacia planta, llegó a planta o se finalizó, aparece arriba de la lista. Ver más abajo.</li>
+      <li><b>Próximo servicio:</b> tarjeta destacada con el servicio más inmediato, con línea de tiempo. <b>Siguientes:</b> los demás servicios pendientes. <b>Completados:</b> los ya terminados. Si no hay servicios: «No hay servicios programados para tu vehículo hoy».</li>
+      <li><b>Cada tarjeta</b> muestra cliente o etiqueta, número de servicio, origen (<b>Ruta fija</b>, <b>Puntual</b> o <b>Solicitud</b>), <b>Atrasado</b> si la fecha ya pasó sin completarse, estado, dirección de recoger o entregar, ventana horaria, distancia aproximada desde la ubicación actual si el navegador la entrega y la hora de completado cuando aplica. Clic abre el detalle del servicio.</li>
+    </ul>
+    <div class="tbl"><table>
+      <tr><th>Estado del servicio</th><th>Qué significa</th><th>Qué sigue</th></tr>
+      <tr><td><b>Programado</b></td><td>Asignado, sin confirmar por la tripulación.</td><td>Confirmar tripulación.</td></tr>
+      <tr><td><b>Confirmado</b></td><td>La tripulación confirmó; falta salir.</td><td>Salida del vehículo y luego iniciar ruta.</td></tr>
+      <tr><td><b>En ruta</b></td><td>El vehículo salió y va al cliente.</td><td>Marcar llegada al cliente.</td></tr>
+      <tr><td><b>Recolectando</b> (o <b>En servicio</b>)</td><td>El conductor está en el cliente.</td><td>Registrar la recolección o el servicio.</td></tr>
+      <tr><td><b>Pendiente de ingreso</b></td><td>Recolección registrada; con Báscula falta el ingreso a planta.</td><td>Báscula. Sin Báscula no existe: el servicio queda <b>Ejecutado</b>.</td></tr>
+      <tr><td><b>Ejecutado</b></td><td>Servicio completado.</td><td>Sin más acciones; no admite cambios.</td></tr>
+      <tr><td><b>Cancelado</b></td><td>El servicio se canceló.</td><td>Sin acciones.</td></tr>
+    </table></div>
+
+    <h4>Aviso de disposición final (solo con Báscula)</h4>
+    <div class="states" role="table">
+      <div class="row head" role="row"><span>Situación</span><span>Qué muestra la tarjeta</span><span>Acciones</span></div>
+      <div class="row"><span><b>Ir al sitio (GO_TO_DISPOSAL)</b></span><span>«Dirígete a {sitio}» o «Dirígete al sitio de disposición final»; indica presentar el vehículo en la báscula de entrada y cuántos servicios esperan ingreso. Lista de sitios con dirección y horario.</span><span>Ninguna aquí: el ingreso lo registra la báscula.</span></div>
+      <div class="row"><span><b>En planta (EN_PLANTA)</b></span><span>«Dirígete a la celda {nombre}» (o «Descarga en N celdas» / «En planta: {sitio}»), placa, viaje y estado del viaje; lista de celdas con nombre, dirección, horario, residuos y mapa de las celdas que tengan coordenadas.</span><span>Si el viaje exige confirmar descarga: <b>Confirmar descarga en celda</b> (o <b>Confirmar descarga (opcional)</b>) con confirmación «¿Confirmas la descarga?». Después indica si debe pasar por la báscula de salida o si el vehículo no lleva pesaje de salida.</span></div>
+      <div class="row"><span><b>Finalizado (FINALIZADO)</b></span><span>«Descarga finalizada en {sitio}»; indica la hora de salida o el pesaje y que los servicios de hoy quedaron completados.</span><span>Sin acciones.</span></div>
+    </div>
+  </div>
+
+  <div class="scr">
+    <h3>Detalle del servicio <span class="path">/conductor/servicios/:id</span></h3>
+    <ul class="plain">
+      <li><b>Encabezado:</b> enlace <b>Hoy</b>, nombre del cliente, número de servicio, fecha, hora y tipo (Ruta fija o Servicio puntual), <b>Atrasado</b> y estado.</li>
+      <li><b>Origen:</b> tarjeta «Recoger en» o «Entregar en» con cliente y dirección (o «Sin ubicación cargada», «Ver punto en el mapa»). <b>Destino:</b> tarjetas por cada sitio de disposición final (con Báscula) o la dirección de entrega; si no hay destino, avisa que no hay un destino asignado y pide consultar a coordinación. Mapa con origen y destinos si hay coordenadas.</li>
+      <li><b>Línea de tiempo:</b> Programado → Confirmado por tripulación → En ruta → Recolectando/En servicio → Pendiente de ingreso (con Báscula) → Completado; en el paso de recolección muestra las fotos, el documento, los ítems y cantidades, quién recibió, su documento y la firma.</li>
+      <li><b>Avisos:</b> servicio finalizado (ya no admite cambios); pendiente de ingreso a báscula; para ruta fija programada, que la tripulación se confirma al iniciar la ruta desde <b>Mis rutas</b>, con botón <b>Ir a la ruta</b>; si falta salida del vehículo, <b>Confirma la salida del vehículo antes de iniciar ruta</b> con botón <b>Ir a Mi vehículo</b>.</li>
+    </ul>
+    <div class="tbl"><table>
+      <tr><th>Botón principal según el estado</th><th>Efecto</th></tr>
+      <tr><td><b>Confirmar tripulación</b> (Programado)</td><td>Pasa a Confirmado. Solo para servicios puntuales o de solicitud; en ruta fija el paso se hace al iniciar la ruta.</td></tr>
+      <tr><td><b>Iniciar ruta</b> (Confirmado, con salida de vehículo registrada)</td><td>Pasa a En ruta y registra la hora.</td></tr>
+      <tr><td><b>Marcar llegada al cliente</b> (En ruta)</td><td>Pasa a Recolectando o En servicio y registra la llegada.</td></tr>
+      <tr><td><b>Iniciar recolección</b> o <b>Iniciar servicio</b> (Recolectando)</td><td>Abre el <b>Registro de recolección</b> o <b>Registro de servicio</b>.</td></tr>
+      <tr><td><b>Pendiente de ingreso a báscula</b> (Pendiente de ingreso)</td><td>Deshabilitado; indica que el pesaje lo completa la báscula.</td></tr>
+      <tr><td><b>Servicio completado ✓</b> (Ejecutado)</td><td>Deshabilitado.</td></tr>
+    </table></div>
+    <div class="tip"><svg><use href="#i-info"/></svg><div>Cada acción se puede hacer sin conexión: el botón queda deshabilitado mientras se envía y el servicio se actualiza en pantalla de inmediato. Si queda en cola, aparece el aviso «Sin conexión. Quedó guardado en el dispositivo y se enviará al recuperar la señal».</div></div>
+  </div>
+
+  <div class="scr">
+    <h3>Registro de recolección o de servicio</h3>
+    <p>El diálogo <b>Registro de recolección</b> (o <b>Registro de servicio</b>) se adapta a lo configurado en <b>Administración › Ajustes de la empresa › App del conductor</b>. Al confirmar, el servicio pasa a <b>Pendiente de ingreso</b> si la empresa tiene Báscula o directamente a <b>Ejecutado</b> si no la tiene.</p>
+    <div class="tbl"><table>
+      <tr><th>Sección</th><th>Opciones de configuración y comportamiento</th></tr>
+      <tr><td><b>Residuo o producto, cantidad y unidad</b></td><td>Puede estar <b>Oculto</b>, <b>Opcional</b> o <b>Obligatorio</b>. Se parte de los residuos de la solicitud o de una fila vacía si es obligatorio; se pueden agregar o quitar filas. Cada fila exige tipo, cantidad mayor que cero y unidad de medida. Si no hay unidades configuradas o no se pudieron cargar, lo avisa y no deja confirmar. La unidad se completa sola cuando la empresa tiene una sola.</td></tr>
+      <tr><td><b>Documento</b></td><td>Texto configurable con nombre propio; por omisión <b>Documento de soporte</b> (en empresas con el comportamiento anterior, <b>Número de manifiesto</b>). Puede estar <b>Oculto</b>, <b>Opcional</b> o <b>Obligatorio</b>; máximo 100 caracteres. El nombre del campo cambia según la configuración (manifiesto, remesa, etc.).</td></tr>
+      <tr><td><b>Evidencias (fotos)</b></td><td>Mínimo configurable entre 0 y 5 fotos (por omisión 1). Se pueden adjuntar desde la cámara o la galería hasta 5 imágenes JPG, PNG o WebP de hasta 10 MB cada una; se ven miniaturas y se pueden quitar. Las fotos se comprimen antes de enviar.</td></tr>
+      <tr><td><b>Recibido por (prueba de entrega)</b></td><td>Sección activa o no, con tres campos: <b>Nombre de quien recibe</b> (opcional u obligatorio), <b>Documento de quien recibe</b> (oculto, opcional u obligatorio) y <b>Firma de quien recibe</b> (oculta, opcional u obligatoria). La firma se dibuja con el dedo o el ratón en el recuadro, se guarda como imagen PNG y tiene botón <b>Limpiar</b> y estado «Firma capturada» o «Sin firma».</td></tr>
+      <tr><td><b>Confirmación</b></td><td>El botón <b>Confirmar recolección</b> (o <b>Confirmar servicio</b>) se habilita solo cuando se cumplen todas las condiciones configuradas. Mientras prepara las evidencias muestra «Preparando evidencias…»; si falla, muestra el error sin cerrar el diálogo.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="scr">
+    <h3>Mis rutas <span class="path">/conductor/rutas</span></h3>
+    <ul class="plain">
+      <li><b>Rutas fijas:</b> tarjetas con nombre, días de la semana, zona, placa del vehículo y número de paradas. Insignias <b>Hoy</b> si corre hoy, <b>Iniciada</b> si ya salió y <b>Reprogramada</b> si hoy se cambió. Clic abre el detalle de la ruta.</li>
+      <li><b>Servicios puntuales:</b> debajo de las rutas se listan los servicios fuera de ruta fija que el conductor tiene programados, con fecha.</li>
+      <li><b>Detalle de ruta</b> (<span class="path">/conductor/rutas/:id</span>): nombre, días, zona y placa; si sale hoy y no se ha iniciado, tarjeta <b>Esta ruta sale hoy</b> con botón <b>Iniciar ruta</b>; si ya salió, tarjeta <b>Ruta iniciada a las HH:mm</b> (con aviso si no se pudo guardar la ubicación de salida). Con Báscula muestra el <b>Destino final de la ruta</b>; mapa con las paradas; lista numerada de paradas con cliente, dirección (o «Sin ubicación», «Ubicación estimada» o «Ubicación registrada»), marca de exclusión <b>Reprogramada</b> (con la fecha nueva) o <b>Sin servicio hoy</b>, y el estado del servicio de hoy.</li>
+      <li><b>Iniciar ruta fija:</b> el diálogo muestra la <b>Tripulación asignada</b> (o avisa que no hay tripulación registrada), exige marcar <b>Confirmo la tripulación asignada</b> y completar la <b>Revisión antes de salir</b> con la lista configurada de la empresa. Si la salida del vehículo ya se registró en <b>Mi vehículo</b>, la revisión aparece hecha y bloqueada con su hora. El botón <b>Iniciar ruta fija</b> registra la ubicación si está disponible (si no, la ruta inicia igual) y pasa los servicios de hoy de la ruta a Confirmado con la salida del vehículo marcada.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Mi vehículo <span class="path">/conductor/vehiculo</span></h3>
+    <ul class="plain">
+      <li><b>Vehículo asignado:</b> placa, nombre, estado de documentos y contadores por estado: <b>Vigentes</b>, <b>Por vencer</b>, <b>Vencidos</b> y <b>Sin cargar</b>. Si no tiene vehículo, avisa «No tienes un vehículo asignado. Consulta con tu coordinación».</li>
+      <li><b>Salida de hoy:</b> por cada vehículo asignado con servicios hoy. Si no hay salida, muestra la <b>Revisión antes de salir</b> configurada (por omisión: Documentos al día, Mantenimiento verificado, Combustible completo y Kit de seguridad revisado) y el botón <b>Confirmar y salir a ruta</b>, habilitado solo con todos los puntos marcados. Registra la hora y la ubicación y muestra el aviso «Salida del vehículo registrada»; si no hay servicios hoy, explica que la salida se registra el día con servicios.</li>
+      <li>Si la salida ya se registró, muestra «Salida registrada a las HH:mm» y la revisión en solo lectura. La salida también la puede registrar el inicio de ruta fija.</li>
+      <li><b>Documentos:</b> lista de documentos del vehículo por tipo (por ejemplo SOAT, revisión técnico-mecánica y póliza ambiental cuando la empresa usa Residuos), con su estado, descarga del archivo cargado y opción de cargar o reemplazar. Los documentos son <b>informativos</b>: no bloquean servicios ni rutas.</li>
+    </ul>
+  </div>
+
+  <div class="scr">
+    <h3>Perfil y accesos rápidos</h3>
+    <div class="tbl"><table>
+      <tr><th>Pantalla</th><th>Contenido</th></tr>
+      <tr><td><b>Mi perfil</b> <span class="path">/conductor/perfil</span></td><td>Tarjeta con iniciales, nombre, rol, zona o ruta asignada (o «Sin zona asignada»), correo, teléfono y organización. Panel <b>Tu día</b> con la fecha: servicios asignados (y por completar), cumplimiento en porcentaje (con barra de progreso y «a tiempo»), completados de asignados, kilómetros recorridos estimados entre paradas y hora de actualización. <b>Accesos rápidos</b> a Notificaciones, Historial de servicios y Soporte.</td></tr>
+      <tr><td><b>Historial</b> <span class="path">/conductor/historial</span></td><td>Lista paginada de servicios atendidos, agrupada por día («Hoy», «Ayer» o fecha). Cada fila muestra el resultado: Completado, Parcial, No realizado, Cancelado, En curso o Pendiente. Selector de tamaño de página y paginación anterior/siguiente.</td></tr>
+      <tr><td><b>Notificaciones</b> <span class="path">/conductor/notificaciones</span></td><td>Bandeja de avisos enviados por correo, agrupada por día, con asunto, hora y tipo (Asignación, Urgente, Recordatorio o Aviso). Si el correo no se pudo entregar lo indica con «No se pudo entregar el correo». Los avisos urgentes se resaltan.</td></tr>
+      <tr><td><b>Soporte</b> <span class="path">/conductor/soporte</span></td><td>Lista de contactos de la coordinación de la organización con nombre, correo y botón para enviar correo. Si no hay contactos configurados, pide comunicarse con el supervisor.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="scr">
+    <h3>Funcionamiento sin conexión y acciones pendientes</h3>
+    <ol class="steps">
+      <li><span><b>Instalación y caché.</b> La app se puede instalar en el celular. Las consultas del portal (servicios de hoy, rutas, detalle, perfil, vehículo, evidencias y catálogos) se conservan en el dispositivo; si no hay conexión se muestran los últimos datos descargados y el aviso de sin conexión.</span></li>
+      <li><span><b>Acciones en cola.</b> Avanzar el estado del servicio, confirmar tripulación, iniciar ruta, registrar la recolección, confirmar la salida del vehículo y confirmar la descarga en planta se pueden ejecutar sin internet. La pantalla se actualiza de inmediato (actualización optimista) y la acción queda encolada en el dispositivo; al volver la señal se envía sola. El aviso explica «Sin conexión. Quedó guardado en el dispositivo y se enviará al recuperar la señal».</span></li>
+      <li><span><b>Reintentos e idempotencia.</b> Si el servidor responde que la acción ya se había aplicado, el reintento no duplica el resultado. Los errores de red o de sesión se reintentan; si el servidor rechaza la acción por un motivo funcional (por ejemplo, el servicio ya cambió de estado), la acción pasa a la lista de fallidas.</span></li>
+      <li><span><b>Acciones sin sincronizar.</b> Si hay acciones rechazadas, debajo del encabezado aparece el aviso «1 acción no se pudo sincronizar» o «N acciones no se pudieron sincronizar» con botón <b>Revisar</b>. El diálogo <b>Acciones sin sincronizar</b> lista cada una con su título, hora en que se hizo, resumen (documento, quién recibe, productos, evidencias, firma), el mensaje de error y dos acciones: <b>Reintentar</b> (solo con conexión; la quita de la lista y la vuelve a enviar) y <b>Descartar</b> (pide confirmación «Sí, descartar»). Las acciones quedan en el dispositivo hasta reintentarlas o descartarlas.</span></li>
+      <li><span><b>Sin datos en caché.</b> Si se abre una pantalla que no se había descargado y no hay conexión, la aplicación lleva a la pantalla de sin conexión con opción de reintentar.</span></li>
+    </ol>
+    <details class="faq">
+      <summary>El botón «Iniciar ruta» no aparece en un servicio puntual</summary>
+      <p>El servicio debe estar en estado Confirmado y tener registrada la salida del vehículo. Primero confirme la tripulación si está Programado; luego vaya a <b>Mi vehículo</b>, complete la revisión y pulse <b>Confirmar y salir a ruta</b>. En una ruta fija, la tripulación y la revisión se confirman juntas en <b>Mis rutas › Iniciar ruta fija</b>.</p>
+    </details>
+    <details class="faq">
+      <summary>El conductor no ve el documento como «Número de manifiesto»</summary>
+      <p>El nombre del documento y los campos de la recolección se configuran por organización en <b>Administración › Ajustes de la empresa › App del conductor</b>. Si la empresa no ha cambiado la configuración, se aplican los valores genéricos: documento de soporte opcional, ítems opcionales, mínimo una foto y prueba de entrega con nombre obligatorio.</p>
+    </details>
+    <details class="faq">
+      <summary>¿Por qué un servicio queda «Pendiente de ingreso»?</summary>
+      <p>Porque la empresa tiene el módulo <b>Báscula</b> activo: al confirmar la recolección la carga todavía debe pesarse en planta. El servicio se completa cuando la báscula registra el pesaje. Si la empresa no usa Báscula, el servicio pasa directamente a <b>Ejecutado</b>.</p>
+    </details>
+  </div>
+</section>

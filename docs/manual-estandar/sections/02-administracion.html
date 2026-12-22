@@ -1,0 +1,764 @@
+<section id="admin-miembros">
+  <div class="kicker">Administración · Personas</div>
+  <h2>Miembros: invitar, asignar rol y retirar acceso</h2>
+  <p>La pantalla de <b>Miembros</b> reúne a las personas que pertenecen a la organización activa. Desde aquí se envía una invitación por correo, se crea una cuenta nueva, se cambia el rol de un integrante, se corrigen sus datos, se restablece su contraseña o se le retira el acceso. Cada miembro pertenece a <b>una organización</b> y recibe permisos según el rol que tenga asignado en ella.</p>
+
+  <div class="scr">
+    <h3>Pantalla Miembros <span class="path">/members</span></h3>
+    <p>El encabezado muestra los botones <b>Invitar miembro</b> y <b>Agregar miembro</b>. Ambos se deshabilitan si no hay conexión. Debajo aparecen, cuando existen, las <b>invitaciones pendientes</b> y luego la tabla de miembros; en pantallas pequeñas la misma información se presenta como tarjetas.</p>
+    <div class="tbl">
+      <table>
+        <tr><th>Acción o elemento</th><th>Qué hace</th><th>Permiso que exige</th></tr>
+        <tr><td>Invitar miembro</td><td>Abre el formulario de correo y rol. Envía una invitación a la organización; la persona aparece en “Invitaciones pendientes” hasta que la acepte.</td><td><code>invitation:create</code></td></tr>
+        <tr><td>Agregar miembro</td><td>Abre el alta de una cuenta nueva con nombre, usuario, correo y rol. Crea la cuenta, la vincula a la organización y envía un correo para definir la contraseña.</td><td><code>member:create</code></td></tr>
+        <tr><td>Cancelar invitación</td><td>Está en el menú de acciones de cada invitación pendiente. La invitación deja de poder aceptarse.</td><td><code>invitation:cancel</code></td></tr>
+        <tr><td>Cambiar rol</td><td>Lista desplegable en la fila del miembro, con los roles activos. Solo aparece en filas de otras personas.</td><td><code>member:update</code></td></tr>
+        <tr><td>Editar datos</td><td>Permite cambiar nombre, correo y usuario de la cuenta del miembro.</td><td><code>member:updateUser</code></td></tr>
+        <tr><td>Restablecer contraseña</td><td>Define una contraseña nueva para otro miembro. Al guardar se cierran todas sus sesiones activas y debe iniciar sesión otra vez.</td><td><code>member:setPassword</code></td></tr>
+        <tr><td>Eliminar miembro</td><td>Retira la membresía de la organización después de confirmar. No borra la cuenta de usuario de la plataforma.</td><td><code>member:delete</code></td></tr>
+      </table>
+    </div>
+    <p class="note">La tabla de miembros muestra las columnas <b>Acciones</b>, <b>Nombre</b>, <b>Correo</b>, <b>Rol</b> y <b>Desde</b>. La columna de acciones va primero. Las invitaciones pendientes muestran <b>Correo</b>, <b>Rol</b>, <b>Enviada</b> y la acción para cancelarlas.</p>
+  </div>
+
+  <h3>Invitar a una persona</h3>
+  <ol class="steps">
+    <li><span>Pulse <b>Invitar miembro</b>.</span></li>
+    <li><span>Escriba el <b>correo electrónico</b> de la persona.</span></li>
+    <li><span>Elija el <b>rol</b> en la lista. Solo se ofrecen roles activos; por defecto aparece <code>member</code>.</span></li>
+    <li><span>Pulse <b>Enviar invitación</b>. El sistema avisa “Invitación enviada” y la fila queda en <b>Invitaciones pendientes</b>.</span></li>
+  </ol>
+  <p>La persona recibe un correo con el enlace para unirse. Si aún no tiene cuenta, se registra y verifica su correo; al verificarlo, las invitaciones pendientes dirigidas a ese correo se aceptan automáticamente (siempre que no sea una cuenta externa de portal). Si ya tiene sesión iniciada, el enlace la lleva a la pantalla <b>Aceptar invitación</b>. Una invitación puede cancelarse mientras siga pendiente.</p>
+
+  <h3>Crear una cuenta nueva para un miembro</h3>
+  <p>El botón <b>Agregar miembro</b> abre la pestaña <b>Crear cuenta nueva</b> (hoy es la única disponible en este diálogo; no ofrece buscar una cuenta ya registrada). Se piden <b>Nombre</b>, <b>Usuario</b> (mínimo 3 caracteres), <b>Correo electrónico</b> y <b>Rol</b>. El formulario muestra los requisitos de contraseña de la política vigente, aunque no se escribe una contraseña allí: el sistema genera una temporal, marca el correo como verificado y envía un enlace para que la persona defina su contraseña. Si el correo o el usuario ya existen, muestra el error correspondiente.</p>
+
+  <h3>Cambiar rol, editar datos o restablecer la contraseña</h3>
+  <ul class="plain">
+    <li><b>Cambiar rol:</b> el selector de la columna <b>Rol</b> guarda el cambio de inmediato y avisa “Rol actualizado”. Solo ofrece roles activos de la organización. El rol efectivo es la suma de los permisos de todos los roles asignados; el cambio aplica en la siguiente consulta de permisos del usuario.</li>
+    <li><b>Editar datos:</b> el diálogo <b>Editar datos del miembro</b> actualiza nombre, correo (máximo 120 caracteres) y usuario (3 a 50 caracteres). Si el correo cambia, la cuenta queda con el correo marcado como verificado otra vez. No permite editar la cuenta de un <b>superadministrador</b> ni una cuenta compartida con otra organización o con un portal; en esos casos solo el titular puede cambiar sus credenciales.</li>
+    <li><b>Restablecer contraseña:</b> está disponible solo para otras personas y nunca para el propio usuario. Pide la contraseña nueva y su confirmación, valida la política vigente y guarda la nueva clave; además limpia bloqueos por intentos fallidos y cierra todas las sesiones del miembro. El sistema avisa “Contraseña actualizada. Se cerraron las sesiones del miembro”. Para cambiar la propia contraseña se usa <b>Seguridad</b>.</li>
+    <li><b>Eliminar miembro:</b> pide confirmación con el texto “Perderá el acceso a esta organización. Esta acción no se puede deshacer”. Es la única forma de retirar el acceso desde esta pantalla.</li>
+  </ul>
+
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div><b>Evite bloquearse.</b> La pantalla no permite cambiar el rol propio ni eliminar la propia fila: en esos casos muestra una etiqueta de solo lectura y oculta la acción de eliminar. Tampoco existe un botón “Salir de la organización”: si una persona debe dejar la organización, otro miembro con permiso <code>member:delete</code> debe eliminarla. No asigne a un rol personalizado permisos de administración de miembros si no confía en que esa persona podrá administrar a los demás sin retirarse a sí misma.</div></div>
+
+  <div class="tip"><svg><use href="#i-info"/></svg><div>Un rol personalizado <b>inactivo</b> no aparece en las listas para invitar, agregar o reasignar miembros. Inactivar un rol no borra el rol ni cambia automáticamente a quienes ya lo tienen; para retirar el acceso de alguien hay que cambiar su rol o eliminarlo de la organización. Los roles integrados no se pueden inactivar.</div></div>
+
+  <h3>Roles predefinidos y personalizados</h3>
+  <div class="tbl">
+    <table>
+      <tr><th>Rol</th><th>Para quién sirve</th><th>Qué incluye</th></tr>
+      <tr><td><code>admin</code></td><td>Responsables de la organización.</td><td>Todos los permisos propios de la aplicación y los permisos base de gestión de la organización. Solo un superadministrador puede modificar su lista de permisos. No se puede inactivar.</td></tr>
+      <tr><td><code>member</code></td><td>Personal con acceso mínimo.</td><td>Crear parámetros, crear y leer solicitudes, crear y leer respuestas de formularios y los permisos base de organización.</td></tr>
+      <tr><td><code>comercial</code></td><td>Equipo comercial y de atención de solicitudes.</td><td>Gestión de solicitudes (crear, leer, actualizar, exportar, validar cliente, decidir cartera, asignar responsable, gestionar documentos y negociar tarifas), clientes (crear, actualizar e invitar al portal), lectura de tratamientos, reportes y notificaciones, lectura de plantillas y aprobación de propuestas de entrega.</td></tr>
+      <tr><td><code>bascula</code></td><td>Operación de báscula.</td><td>Lectura de pesaje, registro de ingreso, registro de salida y lectura de tratamientos.</td></tr>
+      <tr><td>Personalizado</td><td>Perfiles definidos por la empresa.</td><td>Exactamente los permisos que se activen en su formulario. Se puede crear, renombrar, editar, activar o inactivar según los permisos de control de acceso.</td></tr>
+    </table>
+  </div>
+  <p class="note">El rol global <b>superadmin</b> no se asigna desde Miembros: es un rol de plataforma y soporte que da acceso transversal a las organizaciones. Para el detalle de cada permiso, la matriz por rol y la relación entre permisos y módulos, consulte <a href="#admin-roles">Roles y permisos</a>.</p>
+
+  <details class="faq"><summary>Invitié a una persona y nunca aparece como miembro.</summary><p>Mientras la invitación siga pendiente aparecerá en “Invitaciones pendientes”. La persona debe abrir el enlace del correo, crear su cuenta si no la tiene y verificar su correo; si la invitación expiró o se canceló, hay que enviar una nueva.</p></details>
+  <details class="faq"><summary>¿Puedo agregar una cuenta que ya existe en otra organización?</summary><p>Sí, se puede invitar por correo. Las cuentas que también pertenecen a otra organización o a un portal no se pueden editar ni restablecer desde Miembros; solo su titular puede cambiar sus credenciales.</p></details>
+  <details class="faq"><summary>Eliminé a un miembro y volvió a iniciar sesión.</summary><p>Eliminar un miembro retira su acceso a esa organización, pero no borra su cuenta de usuario. Si todavía tiene otra organización activa o una sesión válida en otro contexto, seguirá existiendo como usuario; para bloquear su acceso global se usa Plataforma › Usuarios.</p></details>
+</section>
+
+<section id="admin-roles">
+  <div class="kicker">Administración · Permisos</div>
+  <h2>Roles y permisos</h2>
+  <p>Un <b>rol</b> es un conjunto de permisos con nombre. Un permiso se expresa como <code>recurso:acción</code> (por ejemplo, <code>client:create</code> o <code>organizationSettings:updateSequences</code>). Cuando una persona tiene varios roles, sus permisos efectivos son la <b>unión</b> de todos ellos; la API y la interfaz solo dejan pasar una acción si el permiso está en esa unión y si el módulo que lo habilita está activo en la organización.</p>
+  <p>El alcance de los roles es la <b>organización activa</b>. No existen permisos por área, por cliente ni por registro: quien tiene <code>wasteRequest:read</code> puede leer las solicitudes de la organización, no solo las suyas. Las únicas restricciones adicionales son las que aplica cada módulo (por ejemplo, “mis asignadas” como filtro) y los módulos activos.</p>
+
+  <div class="diagram">
+    <div class="cap">Cómo se resuelve un permiso</div>
+    <div class="flow">
+      <div class="box s-end"><b>Roles del miembro</b>Uno o varios roles asignados</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box s-info"><b>Unión de permisos</b>Se suman los permisos de todos sus roles</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box s-warn"><b>Filtro por módulos</b>Solo cuentan los permisos de módulos activos</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box s-ok"><b>Acceso permitido</b>La API y la interfaz habilitan la acción</div>
+    </div>
+  </div>
+
+  <div class="scr">
+    <h3>Pantalla Roles <span class="path">/roles</span></h3>
+    <p>Tiene dos pestañas: <b>Roles</b> y <b>Permisos</b>. La ruta exige <code>role:read</code>; crear o editar roles exige <code>ac:create</code> o <code>ac:update</code>, y activar o inactivar un rol personalizado exige <code>role:toggleActive</code>.</p>
+    <h4>Pestaña Roles</h4>
+    <p>La tabla muestra <b>Acciones</b>, <b>Nombre</b>, <b>Tipo</b> (<span class="chip s-end">Built-in</span> o <span class="chip s-info">Custom</span>), <b>Estado</b> y <b>Permisos</b>. El botón de permisos tiene el formato “N permisos” y abre un panel lateral con el nombre del rol, su tipo, su estado y la lista agrupada de recursos con sus acciones. En la columna Estado, los roles personalizados muestran un botón <b>Activo</b> / <b>Inactivo</b> que cambia el estado; los integrados solo muestran la etiqueta.</p>
+    <ul class="plain">
+      <li><b>Crear rol:</b> visible con <code>ac:create</code>. Abre el formulario de rol en un diálogo ancho.</li>
+      <li><b>Editar permisos:</b> está en el menú de acciones de cada rol cuando el usuario tiene <code>ac:update</code> y puede editar ese rol. En los roles integrados, el nombre está bloqueado; en los personalizados se puede renombrar.</li>
+      <li><b>Rol Administrador sin ser superadmin:</b> en lugar del menú de edición aparece un icono de información con el texto “Solo un superadministrador puede editar los permisos del rol Administrador”. El botón de edición no se muestra.</li>
+    </ul>
+    <h4>Pestaña Permisos</h4>
+    <p>Es una <b>matriz de solo lectura</b> con una fila por combinación recurso/acción y una columna por cada rol. Un ✓ indica que el rol tiene el permiso y “—” que no lo tiene. La primera columna (Recurso) queda fija al desplazarse. En escritorio se ve la matriz completa; en móvil se elige un rol en un selector y se muestra su lista de permisos agrupada. La matriz incluye todos los roles que devuelve la organización, incluso los personalizados inactivos.</p>
+    <h4>Formulario de rol: crear y editar</h4>
+    <ul class="plain">
+      <li><b>Nombre:</b> obligatorio, se guarda en minúsculas y no puede repetirse dentro de la organización. No se admiten los nombres reservados <code>admin</code>, <code>member</code>, <code>comercial</code> ni <code>bascula</code>.</li>
+      <li><b>Filtros:</b> tiene un buscador (“Ej. exportar, cliente, validar cartera”) que ignora tildes y mayúsculas, y un selector de <b>Módulo</b> con “Todos los módulos”.</li>
+      <li><b>Agrupación:</b> los permisos se organizan primero por módulo (Transporte, Solicitudes, Cotización y contrato, Cartera, Portal de clientes, Citas de entrega, Báscula, Residuos, Facturación, Liquidación de transportadores y General / Administración) y dentro por recurso, con un interruptor por acción y contadores “activos/total”.</li>
+      <li><b>Solo módulos activos:</b> únicamente se muestran los permisos cuyos módulos requeridos están encendidos. Si al editar un rol había permisos de módulos apagados, el formulario avisa “Se conservan N permisos de módulos no activos” y los mantiene al guardar; no se pierden por no verlos.</li>
+      <li><b>Límite de lo que se puede otorgar:</b> un usuario que no sea superadministrador solo puede crear o editar roles con permisos que él mismo tenga. Si intenta agregar uno que no posee, la API responde con la lista de permisos faltantes.</li>
+      <li><b>Guardado:</b> los botones son <b>Crear rol</b> o <b>Guardar cambios</b>. El estado y los permisos quedan registrados en <b>Auditoría</b> como entidad <b>Rol</b>.</li>
+    </ul>
+  </div>
+
+  <h3>Roles integrados y roles personalizados</h3>
+  <div class="tbl">
+    <table>
+      <tr><th>Rol</th><th>Cómo se edita</th><th>Quién puede editarlo</th></tr>
+      <tr><td><code>admin</code></td><td>Se guarda como una lista de reemplazo de los permisos propios de la aplicación para esa organización (override).</td><td>Solo un superadministrador.</td></tr>
+      <tr><td><code>member</code></td><td>Igual que <code>admin</code>: lista de reemplazo de los permisos propios de la aplicación para esa organización.</td><td>Superadministrador o un miembro con <code>ac:update</code> (el administrador de la organización lo tiene).</td></tr>
+      <tr><td><code>comercial</code>, <code>bascula</code></td><td>Igual: override por organización.</td><td>Superadministrador o un miembro con <code>ac:update</code>.</td></tr>
+      <tr><td>Personalizado</td><td>Permisos guardados en el rol de la organización; se puede renombrar y activar/inactivar.</td><td>Superadministrador o un miembro con <code>ac:update</code>, sin poder otorgar permisos que no posea.</td></tr>
+    </table>
+  </div>
+  <p>Los roles integrados no tienen una fila editable en la base: sus permisos base están definidos por la plataforma. El override de una organización <b>reemplaza por completo</b> los permisos propios de la aplicación para ese rol (los recursos del catálogo de abajo); no es una suma. Los permisos base de organización, invitaciones y control de acceso que trae la plataforma no se quitan desde el formulario de permisos de la aplicación. Por eso el rol <code>admin</code> puede conservar la gestión de la organización aunque se le quite, por ejemplo, <code>client:delete</code>.</p>
+
+  <div class="tip"><svg><use href="#i-info"/></svg><div><b>Qué pasa si un módulo se apaga:</b> el permiso puede seguir guardado en el rol, pero deja de conceder acceso mientras el módulo esté apagado. Al volver a encenderlo, el permiso guardado vuelve a estar disponible. Esto también aplica a los overrides de roles integrados.</div></div>
+
+  <h3>Permisos por recurso y acción</h3>
+  <p>La siguiente tabla lista el catálogo completo de permisos de la aplicación. En las columnas de roles integrados, “Todas” significa que el rol tiene todas las acciones listadas y “—” que no tiene ninguna; cuando tiene solo algunas, se indican. Los roles personalizados parten de cero y reciben exactamente lo que se marque.</p>
+  <div class="tbl">
+    <table>
+      <tr><th>Recurso</th><th>Acciones</th><th>Admin</th><th>Member</th><th>Comercial</th><th>Báscula</th></tr>
+      <tr><td>Miembros</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>updateUser</code>, <code>setPassword</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Parámetros</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td><code>create</code></td><td>—</td><td>—</td></tr>
+      <tr><td>Tipos de parámetro</td><td><code>create</code>, <code>update</code>, <code>delete</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Áreas</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code>, <code>assignMember</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Auditoría</td><td><code>read</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Ajustes de la empresa</td><td><code>read</code>, <code>updateSequences</code>, <code>updateTicket</code>, <code>updateDriverApp</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Roles</td><td><code>read</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Zonas</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Sitios de disposición</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Tipo de residuo / producto</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Configuración de ejes</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Básculas</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Clientes</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code>, <code>invitePortal</code>, <code>creditStudy</code>, <code>allowOverdueCartera</code></td><td>Todas</td><td>—</td><td><code>create</code>, <code>update</code>, <code>invitePortal</code></td><td>—</td></tr>
+      <tr><td>Integración con el ERP</td><td><code>sync</code>, <code>read</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Solicitudes</td><td><code>create</code>, <code>read</code>, <code>update</code>, <code>delete</code>, <code>export</code>, <code>validateClient</code>, <code>manageNotificationSettings</code>, <code>decideCartera</code>, <code>assignMember</code>, <code>manageDocuments</code>, <code>negotiateTariff</code>, <code>reopen</code></td><td>Todas</td><td><code>create</code>, <code>read</code></td><td><code>create</code>, <code>read</code>, <code>update</code>, <code>export</code>, <code>validateClient</code>, <code>decideCartera</code>, <code>assignMember</code>, <code>manageDocuments</code>, <code>negotiateTariff</code></td><td>—</td></tr>
+      <tr><td>Propuestas de entrega</td><td><code>read</code>, <code>approve</code></td><td>Todas</td><td>—</td><td>Todas</td><td>—</td></tr>
+      <tr><td>Tarifas</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code>, <code>assign</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Tratamientos</td><td><code>read</code>, <code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code>, <code>assignWasteType</code></td><td>Todas</td><td>—</td><td><code>read</code></td><td><code>read</code></td></tr>
+      <tr><td>Vehículos</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Conductores</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code>, <code>invitePortal</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Empresas de transporte</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Asignaciones de vehículos</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Rutas fijas</td><td><code>create</code>, <code>read</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code>, <code>exclude</code>, <code>reassignVehicle</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Servicios programados</td><td><code>create</code>, <code>read</code>, <code>update</code>, <code>delete</code>, <code>updateStatus</code>, <code>updatePriority</code>, <code>recordResult</code>, <code>viewEvidence</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Pesaje en báscula</td><td><code>read</code>, <code>registerEntry</code>, <code>registerExit</code>, <code>adjustAllocation</code></td><td>Todas</td><td>—</td><td>—</td><td><code>read</code>, <code>registerEntry</code>, <code>registerExit</code></td></tr>
+      <tr><td>Formularios</td><td><code>create</code>, <code>update</code>, <code>delete</code>, <code>toggleActive</code>, <code>publish</code>, <code>manageFields</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Respuestas de formularios</td><td><code>create</code>, <code>read</code></td><td>Todas</td><td>Todas</td><td>Todas</td><td>—</td></tr>
+      <tr><td>Reportes</td><td><code>read</code></td><td>Todas</td><td>—</td><td>Todas</td><td>—</td></tr>
+      <tr><td>Flujos de solicitudes</td><td><code>read</code>, <code>update</code>, <code>publish</code></td><td>Solo <code>read</code></td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Notificaciones / correos</td><td><code>read</code></td><td>Todas</td><td>—</td><td>Todas</td><td>—</td></tr>
+      <tr><td>Plantillas</td><td><code>read</code>, <code>create</code>, <code>update</code>, <code>approve</code>, <code>publish</code>, <code>manageAssets</code>, <code>delete</code></td><td>Todas</td><td>—</td><td><code>read</code></td><td>—</td></tr>
+      <tr><td>Documentos emitidos</td><td><code>generate</code>, <code>read</code>, <code>void</code>, <code>manageSeries</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Fragmentos</td><td><code>read</code>, <code>create</code>, <code>publish</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Bloques / encabezados y pies</td><td><code>read</code>, <code>create</code>, <code>publish</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Cargos (firmas)</td><td><code>read</code>, <code>create</code>, <code>update</code>, <code>delete</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>Categorías de plantillas</td><td><code>read</code>, <code>create</code>, <code>update</code>, <code>delete</code>, <code>associateTemplates</code></td><td>Todas</td><td>—</td><td>—</td><td>—</td></tr>
+    </table>
+  </div>
+  <p class="note">La tabla resume los permisos propios de la aplicación. Los roles integrados conservan además los permisos base de la plataforma para organización, invitaciones y control de acceso. En particular, <code>admin</code> trae todos los permisos de la aplicación, pero de <code>workflow</code> solo trae <code>read</code>; editar y publicar flujos corresponde al superadministrador mientras no se asignen esos permisos a otro rol.</p>
+
+  <h3>Ajustes de la empresa: los permisos nuevos</h3>
+  <p>El recurso <code>organizationSettings</code> separa la lectura de la edición por pestaña. Todos sus permisos pertenecen al módulo <b>Transporte</b> (<code>TMS_CORE</code>) y el rol <code>admin</code> los trae todos; <code>member</code>, <code>comercial</code> y <code>bascula</code> no traen ninguno.</p>
+  <div class="tbl">
+    <table>
+      <tr><th>Permiso</th><th>Qué habilita</th></tr>
+      <tr><td><code>organizationSettings:read</code></td><td>Abrir la pantalla, leer las tres secciones y consultar los contadores de consecutivos. Sin este permiso la ruta redirige a organizaciones y la API responde 403.</td></tr>
+      <tr><td><code>organizationSettings:updateSequences</code></td><td>Guardar la pestaña <b>Consecutivos</b> (folio de solicitudes, número de servicio, folio de propuestas y tiquete de báscula).</td></tr>
+      <tr><td><code>organizationSettings:updateTicket</code></td><td>Guardar la pestaña <b>Tiquete</b> y generar el tiquete de ejemplo en PDF. La sección solo existe si el módulo <b>Báscula</b> está activo.</td></tr>
+      <tr><td><code>organizationSettings:updateDriverApp</code></td><td>Guardar la pestaña <b>App del conductor</b>.</td></tr>
+    </table>
+  </div>
+  <p>Un rol personalizado puede tener solo <code>read</code>: verá las pestañas y los valores, pero no los botones de guardar. Los controles de edición se deshabilitan o se ocultan si falta la acción <code>update...</code> correspondiente. El cambio de <b>logo</b> de la empresa dentro de la pestaña Tiquete exige además ser administrador de la organización (<code>admin</code>) o superadministrador, porque se guarda como marca de la organización.</p>
+
+  <h3>Matriz de conexión con módulos</h3>
+  <p>Cada permiso exige que los módulos indicados estén activos. Si falta alguno, el permiso no se muestra en el formulario y no concede acceso aunque esté guardado. Los recursos sin fila en esta tabla son generales y no dependen de un módulo.</p>
+  <div class="tbl">
+    <table>
+      <tr><th>Recurso o permiso</th><th>Módulo(s) requerido(s)</th></tr>
+      <tr><td>Clientes, tarifas, vehículos, conductores, empresas de transporte, asignaciones de vehículos, rutas fijas, servicios programados, tipos de residuo/producto, sitios de disposición, ajustes de la empresa</td><td>Transporte (<code>TMS_CORE</code>)</td></tr>
+      <tr><td><code>client:invitePortal</code> (dar acceso al portal del cliente)</td><td>Portal de clientes (<code>CUSTOMER_PORTAL</code>)</td></tr>
+      <tr><td>Configuración de ejes, básculas, pesaje en báscula</td><td>Báscula (<code>WEIGHING</code>)</td></tr>
+      <tr><td>Tratamientos</td><td>Residuos (<code>WASTE</code>)</td></tr>
+      <tr><td>Solicitudes, flujos de solicitudes</td><td>Solicitudes (<code>ORDERS</code>)</td></tr>
+      <tr><td><code>wasteRequest:negotiateTariff</code></td><td>Solicitudes (<code>ORDERS</code>) y Cotización y contrato (<code>QUOTES</code>)</td></tr>
+      <tr><td><code>wasteRequest:decideCartera</code></td><td>Solicitudes (<code>ORDERS</code>) y Cartera (<code>CREDIT_CHECK</code>)</td></tr>
+      <tr><td>Propuestas de entrega</td><td>Citas de entrega (<code>RECEIVING</code>)</td></tr>
+      <tr><td>Reportes</td><td>Residuos (<code>WASTE</code>)</td></tr>
+    </table>
+  </div>
+  <p class="note">Los módulos se agrupan en Transporte, Pedidos (Solicitudes, Cotización y contrato, Cartera, Portal de clientes), Patio (Citas de entrega, Báscula), Residuos y Finanzas. Encender <b>Cotización y contrato</b> enciende también <b>Portal de clientes</b>. El superadministrador ve todos los módulos en modo soporte, pero los permisos y el filtro por módulo se evalúan igual sobre la organización activa.</p>
+
+  <details class="faq"><summary>¿Por qué no veo el permiso de Ajustes de la empresa al crear un rol?</summary><p>Porque el módulo Transporte (<code>TMS_CORE</code>) está apagado o el rol que está editando no tiene los módulos activos necesarios. El formulario solo muestra permisos de módulos encendidos; si el permiso ya estaba guardado de antes, se conserva aunque no se vea.</p></details>
+  <details class="faq"><summary>Cambié los permisos de un rol y el usuario sigue viendo la opción.</summary><p>La sesión del usuario puede tener los roles en caché. Al recargar o volver a iniciar sesión se resuelven de nuevo. Si el cambio fue en un rol integrado, verifique que se haya guardado como override de esa organización y que el módulo esté activo.</p></details>
+  <details class="faq"><summary>¿Un administrador de organización puede quitarse permisos a sí mismo?</summary><p>Puede editar el rol <code>member</code> u otros roles personalizados si tiene <code>ac:update</code>, pero no el rol <code>admin</code>. Si su único rol es <code>admin</code>, no podrá modificar sus propios permisos desde aquí.</p></details>
+  <details class="faq"><summary>¿Los roles restringen qué clientes, áreas o solicitudes ve una persona?</summary><p>No. El rol define acciones permitidas sobre toda la organización activa. Filtros como “asignadas a mí” son filtros de pantalla o consulta, no un alcance de seguridad por registro.</p></details>
+</section>
+
+<section id="admin-seguridad">
+  <div class="kicker">Cuenta personal</div>
+  <h2>Seguridad de la cuenta</h2>
+  <p>La pantalla <b>Seguridad</b> está disponible para cualquier usuario con sesión iniciada desde el menú de su cuenta (parte inferior de la barra lateral). Tiene tres tarjetas: <b>Cambiar contraseña</b>, <b>Verificación en dos pasos</b> y <b>Sesiones activas</b>. Estas acciones son personales: no requieren permisos de administración y no cambian el rol del usuario.</p>
+
+  <div class="scr">
+    <h3>Pantalla Seguridad <span class="path">/settings/security</span></h3>
+    <h4>Cambiar contraseña</h4>
+    <ol class="steps">
+      <li><span>Escriba la <b>contraseña actual</b>.</span></li>
+      <li><span>Escriba la <b>nueva contraseña</b>. El componente de requisitos muestra en tiempo real si cumple longitud mínima, mayúscula, minúscula y número.</span></li>
+      <li><span>Repita la nueva contraseña en <b>Confirmar nueva contraseña</b>.</span></li>
+      <li><span>Opcional: marque <b>Cerrar sesión en otros dispositivos</b> para revocar las demás sesiones al cambiar la clave.</span></li>
+      <li><span>Pulse <b>Cambiar contraseña</b>. Si todo es correcto, los campos se limpian y aparece “Contraseña actualizada”.</span></li>
+    </ol>
+    <p>La política de contraseña es global: la longitud mínima la fija Plataforma › Parámetros del sistema y siempre se exigen mayúscula, minúscula y número. La contraseña actual incorrecta o una nueva que no cumpla la política se muestra como alerta en la tarjeta.</p>
+
+    <h4>Activar la verificación en dos pasos (2FA)</h4>
+    <p>La tarjeta muestra una etiqueta <b>Activada</b> o <b>Desactivada</b>. Para activarla se usa una aplicación de autenticación TOTP (por ejemplo, Google Authenticator o Authy):</p>
+    <ol class="steps">
+      <li><span>Con el 2FA desactivado, escriba su contraseña en <b>Confirma tu contraseña</b> y pulse <b>Activar 2FA</b>.</span></li>
+      <li><span>Aparece el <b>código QR</b> (paso 1). Escanéelo con la aplicación de autenticación o copie el enlace TOTP si la aplicación lo admite.</span></li>
+      <li><span>En el paso 2 se listan los <b>códigos de respaldo</b>. Guárdelos en un lugar seguro; el botón <b>Copiar</b> los copia separados por saltos de línea. Cada código sirve una sola vez y esta es la única vez que se muestran completos.</span></li>
+      <li><span>En el paso 3 escriba el código de 6 dígitos que genera su aplicación y pulse <b>Confirmar y activar</b>. El 2FA queda activo y el aviso confirma “Verificación en dos pasos activada”.</span></li>
+    </ol>
+    <p>Si cierra el diálogo o la página antes de confirmar el código, la activación no se completa. Con el 2FA activo, al iniciar sesión la plataforma pide el código de la aplicación y redirige a la pantalla de verificación en dos pasos.</p>
+
+    <h4>Desactivar el 2FA</h4>
+    <p>Con la tarjeta en estado <b>Activada</b>, escriba la contraseña actual en <b>Confirma tu contraseña para desactivar</b> y pulse el botón rojo <b>Desactivar 2FA</b>. La contraseña es obligatoria y el cambio se refleja de inmediato en la sesión actual.</p>
+
+    <div class="tip warn"><svg><use href="#i-alert"/></svg><div>Guarde los códigos de respaldo fuera del dispositivo donde usa la aplicación de autenticación. Si pierde el teléfono y no tiene códigos, no podrá completar el segundo factor; un administrador no puede desactivarle el 2FA desde Miembros.</div></div>
+
+    <h4>Sesiones activas</h4>
+    <p>Lista los dispositivos donde la cuenta tiene una sesión iniciada, ordenados por <b>última actividad</b> más reciente. La tabla muestra <b>Acciones</b>, <b>Dispositivo</b>, <b>IP</b> y <b>Última actividad</b>. El dispositivo se deduce del navegador (Chrome, Edge, Firefox, Safari u Opera) y del sistema operativo (Windows, macOS, Linux, Android o iOS). La sesión actual lleva la insignia <b>Esta sesión</b>.</p>
+    <ul class="plain">
+      <li><b>Cerrar una sesión concreta:</b> use el menú de acciones de una fila distinta a la actual y elija <b>Cerrar sesión</b>. La sesión actual no tiene esa acción; para cerrarla use <b>Cerrar sesión</b> en el menú de usuario.</li>
+      <li><b>Cerrar todas las demás:</b> si hay más de una sesión, aparece el botón <b>Cerrar todas las demás sesiones</b>. Revoca todas menos la actual y avisa “Otras sesiones cerradas”.</li>
+      <li><b>Duración:</b> cada sesión vence según la duración configurada en los parámetros del sistema (30 minutos por defecto) y se renueva con la actividad mientras la sesión siga vigente.</li>
+    </ul>
+  </div>
+
+  <details class="faq"><summary>¿Cambiar mi contraseña cierra las sesiones de otros dispositivos?</summary><p>Solo si marca la casilla “Cerrar sesión en otros dispositivos”. Si no la marca, las demás sesiones siguen activas hasta que se revoquen o venzan.</p></details>
+  <details class="faq"><summary>¿Un administrador puede restablecer mi contraseña o desactivarme el 2FA?</summary><p>Un administrador puede restablecer la contraseña de otro miembro desde Miembros (y eso cierra sus sesiones), pero no puede desactivar su 2FA ni cambiar su contraseña actual desde Seguridad. Si la cuenta es de un superadministrador o compartida con otra organización o portal, tampoco se puede restablecer desde Miembros.</p></details>
+</section>
+
+<section id="admin-ajustes-empresa">
+  <div class="kicker">Administración · Configuración</div>
+  <h2>Ajustes de la empresa</h2>
+  <p><b>Ajustes de la empresa</b> concentra lo que cada organización puede cambiar sin tocar código: cómo se forman sus consecutivos, cómo se imprime el tiquete de báscula y qué pide la app del conductor al registrar una parada. Los valores son por organización y se guardan por sección. La pantalla tiene tres pestañas: <b>Consecutivos</b>, <b>Tiquete</b> (solo si el módulo Báscula está activo) y <b>App del conductor</b>.</p>
+
+  <div class="scr">
+    <h3>Pantalla Ajustes de la empresa <span class="path">/organization-settings</span></h3>
+    <p>La ruta exige <code>organizationSettings:read</code>. Cada pestaña consulta su sección y oculta el botón de guardar si falta el permiso de actualización correspondiente; si falta la lectura, la ruta redirige a organizaciones y la API responde 403.</p>
+    <div class="tbl">
+      <table>
+        <tr><th>Pestaña</th><th>Permiso para ver</th><th>Permiso para guardar</th><th>Condición adicional</th></tr>
+        <tr><td>Consecutivos</td><td><code>organizationSettings:read</code></td><td><code>organizationSettings:updateSequences</code></td><td>Módulo Transporte activo.</td></tr>
+        <tr><td>Tiquete</td><td><code>organizationSettings:read</code></td><td><code>organizationSettings:updateTicket</code></td><td>Módulo Báscula activo; el logo exige rol <code>admin</code> o superadministrador.</td></tr>
+        <tr><td>App del conductor</td><td><code>organizationSettings:read</code></td><td><code>organizationSettings:updateDriverApp</code></td><td>Módulo Transporte activo.</td></tr>
+      </table>
+    </div>
+    <p class="note"><b>Auditoría:</b> cada guardado de una sección registra una entrada <b>Ajustes de la empresa</b> (<code>OrganizationSetting</code>) con los cambios; el guardado del logo registra <b>Marca de la organización</b> (<code>OrganizationBranding</code>). Si se guarda el tiquete junto con un logo nuevo, se auditán por separado.</p>
+  </div>
+
+  <h3>Pestaña Consecutivos</h3>
+  <p>Define el formato de cuatro consecutivos. Cada tarjeta muestra el nombre, el <b>siguiente código</b> calculado con los contadores actuales y los campos <b>Prefijo</b>, <b>Dígitos</b>, <b>Número inicial</b>, <b>Incluir año</b> y <b>Reiniciar cada año</b>. El pie tiene el botón <b>Guardar consecutivos</b>, visible solo con <code>organizationSettings:updateSequences</code>.</p>
+  <div class="tbl">
+    <table>
+      <tr><th>Consecutivo</th><th>Cuándo aparece</th><th>Valor inicial de una empresa nueva</th><th>Campos que acepta</th></tr>
+      <tr><td>Folio de solicitudes</td><td>Siempre.</td><td>Prefijo <code>SOL</code>, 5 dígitos.</td><td>Prefijo, dígitos (3 a 10), año, reinicio anual, número inicial.</td></tr>
+      <tr><td>Número de servicio</td><td>Siempre.</td><td>Prefijo <code>SRV</code>, 6 dígitos.</td><td>Prefijo, dígitos (3 a 10), año, reinicio anual, número inicial.</td></tr>
+      <tr><td>Folio de propuestas</td><td>Solo con módulo <b>Citas de entrega</b> (<code>RECEIVING</code>).</td><td>Prefijo <code>PRG</code>, 6 dígitos.</td><td>Prefijo, dígitos (3 a 10), año, reinicio anual, número inicial.</td></tr>
+      <tr><td>Tiquete de báscula</td><td>Solo con módulo <b>Báscula</b> (<code>WEIGHING</code>).</td><td>Sin prefijo, 1 dígito.</td><td>Prefijo, dígitos (1 a 10), número inicial. No admite año ni reinicio anual.</td></tr>
+    </table>
+  </div>
+  <ul class="plain">
+    <li><b>Prefijo:</b> de 0 a 10 caracteres, solo letras mayúsculas o números. El campo convierte a mayúsculas y descarta caracteres no permitidos. Vacío significa “sin prefijo”.</li>
+    <li><b>Dígitos:</b> cantidad mínima de posiciones del número, con ceros a la izquierda. En los tres primeros consecutivos es de 3 a 10; en el tiquete de báscula se permite desde 1.</li>
+    <li><b>Número inicial:</b> entero mayor o igual a 1. El próximo valor es el mayor entre “último + 1” y ese número inicial; si se pone un valor menor al último, no retrocede.</li>
+    <li><b>Incluir año:</b> agrega el año calendario de Bogotá al código. El formato se arma con guiones: sin prefijo <code>00042</code>; con prefijo <code>SOL-00042</code>; con año <code>SOL-2026-00042</code>.</li>
+    <li><b>Reiniciar cada año:</b> solo se puede marcar si <b>Incluir año</b> está marcado. La casilla se deshabilita si se quita el año, y al guardar se valida que nunca se combine reinicio sin año. Con reinicio, el contador vuelve a empezar cada año calendario de Bogotá.</li>
+    <li><b>Tiquete de báscula:</b> el número del tiquete es un entero único por empresa; por eso no acepta año ni reinicio anual. El formato solo cambia cómo se muestra y se imprime; el QR y las búsquedas siguen usando el entero.</li>
+  </ul>
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div><b>Advertencia visible en la pantalla:</b> “Cambiar el formato no modifica los códigos que ya se emitieron”. Los documentos, tiquetes y solicitudes ya creados conservan su código; el nuevo formato solo se aplica a los siguientes. Cambiar prefijo, dígitos o año no renombra el historial ni vuelve a numerar lo existente.</div></div>
+  <p class="note">La vista previa “Siguiente código” usa los contadores de la organización y la configuración que está en el formulario; es una ayuda visual y no reserva el número. Los contadores reales se reservan al emitir cada documento.</p>
+
+  <h3>Pestaña Tiquete de báscula</h3>
+  <p>Solo está disponible con el módulo <b>Báscula</b> activo. El tiquete que se imprime es un PDF de <b>papel de 80 mm</b> (formato de tirilla). La pestaña tiene el formulario a la izquierda y una <b>vista previa</b> en vivo a la derecha; el botón <b>Ver tiquete de ejemplo en PDF</b> envía al servidor la configuración que está en pantalla y abre un PDF con datos ficticios en una pestaña nueva.</p>
+
+  <h4>Logo de la empresa</h4>
+  <p>El logo aparece arriba del tiquete y también se usa en correos y portales. Se puede cargar un archivo PNG, JPG, SVG o WebP de hasta 500 KB con <b>Cargar logo</b> / <b>Reemplazar logo</b>, o quitarlo con <b>Quitar</b>. El cambio de logo se guarda junto con el tiquete con el botón <b>Guardar tiquete y logo</b>. Solo un administrador de la organización o un superadministrador ve estos controles; el resto ve el texto “Solo un administrador de la organización puede cambiar el logo”.</p>
+  <div class="tip"><svg><use href="#i-info"/></svg><div>El PDF del tiquete solo incrusta logos <b>PNG o JPG</b>. Un logo SVG o WebP se ve en la aplicación y en la vista previa, pero el tiquete impreso sale sin imagen. Si no hay logo, el tiquete se genera sin logo.</div></div>
+
+  <h4>Encabezado</h4>
+  <p>Los datos de la empresa que se imprimen arriba del tiquete se capturan en cinco campos de hasta 200 caracteres: <b>Razón social</b>, <b>NIT</b>, <b>Planta o sede</b>, <b>Dirección</b> y <b>Teléfono</b>. Si razón social o NIT se dejan vacíos, se usan el nombre y el NIT de la organización. El encabezado se imprime como líneas de título (razón social, NIT, planta o sede) y líneas de detalle (dirección y teléfono).</p>
+
+  <h4>Filas visibles</h4>
+  <p>Cada casilla decide si esa fila aparece en el tiquete. Todas vienen marcadas por defecto. Las filas son: <b>Cliente</b>, <b>NIT</b>, <b>Generador</b> (solo se muestra si el módulo Residuos está activo; sin ese módulo nunca sale), <b>Placa</b>, <b>Pesos (peso 1, peso 2 y neto)</b>, <b>Método de peso neto</b>, <b>Reparto neto</b>, <b>Tipo de vehículo</b>, <b>Capacidad</b>, <b>Conductor</b>, <b>Producto</b>, <b>Tipo de ingreso</b>, <b>Origen</b>, <b>Destino</b> y <b>Nota</b>. La etiqueta de la fila “Producto” cambia a “Residuo” o al término equivalente según el módulo Residuos.</p>
+
+  <h4>Textos del tiquete</h4>
+  <div class="tbl">
+    <table>
+      <tr><th>Campo</th><th>Qué es</th><th>Límite y valor por defecto</th></tr>
+      <tr><td>Pesaje de entrada</td><td>Texto que identifica la etapa de ingreso.</td><td>100 caracteres. Por defecto “Pesaje de entrada”.</td></tr>
+      <tr><td>Pesaje completo</td><td>Texto que identifica la etapa de salida o cierre del pesaje.</td><td>100 caracteres. Por defecto “Pesaje completo”.</td></tr>
+      <tr><td>Texto del QR</td><td>Leyenda que acompaña el código QR del tiquete.</td><td>200 caracteres. Por defecto “Escanee para ver su servicio en el portal de clientes”.</td></tr>
+      <tr><td>Nota al final</td><td>Texto opcional que sale al final del tiquete.</td><td>Hasta 300 caracteres; vacío significa sin nota.</td></tr>
+    </table>
+  </div>
+  <p class="note">La vista previa lateral refleja los cambios del formulario antes de guardar. Los tiquetes reales usan siempre la última configuración guardada; hasta no pulsar guardar, los pesajes siguen saliendo con el formato anterior.</p>
+
+  <h3>Pestaña App del conductor</h3>
+  <p>Configura lo que la app del conductor pide al registrar una parada. Los cambios aplican a los registros siguientes; las paradas ya guardadas no se modifican.</p>
+
+  <h4>Lista de salida</h4>
+  <p>Son los puntos que el conductor confirma antes de salir a ruta. Se pueden agregar hasta 10, renombrar, reordenar con los botones <b>Subir</b> / <b>Bajar</b> y quitar (debe quedar al menos uno). Cada punto tiene una <b>Clave</b> (1 a 30 caracteres, solo letras, números y guion bajo) y una <b>Etiqueta</b> (1 a 60 caracteres); las claves no se pueden repetir. Por defecto hay cuatro puntos: documentos, mantenimiento, combustible y kit de seguridad.</p>
+
+  <h4>Documento de la parada</h4>
+  <div class="tbl">
+    <table>
+      <tr><th>Campo</th><th>Opciones</th><th>Valor genérico</th></tr>
+      <tr><td>Modo</td><td><b>Oculto</b>, <b>Opcional</b> u <b>Obligatorio</b>.</td><td>Opcional.</td></tr>
+      <tr><td>Nombre del campo</td><td>Texto de 1 a 40 caracteres. Es la etiqueta que se muestra y la que aparece en los mensajes de error.</td><td>“Documento de soporte”.</td></tr>
+    </table>
+  </div>
+  <p>Ejemplos de uso: “Número de manifiesto”, “Remesa” o “Documento de soporte”. Si el modo es obligatorio, la API rechaza el registro de la parada con el mensaje que usa ese nombre configurado; si es oculto, no se pide ni se muestra.</p>
+
+  <h4>Productos y fotos</h4>
+  <ul class="plain">
+    <li><b>Productos:</b> <b>Oculto</b>, <b>Opcional</b> u <b>Obligatorio</b>. Por defecto, opcional. Sin el módulo Residuos se puede registrar cualquier producto activo de la empresa; con Residuos se exige que el producto esté entre los autorizados para el cliente. La lista de productos disponibles se filtra según el módulo.</li>
+    <li><b>Mínimo de fotos:</b> entero de 0 a 5. Por defecto 1. El máximo sigue siendo 5; el mínimo configurado se valida al guardar la parada.</li>
+  </ul>
+
+  <h4>Prueba de entrega</h4>
+  <p>Agrega el bloque de datos de quien recibe el servicio y su firma. Se activa o desactiva con <b>Pedir prueba de entrega</b>; al desactivarla, los tres selectores quedan deshabilitados.</p>
+  <div class="tbl">
+    <table>
+      <tr><th>Dato</th><th>Opciones</th><th>Valor genérico</th></tr>
+      <tr><td>Nombre</td><td><b>Opcional</b> u <b>Obligatorio</b>.</td><td>Obligatorio.</td></tr>
+      <tr><td>Documento</td><td><b>Oculto</b>, <b>Opcional</b> u <b>Obligatorio</b>.</td><td>Opcional.</td></tr>
+      <tr><td>Firma</td><td><b>Oculto</b>, <b>Opcional</b> u <b>Obligatorio</b>.</td><td>Opcional.</td></tr>
+    </table>
+  </div>
+  <p>La firma se captura en la app del conductor y se adjunta al registro de la parada. Después se puede consultar, junto con el nombre y el documento de quien recibió, en el detalle del servicio y en las evidencias del portal del cliente.</p>
+
+  <details class="faq"><summary>Cambié el prefijo de las solicitudes y las anteriores conservan el prefijo viejo.</summary><p>Es lo esperado. El formato solo se aplica a los códigos que se emitan después de guardar; los ya emitidos no se renumeran.</p></details>
+  <details class="faq"><summary>No veo la pestaña Tiquete.</summary><p>La pestaña solo se muestra si el módulo Báscula (<code>WEIGHING</code>) está activo. Si intenta guardar o pedir la sección por API sin ese módulo, la respuesta es 403.</p></details>
+  <details class="faq"><summary>Guardé el tiquete con un logo SVG y no sale en el PDF.</summary><p>El tiquete impreso solo acepta logos PNG o JPG. Cambie el logo a PNG o JPG para que aparezca en el PDF.</p></details>
+  <details class="faq"><summary>La app del conductor sigue pidiendo el número de manifiesto.</summary><p>Revise que el cambio esté guardado en la pestaña App del conductor. Cada organización tiene su propia configuración y la app toma la de la organización activa del conductor.</p></details>
+</section>
+
+<section id="admin-workflows">
+  <div class="kicker">Plataforma · Procesos</div>
+  <h2>Flujos de solicitudes</h2>
+  <p>El <b>flujo de solicitudes</b> define por qué etapas pasa una solicitud de la organización, qué debe cumplirse para salir de cada etapa y qué acción lleva a cuál destino. No es un motor de procesos con tareas paralelas: una solicitud está siempre en <b>una sola etapa</b>, y un conjunto de requisitos se cumple en cualquier orden. La lógica de cotización, cartera, programación y cierre sigue en el código; el flujo decide a qué etapa se pasa y qué falta para poder hacerlo.</p>
+  <p>Cada organización con el módulo <b>Solicitudes</b> (<code>ORDERS</code>) recibe al crearse un flujo por defecto con una versión publicada. El editor está en <b>Plataforma › Flujos de solicitudes</b> y trabaja siempre sobre la organización activa.</p>
+
+  <div class="scr">
+    <h3>Editor de flujos <span class="path">/workflows</span></h3>
+    <p>La ruta exige una organización activa y el módulo Solicitudes. Para entrar se necesita el permiso <code>workflow:read</code> o ser superadministrador. El superadministrador siempre puede ver, editar y publicar, aunque el rol <code>admin</code> de la organización haya perdido esos permisos. El rol <code>admin</code> trae solo <code>workflow:read</code> por defecto: puede ver y probar, pero no editar ni publicar. Editar un borrador exige <code>workflow:update</code>; publicar exige <code>workflow:publish</code>.</p>
+    <h4>Barra superior</h4>
+    <ul class="plain">
+      <li><b>Título y estado:</b> muestra “Flujo de solicitudes” y una etiqueta con el estado de la versión abierta: <span class="chip s-warn">Borrador · guardado</span>, “Borrador · guardando…”, “Borrador · cambios sin guardar”, “Borrador · no se guardó el último cambio”, “Publicado el …” o “Versión N · archivada”. Debajo indica si el borrador se basa en la versión publicada y cuántas solicitudes abiertas tiene esa versión.</li>
+      <li><b>Probar / Dejar de probar:</b> activa o desactiva el modo simulación del lienzo.</li>
+      <li><b>Menú “Más acciones”:</b> permite activar <b>Ver por fases</b> (cambia el lienzo por columnas de Etapa/Revisión/Cotización/Programación/Ejecución/Fin), abrir el submenú <b>Versiones</b>, iniciar un borrador desde plantilla y, si hay un borrador abierto y permiso de edición, <b>Descartar borrador</b>.</li>
+      <li><b>Botón principal:</b> cambia según la versión abierta. En una versión publicada sin borrador aparece <b>Editar</b> (crea un borrador copiando la publicada); si hay un borrador aparece <b>Abrir el borrador</b>; en un borrador aparece <b>Publicar cambios</b>.</li>
+    </ul>
+    <h4>Lienzo e inspector</h4>
+    <p>El lienzo muestra un nodo fijo <b>Entrada</b> y un nodo por etapa. Las etapas se conectan con líneas que representan salidas: el trazo distingue si las usa una persona, el cliente o el sistema. Las salidas entre el mismo par de etapas se agrupan en una línea; al hacer clic en la línea se listan por prioridad. Al seleccionar una etapa se atenúan las líneas que no salen de ella.</p>
+    <ul class="plain">
+      <li><b>Crear etapas:</b> con permiso de edición y un borrador abierto, use <b>+ Etapa</b> o <b>+ Etapa después de «…»</b> (esta última crea la etapa y una salida manual desde la seleccionada). También puede arrastrar etapas en el lienzo para ordenar su posición; las posiciones se guardan en el borrador.</li>
+      <li><b>Editar una etapa:</b> haga clic en el nodo y se abre el inspector con Nombre, Color, Categoría, requisitos y salidas. En <b>Más opciones</b> están el nombre que ve el cliente en el portal, el camino principal (Automático / Siempre en el camino / Nunca en el camino), el permiso de cada requisito manual y el código de la etapa.</li>
+      <li><b>Editar una salida:</b> haga clic en una línea o en una tarjeta de salida. Las salidas manuales editables muestran el formulario completo; las de solo lectura muestran un candado y un resumen.</li>
+      <li><b>Guardado automático:</b> los cambios del borrador se guardan solos 1,2 segundos después del último cambio. Mientras se guarda, la etiqueta superior lo indica. Si el borrador se publicó o se descartó en otra pestaña, el editor avisa que ya no existe y pide recargar.</li>
+      <li><b>Problemas:</b> en la parte inferior, solo en borradores, aparece una barra con los problemas detectados por el validador. Al hacer clic en uno, el lienzo centra la etapa correspondiente.</li>
+      <li><b>Vista por fases:</b> es solo de lectura y organiza las etapas en columnas por categoría; para crear o editar salidas se usa la vista de camino.</li>
+    </ul>
+    <p class="note">En una versión publicada o archivada todo el editor está en solo lectura: no se agregan ni quitan etapas, no se editan salidas y no se guardan posiciones. Tampoco se puede editar el nombre del botón de una salida bloqueada en una versión no borrador. Para cambiar algo hay que crear un borrador con <b>Editar</b>.</p>
+  </div>
+
+  <h3>Versiones: borrador, publicada y archivada</h3>
+  <div class="tbl">
+    <table>
+      <tr><th>Estado</th><th>Qué significa</th><th>Qué se puede hacer</th></tr>
+      <tr><td><span class="chip s-warn">Borrador</span> (<code>DRAFT</code>)</td><td>Versión de trabajo. Solo puede existir un borrador por flujo. Se crea copiando la versión publicada o iniciando desde una plantilla.</td><td>Editar todo, probar, guardar automáticamente, publicar o descartar.</td></tr>
+      <tr><td><span class="chip s-ok">Publicada</span> (<code>PUBLISHED</code>)</td><td>Versión vigente del flujo. Solo puede haber una publicada por flujo.</td><td>Ver, probar y usar como base para un nuevo borrador. No se modifica.</td></tr>
+      <tr><td><span class="chip s-end">Archivada</span> (<code>ARCHIVED</code>)</td><td>Versión que fue publicada y quedó reemplazada al publicar una nueva.</td><td>Ver y probar. No se edita ni se restaura directamente.</td></tr>
+    </table>
+  </div>
+  <ul class="plain">
+    <li><b>Crear borrador:</b> “Editar” copia la versión publicada, incluidas sus posiciones; “Empezar desde plantilla” crea un borrador nuevo a partir de la plantilla disponible en el catálogo. Si ya existe un borrador, la API responde 409 (“Este flujo ya tiene un borrador. Ábrelo o descártalo primero”).</li>
+    <li><b>Descartar borrador:</b> pide confirmación y borra los cambios del borrador; lo publicado no cambia. La versión desaparece del historial.</li>
+    <li><b>Publicar cambios:</b> primero guarda lo pendiente, valida en el servidor y, si hay problemas, los muestra en la barra inferior sin publicar. Si es válido, pide confirmación con el texto “Las solicitudes nuevas seguirán este flujo. Las que ya están abiertas siguen con el anterior”. Al confirmar, la versión publicada anterior pasa a archivada y el borrador pasa a publicada.</li>
+    <li><b>Restaurar:</b> no hay un botón para restaurar una versión archivada. Para volver a una configuración anterior se crea un borrador a partir de la publicada actual (o de la plantilla) y se reproduce el cambio; las versiones archivadas quedan disponibles para consulta en el menú Versiones.</li>
+  </ul>
+  <div class="diagram">
+    <div class="cap">Del borrador a las solicitudes</div>
+    <div class="flow">
+      <div class="box s-warn"><b>Borrador</b>Se edita y se guarda solo</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box s-info"><b>Validar y publicar</b>La versión anterior pasa a archivada</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box s-ok"><b>Solicitudes nuevas</b>Usan la versión publicada nueva</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box s-end"><b>Solicitudes existentes</b>Siguen en la versión con la que nacieron</div>
+    </div>
+  </div>
+
+  <h3>Etapas y categorías</h3>
+  <p>Cada etapa tiene un <b>código</b> técnico (mayúsculas, números y guion bajo; de 2 a 50 caracteres, debe empezar por letra), un <b>nombre</b> visible (hasta 120 caracteres), un <b>nombre para el cliente</b> opcional, un <b>color</b> y una <b>categoría</b>. En etapas nuevas, el código se genera a partir del nombre mientras son borrador; al publicar queda fijo. En etapas que ya existían en la versión publicada, el código no cambia. El código no se muestra al cliente ni se usa para decidir reglas: las pantallas, los efectos y las agrupaciones preguntan por la <b>categoría</b>.</p>
+  <div class="states" role="table">
+    <div class="row head" role="row"><span>Categoría</span><span>Qué significa</span><span>Efecto en el sistema</span></div>
+    <div class="row"><span><span class="chip s-warn">OPEN</span> Abierta</span><span>Recién registrada, nadie la ha revisado.</span><span>Sin efecto especial.</span></div>
+    <div class="row"><span><span class="chip s-bad">BLOCKED</span> En espera</span><span>Detenida hasta que se resuelva algo (verificación, cartera, documento).</span><span>Sin efecto especial.</span></div>
+    <div class="row"><span><span class="chip s-warn">QUOTING</span> Cotización</span><span>Se prepara la cotización.</span><span>Al entrar por acciones de devolución o aprobación de cartera se cancelan las propuestas de entrega de tipo solicitud pendientes.</span></div>
+    <div class="row"><span><span class="chip s-info">QUOTED</span> Cotizada</span><span>Se espera la respuesta del cliente.</span><span>Sin efecto especial.</span></div>
+    <div class="row"><span><span class="chip s-ok">SCHEDULED</span> Programación</span><span>Aceptada: se programa el servicio.</span><span>Cuenta como “en curso”. Al entrar a una etapa de esta categoría (salvo por “Iniciar ejecución”) se marca la solicitud como pendiente de programación.</span></div>
+    <div class="row"><span><span class="chip s-ok">IN_PROGRESS</span> En curso</span><span>El servicio se está prestando.</span><span>Cuenta como “en curso”; no se ofrece la acción de eliminar/rechazar como en etapas previas.</span></div>
+    <div class="row"><span><span class="chip s-end">COMPLETED</span> Terminada</span><span>El servicio se cumplió.</span><span>Cuenta como cerrada. Al entrar se cancelan propuestas de entrega pendientes y ventanas de recibo activas.</span></div>
+    <div class="row"><span><span class="chip s-bad">CANCELLED</span> Cancelada</span><span>No se va a hacer.</span><span>Cuenta como cerrada. Al entrar se cancelan propuestas de entrega pendientes y ventanas de recibo activas.</span></div>
+  </div>
+  <p class="note">Las pantallas de solicitudes y del portal usan el nombre de la etapa o, si existe, su <b>nombre para el cliente</b>, y el color guardado. La etapa <b>Final</b> no se marca a mano: al guardar, el sistema considera final a una etapa de categoría Terminada o Cancelada que no tenga salidas. Las etapas de entrada siguen usando reglas de registro desde el nodo Entrada.</p>
+
+  <h3>Requisitos: automáticos y manuales</h3>
+  <p>Los requisitos son condiciones que deben cumplirse antes de salir de una etapa, pero no impiden estar en ella. Se definen en la etapa y cada salida elige cuáles exige. Un requisito que no está exigido por una salida no bloquea esa salida; si se exige y falta, la transición responde 422 con la lista de lo que falta y la pantalla lo muestra deshabilitado.</p>
+  <div class="tbl">
+    <table>
+      <tr><th>Tipo</th><th>Cómo se crea</th><th>Cómo se cumple</th><th>Quién lo marca</th></tr>
+      <tr><td><b>AUTO</b> (“Lo revisa el sistema”)</td><td>Se elige una comprobación del catálogo fijo. El código del requisito se genera desde el nombre.</td><td>El sistema la calcula al consultar la solicitud y al intentar la transición. No se guarda como marca manual; el historial guarda una foto del resultado.</td><td>Nadie; es automático.</td></tr>
+      <tr><td><b>MANUAL</b> (“Alguien lo marca”)</td><td>Se escribe una etiqueta (hasta 120 caracteres). El código se genera desde ella. Se le asigna un permiso de la lista del catálogo (por defecto <code>wasteRequest:update</code>).</td><td>Una persona con ese permiso lo marca o lo quita en el detalle de la solicitud.</td><td>Una persona autorizada por el permiso del requisito.</td></tr>
+    </table>
+  </div>
+  <p class="note">La marca manual queda ligada a la <b>entrada actual</b> en la etapa: si la solicitud sale y vuelve a la misma etapa, la marca anterior no cuenta y hay que volver a marcarla. Los requisitos automáticos no se guardan como estado; se recalculan en cada consulta y en la transición. El historial conserva la foto de los requisitos al salir. En la versión publicada actual de la plantilla no hay requisitos manuales; las empresas que los necesiten pueden crearlos en su borrador.</p>
+
+  <h4>Catálogo de comprobaciones automáticas</h4>
+  <div class="tbl">
+    <table>
+      <tr><th>Clave</th><th>Etiqueta</th><th>Qué evalúa</th></tr>
+      <tr><td><code>cliente-verificado</code></td><td>Cliente verificado</td><td>El cliente existe y está verificado en el ERP; si la empresa no usa verificación con ERP, el cliente se considera verificado.</td></tr>
+      <tr><td><code>cartera-al-dia</code></td><td>Cartera al día</td><td>El cliente no tiene cartera vencida confirmada.</td></tr>
+      <tr><td><code>cartera-consultable</code></td><td>Cartera consultada</td><td>La consulta de cartera respondió (no falló por indisponibilidad).</td></tr>
+      <tr><td><code>mora-confirmada</code></td><td>Mora confirmada</td><td>La cartera vencida está confirmada; se usa para decidir cartera.</td></tr>
+      <tr><td><code>tarifas-completas</code></td><td>Tarifas completas y vigentes</td><td>Cada ítem y el transporte tienen tarifa vigente para cotizar.</td></tr>
+      <tr><td><code>ejes-definidos</code></td><td>Configuración de ejes definida</td><td>Si la solicitud requiere transporte, los viajes o la configuración de ejes están definidos.</td></tr>
+      <tr><td><code>correo-portal</code></td><td>Cliente con cuenta o correo para el portal</td><td>El cliente tiene cuenta del portal o un correo con el que se le puede invitar.</td></tr>
+      <tr><td><code>contrato-firmado</code></td><td>Contrato firmado</td><td>El cliente subió el contrato firmado que exige la aceptación.</td></tr>
+      <tr><td><code>con-pendiente-programacion</code></td><td>Pendiente de programación</td><td>La solicitud sigue marcada como pendiente de programación.</td></tr>
+      <tr><td><code>sin-servicios-activos</code></td><td>Sin servicios activos</td><td>No hay servicios de la solicitud sin cancelar.</td></tr>
+      <tr><td><code>sin-servicios-en-curso</code></td><td>Sin servicios en curso</td><td>Ningún servicio está en ruta o recolectando.</td></tr>
+      <tr><td><code>viaje-finalizado</code></td><td>Un viaje finalizado</td><td>Al menos un viaje de la solicitud se terminó.</td></tr>
+    </table>
+  </div>
+
+  <h3>Salidas y transiciones</h3>
+  <p>Una <b>salida</b> es una regla que dice: desde esta etapa (o desde la entrada), al ejecutarse una acción, la solicitud va a una etapa de destino si se cumplen sus condiciones y sus requisitos. La salida guarda: etapa de origen, acción, etapa de destino, nombre del botón, quién la dispara, permiso, prioridad, si pide motivo, si exige requisitos de la etapa de origen, sus condiciones y, en salidas manuales propias, los correos a enviar.</p>
+
+  <h4>Quién dispara la salida</h4>
+  <ul class="plain">
+    <li><b>Persona</b> (<code>MANUAL</code>): la usa un usuario desde la pantalla de la solicitud. Puede ser una acción del catálogo sin pantalla propia o una acción propia de la empresa.</li>
+    <li><b>Cliente</b> (<code>CLIENT</code>): la usa el cliente desde el portal al aceptar o rechazar una cotización. Es siempre de solo lectura en el editor.</li>
+    <li><b>Sistema</b> (<code>SYSTEM</code>): la dispara el código al registrar, revalidar con el ERP o iniciar ejecución. Las reglas de entrada (origen nulo) son siempre del sistema.</li>
+  </ul>
+
+  <h4>Salidas de solo lectura y salidas editables</h4>
+  <p>Se consideran <b>bloqueadas</b> (solo lectura) todas las salidas del sistema, las del cliente, las reglas de entrada y las acciones manuales que tienen pantalla propia (dedicadas). En una salida bloqueada no se puede cambiar el destino, el permiso, la prioridad, las condiciones, los requisitos, el motivo ni quitarla; en una versión borrador solo se puede cambiar su <b>nombre visible</b> para usuarios (excepto en las reglas de entrada). Las salidas de cliente muestran el aviso “La decide el cliente”; las del sistema, “Es parte del sistema”; ambas explican que no se puede cambiar el destino ni quitarlas. Sus correos ya los envía el código.</p>
+
+  <div class="tbl">
+    <table>
+      <tr><th>Acción</th><th>Etiqueta</th><th>Quién la dispara</th><th>Pantalla propia</th><th>Editable en el editor</th></tr>
+      <tr><td><code>SUBMIT</code></td><td>Registrar la solicitud</td><td>Sistema (entrada)</td><td>Sí</td><td>No (solo lectura)</td></tr>
+      <tr><td><code>REVIEW</code></td><td>Revisar</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>BLOCK</code></td><td>Bloquear</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>CREDIT_APPROVE</code></td><td>Aprobar mora</td><td>Persona</td><td>Sí</td><td>No (solo lectura)</td></tr>
+      <tr><td><code>TO_QUOTE</code></td><td>Pasar a cotizar</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>TO_SCHEDULING</code></td><td>Pasar a programación</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>QUOTE_SEND</code></td><td>Enviar cotización</td><td>Persona</td><td>Sí</td><td>No (solo lectura)</td></tr>
+      <tr><td><code>CLIENT_ACCEPT</code></td><td>Aceptar cotización</td><td>Cliente</td><td>Sí</td><td>No (solo lectura)</td></tr>
+      <tr><td><code>CLIENT_REJECT</code></td><td>Rechazar cotización</td><td>Cliente</td><td>Sí</td><td>No (solo lectura)</td></tr>
+      <tr><td><code>REQUOTE</code></td><td>Volver a cotizar</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>ERP_CLIENT_CREATED</code></td><td>Revalidar con el ERP</td><td>Sistema</td><td>Sí</td><td>No (solo lectura)</td></tr>
+      <tr><td><code>START_EXECUTION</code></td><td>Iniciar ejecución</td><td>Sistema</td><td>Sí</td><td>No (solo lectura)</td></tr>
+      <tr><td><code>BACK_TO_QUOTE</code></td><td>Devolver a cotización</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>CLOSE</code></td><td>Cerrar</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>REJECT</code></td><td>Rechazar</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+      <tr><td><code>REOPEN</code></td><td>Reabrir</td><td>Persona</td><td>No</td><td>Sí</td></tr>
+    </table>
+  </div>
+  <p>Las salidas editables son las nueve acciones manuales sin pantalla propia (<code>REVIEW</code>, <code>BLOCK</code>, <code>TO_QUOTE</code>, <code>TO_SCHEDULING</code>, <code>REQUOTE</code>, <code>BACK_TO_QUOTE</code>, <code>CLOSE</code>, <code>REJECT</code>, <code>REOPEN</code>) y las <b>acciones propias</b> que cree la empresa. Una acción propia debe ser manual, tener un código en mayúsculas (empieza por letra, luego letras, números o guion bajo; hasta 50 caracteres) y no puede usar un código del catálogo.</p>
+
+  <h4>Campos de una salida editable</h4>
+  <div class="tbl">
+    <table>
+      <tr><th>Campo</th><th>Qué controla</th></tr>
+      <tr><td>Nombre del botón</td><td>Texto que ven los usuarios (hasta 120 caracteres). Puede ser distinto según la salida aunque compartan acción.</td></tr>
+      <tr><td>Lleva a</td><td>Etapa de destino. No puede ser la misma etapa de origen (no hay auto-transiciones); las vueltas a etapas anteriores están permitidas si se marcan como “vuelta atrás”.</td></tr>
+      <tr><td>Pedir un motivo</td><td>Si está marcado, quien toma la salida debe escribir un motivo; el historial lo guarda. En la plantilla, cerrar, rechazar, bloquear, devolver a cotización y reabrir lo piden.</td></tr>
+      <tr><td>Solo se puede si ya…</td><td>Lista de requisitos de la propia etapa. Al marcar uno, esa salida solo se habilita cuando el requisito esté cumplido. Solo se pueden exigir requisitos declarados en la etapa de origen.</td></tr>
+      <tr><td>Quién puede usarla</td><td>Permiso necesario para ejecutar la salida. “Quien puede cambiar el estado” equivale a <code>wasteRequest:update</code>. Si se elige otro permiso, prevalece sobre el permiso general de cambio de estado.</td></tr>
+      <tr><td>Mostrar solo si</td><td>Condiciones que eligen si esta salida es la que se aplica. Varias condiciones se evalúan todas (Y). Cada condición puede ser una comprobación del catálogo o un módulo, y se puede elegir “se cumple / no se cumple” (“está prendido / está apagado” para un módulo). Si no se cumple, la salida no se muestra.</td></tr>
+      <tr><td>Acción</td><td>Una acción manual no dedicada del catálogo o “Acción propia…”. Las salidas con la misma acción desde la misma etapa se agrupan en un solo botón.</td></tr>
+      <tr><td>Orden entre salidas de la misma acción</td><td>Prioridad de 1 a 99. Menor número gana. Solo puede haber una salida con la misma acción y prioridad para la misma etapa. El motor recorre las salidas ordenadas y elige la primera cuyas condiciones se cumplan.</td></tr>
+      <tr><td>Es una vuelta atrás a propósito</td><td>Marca la salida como cíclica permitida. Sin esta marca, un ciclo en el grafo se reporta como problema. No cambia el destino ni el permiso; solo indica al validador que el regreso es intencional.</td></tr>
+      <tr><td>Mandar un correo al tomar esta salida</td><td>Solo en salidas manuales no dedicadas. Ver más abajo.</td></tr>
+    </table>
+  </div>
+
+  <h4>Condiciones con módulos: <code>modulo-activo</code></h4>
+  <p>Además de las doce comprobaciones, una condición puede ser <b>El servicio … está prendido / está apagado</b>, donde “servicio” es un módulo de la organización: Transporte, Solicitudes, Cotización y contrato, Cartera, Portal de clientes, Citas de entrega, Báscula, Residuos, Facturación o Liquidación de transportadores. Es la forma de que una misma salida (por ejemplo, “Aprobar mora” con varios destinos) elija “Pendiente de cotizar” cuando Cotización está activo y “Programada” cuando no lo está. <b>Los módulos solo se usan como condiciones de salida</b>; no son requisitos automáticos seleccionables en la etapa.</p>
+  <p class="note"><b>Diferencia clave:</b> una condición <b>elige</b> entre destinos sin avisar (si no se cumple, simplemente se prueba la siguiente salida de la misma acción). Un requisito <b>bloquea</b>: si la salida elegida lo exige y no está cumplido, la acción queda deshabilitada y la API responde 422 indicando qué falta. Si todas las salidas de una acción tienen condiciones que no se cumplen, la acción no se ofrece.</p>
+
+  <h4>Correos configurables por salida</h4>
+  <p>En las salidas manuales editables se puede activar <b>Mandar un correo al tomar esta salida</b>. Se elige a quién: al <b>cliente</b> de la solicitud, al <b>responsable asignado</b>, a los <b>miembros con uno o más roles</b> (se listan los roles integrados y los personalizados activos) o a <b>otros correos</b> fijos separados por coma. Debe haber al menos un destinatario. Luego se define <b>Asunto</b> (hasta 200 caracteres) y <b>Texto de respaldo</b> (hasta 5000 caracteres), con botones para insertar variables: <code>{folio}</code>, <code>{cliente}</code>, <code>{etapa}</code>, <code>{etapa_anterior}</code>, <code>{accion}</code>, <code>{motivo}</code>, <code>{responsable}</code> y <code>{empresa}</code>.</p>
+  <p>El bloque <b>Plantilla HTML</b> permite editar una plantilla propia y previsualizarla; si no está activa o está vacía, se usa el diseño predeterminado del sistema con el texto de respaldo. La sección “Así se vería” muestra el asunto y el cuerpo con datos de ejemplo. El envío no frena la transición: el cambio de estado y el correo pendiente se escriben juntos, y un despachador envía el correo en segundo plano con reintentos (hasta 5 intentos, con espera creciente). Si no hay destinatarios resolubles, el envío queda omitido; si falla, queda con error para revisión. Solo las salidas manuales sin pantalla propia admiten correo; el validador rechaza el correo en acciones del sistema, del cliente, de entrada o con pantalla propia.</p>
+
+  <h3>Validación, prueba y publicación</h3>
+  <h4>Qué revisa el validador</h4>
+  <ul class="plain">
+    <li><b>Estructura:</b> código de etapa válido y sin duplicados; máximo una etapa inicial; debe existir una etapa inicial o reglas de entrada; al menos una etapa final.</li>
+    <li><b>Etapas:</b> toda etapa debe ser alcanzable desde la entrada (o ser inicial) y desde toda etapa no inicial se debe poder llegar a una final; una etapa final no puede tener salidas; una etapa alcanzable y sin salidas que no sea final se reporta como sin llegada a una final.</li>
+    <li><b>Requisitos:</b> códigos válidos y únicos por etapa; los AUTO deben tener una comprobación del catálogo con parámetros permitidos; los MANUAL deben tener permiso y no llevar comprobación; los requisitos exigidos por una salida deben pertenecer a su etapa de origen.</li>
+    <li><b>Salidas:</b> la etapa de origen y la de destino deben existir; la prioridad no puede repetirse para la misma acción y origen; las reglas de entrada deben ser del sistema; una acción del catálogo solo puede usarse con los disparadores que admite; una acción propia debe ser manual y tener código válido.</li>
+    <li><b>Ciclos:</b> no puede haber un ciclo formado solo por transiciones del sistema; cualquier otro ciclo necesita al menos una salida marcada como <b>vuelta atrás a propósito</b>.</li>
+    <li><b>Correos:</b> la salida debe ser manual, no dedicada y no de entrada; debe tener destinatario, asunto y texto.</li>
+    <li><b>Acciones que el código necesita:</b> al validar un borrador contra la versión publicada, el servidor comprueba que no se hayan eliminado acciones dedicadas, del sistema o del cliente que la versión publicada ya tenía. Si falta una, el error indica “Falta la acción … que el sistema dispara y la versión publicada tiene”.</li>
+    <li><b>Nombres:</b> el editor también marca etapas sin nombre o con nombre repetido (sin distinguir mayúsculas ni tildes simples).</li>
+  </ul>
+  <p>Al guardar el borrador, el servidor rechaza con 422 problemas de forma: etapas con código repetido, requisitos con el mismo código dentro de una etapa, prioridades repetidas para una misma acción y origen, o salidas que exigen requisitos de otra etapa. La validación completa se ejecuta al publicar; los problemas se muestran en la barra inferior con los nombres visibles en lugar de los códigos.</p>
+
+  <h4>Probar sin cambiar solicitudes</h4>
+  <p>El botón <b>Probar</b> activa el modo simulación sobre la versión abierta (borrador, publicada o archivada). Al seleccionar una etapa, el inspector muestra <b>Probar desde «…»</b> con la lista de salidas de esa etapa y su resultado calculado con el motor del flujo:</p>
+  <ul class="plain">
+    <li><span class="chip s-ok">Se puede</span> indica que la salida se ejecutaría, a qué etapa lleva y si pide motivo.</li>
+    <li><span class="chip s-warn">Falta algo</span> muestra la salida en ámbar con los requisitos que faltan según los supuestos.</li>
+    <li><span class="chip s-end">No aplica</span> indica que las condiciones no se cumplen para ninguna salida de esa acción.</li>
+  </ul>
+  <p>Los <b>supuestos</b> son casillas con las comprobaciones que piden las salidas de esa etapa y los requisitos manuales declarados. Por defecto casi todas las comprobaciones se asumen verdaderas, salvo “Mora confirmada”, que empieza falsa; las manuales empiezan sin marcar. También se pueden cargar los datos de una <b>solicitud real por folio</b>: el sistema lee sus transiciones actuales y usa sus comprobaciones como supuestos. Si la solicitud está en otra etapa, avisa cuál es y usa igual sus datos. La simulación no modifica ninguna solicitud ni guarda cambios; el único llamado al servidor es la carga de la solicitud real.</p>
+
+  <h3>Cómo afecta el flujo a cada solicitud</h3>
+  <ul class="plain">
+    <li>Cada solicitud guarda a qué <b>versión</b> del flujo pertenece y en qué <b>etapa</b> (código) está. Su etapa, nombre visible, nombre para el cliente, color y categoría se leen de esa versión.</li>
+    <li>Los cambios de estado del sistema (registrar, revalidar con el ERP, iniciar ejecución, enviar cotización, aceptar o rechazar del cliente, decidir cartera) y los cambios manuales pasan por el motor: se elige la salida según acción, condiciones y prioridad, se validan permiso y requisitos, y se escribe el historial con la acción, el disparador, la versión y la foto de requisitos.</li>
+    <li>La pantalla de la solicitud muestra las acciones manuales disponibles según la etapa y el permiso del usuario; las bloqueadas se ven deshabilitadas con lo que falta. El detalle muestra los requisitos cumplidos o pendientes y, si son manuales, permite marcarlos a quien tenga su permiso.</li>
+    <li>Los efectos ligados a la etapa dependen de la categoría y de la acción, no del código: cancelar propuestas y ventanas al entrar a Terminada o Cancelada, marcar pendiente de programación al entrar a Programación, etc.</li>
+    <li><b>Al publicar una versión nueva:</b> las solicitudes <b>nuevas</b> entran a la versión publicada nueva. Las solicitudes que ya existen (abiertas o cerradas) siguen en la versión con la que se crearon y conservan sus etapas, condiciones y acciones; no se migran automáticamente ni cambian de etapa solas. El editor no incluye todavía una pantalla de migración de solicitudes abiertas entre versiones.</li>
+  </ul>
+
+  <details class="faq"><summary>Soy administrador de la organización y no veo el botón Publicar.</summary><p>El rol <code>admin</code> trae solo <code>workflow:read</code>. Editar y publicar requieren <code>workflow:update</code> y <code>workflow:publish</code>, que por defecto tiene el superadministrador. Un superadministrador puede abrir la organización en modo soporte o asignar esos permisos a un rol personalizado.</p></details>
+  <details class="faq"><summary>Cambié una etapa en el borrador y una solicitud abierta no refleja el cambio.</summary><p>Las solicitudes abiertas siguen en la versión publicada anterior. El cambio solo aplica a las solicitudes nuevas cuando se publica el borrador. Las que ya estaban en la versión anterior no se migran automáticamente.</p></details>
+  <details class="faq"><summary>¿Puedo borrar una etapa que tiene solicitudes?</summary><p>En el borrador puede quitarla. Al publicar, las solicitudes que estaban en esa etapa siguen existiendo en la versión anterior; no se pierden ni se mueven solas. El editor no las reasigna.</p></details>
+  <details class="faq"><summary>No entiendo por qué una salida no aparece en la solicitud.</summary><p>Revise en este orden: que la etapa tenga esa salida para la versión de la solicitud; que el usuario tenga el permiso de la salida; que las condiciones de la salida se cumplan (incluido el módulo activo); y que la acción no esté oculta porque otra salida de la misma acción con menor prioridad ya se cumple.</p></details>
+</section>
+
+<section id="admin-usuarios">
+  <div class="kicker">Plataforma · Soporte</div>
+  <h2>Usuarios (solo superadministrador)</h2>
+  <p><b>Plataforma › Usuarios</b> es una pantalla transversal de soporte: lista usuarios de todas las organizaciones y permite administrar su estado global y sus sesiones. No pertenece a la organización activa y solo está disponible para quien tenga el rol global <b>superadmin</b>; la interfaz redirige a organizaciones si no lo es y la API responde 403.</p>
+
+  <div class="scr">
+    <h3>Pantalla Usuarios <span class="path">/users</span></h3>
+    <p>La consulta carga hasta <b>100 usuarios</b> de la plataforma; no tiene buscador, filtros ni paginación propia. La tabla muestra <b>Acciones</b>, <b>Nombre</b>, <b>Correo</b>, <b>Organización</b> y <b>Estado</b>. En la columna Organización se listan los nombres de las organizaciones a las que pertenece el usuario separados por coma, o “—” si no pertenece a ninguna. El estado se muestra como etiqueta <b>Activo</b> o <b>Desactivado</b>; si la desactivación es temporal, al lado aparece “hasta …” con la fecha y hora de expiración.</p>
+    <h4>Acciones de cada fila</h4>
+    <ul class="plain">
+      <li><b>Sesiones activas:</b> abre un diálogo con las sesiones del usuario. Muestra <b>Dispositivo</b> (el User-Agent tal como lo guarda la plataforma; en las tarjetas móviles se muestra completo y con salto de línea), <b>IP</b> y <b>Última actividad</b>. Cada sesión se puede revocar con <b>Revocar sesión</b>; el botón inferior <b>Revocar todas las sesiones</b> elimina todas las sesiones del usuario. Las revocaciones quedan en auditoría como <b>Sesión de usuario</b>.</li>
+      <li><b>Desactivar:</b> aparece si el usuario está activo. Abre el formulario <b>Desactivar usuario</b>; al confirmar, el usuario no puede iniciar sesión mientras esté desactivado y <b>todas sus sesiones se cierran de inmediato</b>. La acción queda auditada como <b>Usuario</b>.</li>
+      <li><b>Reactivar:</b> aparece si el usuario está desactivado. Limpia la marca de suspensión, el motivo y la fecha de expiración; el usuario puede volver a iniciar sesión con sus credenciales. También queda auditada como <b>Usuario</b>.</li>
+    </ul>
+    <h4>Formulario de desactivación</h4>
+    <div class="tbl">
+      <table>
+        <tr><th>Campo</th><th>Opciones</th><th>Comportamiento</th></tr>
+        <tr><td>Motivo (opcional)</td><td>Texto libre.</td><td>Se guarda como motivo de suspensión. Si se deja vacío, internamente se guarda “No reason”.</td></tr>
+        <tr><td>Duración</td><td><b>1 hora</b>, <b>24 horas</b> (por defecto), <b>7 días</b> o <b>Permanente</b>.</td><td>Con duración, la suspensión vence en ese plazo y el usuario puede volver a entrar; con Permanente no expira y hay que usar Reactivar.</td></tr>
+      </table>
+    </div>
+    <p class="note">Un superadministrador no puede desactivarse a sí mismo: la API rechaza la solicitud. La pantalla no oculta la acción sobre la propia fila, pero el intento devuelve error. Desactivar un usuario bloquea su acceso en <b>todas</b> las organizaciones a las que pertenece, incluidos los portales si la cuenta se usa allí. No elimina al usuario ni sus datos.</p>
+  </div>
+
+  <details class="faq"><summary>¿Desactivar un usuario lo elimina de las organizaciones?</summary><p>No. Solo bloquea el inicio de sesión y cierra sus sesiones. Su membresía, roles e historial se conservan; al reactivarlo o al vencer la suspensión puede volver a entrar.</p></details>
+  <details class="faq"><summary>El usuario no aparece en la lista.</summary><p>La pantalla carga como máximo 100 usuarios y no tiene buscador ni paginación. Si la plataforma supera ese número, la lista no muestra el resto desde esta pantalla.</p></details>
+</section>
+
+<section id="admin-sistema">
+  <div class="kicker">Plataforma · Configuración global</div>
+  <h2>Plataforma › Parámetros del sistema</h2>
+  <p><b>Parámetros del sistema</b> reúne reglas globales de seguridad, la personalización de la pantalla de inicio de sesión y la apariencia de la organización activa. La pantalla es accesible para superadministradores y para administradores de organización; cada pestaña tiene su propio alcance.</p>
+
+  <div class="scr">
+    <h3>Pantalla Parámetros del sistema <span class="path">/system-settings</span></h3>
+    <p>La ruta exige ser superadministrador o tener el rol de organización <code>admin</code>. Las pestañas son: <b>Seguridad</b> y <b>Personalización de inicio de sesión</b> (solo superadministrador) y <b>Apariencia de la organización</b> (superadministrador o administrador de organización). El administrador de organización que entra sin ser superadministrador ve directamente la pestaña de apariencia.</p>
+
+    <h4>Pestaña Seguridad (global)</h4>
+    <p>Sus valores aplican a toda la plataforma, sin importar la organización. Se guardan con el botón <b>Guardar</b> y la API audita el cambio como <b>Configuración del sistema</b>.</p>
+    <div class="tbl">
+      <table>
+        <tr><th>Parámetro</th><th>Valor por defecto</th><th>Validación</th><th>Efecto</th></tr>
+        <tr><td>Intentos máximos de inicio de sesión</td><td>5</td><td>Entero mayor o igual a 1.</td><td>Cantidad de intentos fallidos consecutivos que disparan el bloqueo temporal de la cuenta.</td></tr>
+        <tr><td>Ventana de bloqueo (minutos)</td><td>15</td><td>Entero mayor o igual a 1.</td><td>Duración del bloqueo desde el último intento fallido que alcanza el máximo. Mientras esté bloqueada, el inicio de sesión responde “Cuenta bloqueada temporalmente por demasiados intentos fallidos”.</td></tr>
+        <tr><td>Duración de sesión (minutos)</td><td>30</td><td>Entero entre 1 y 10080 (7 días).</td><td>Vencimiento de las sesiones nuevas y renovación de las existentes al actualizarse. Al superar el plazo, la sesión deja de ser válida y hay que iniciar sesión otra vez.</td></tr>
+        <tr><td>Longitud mínima de contraseña</td><td>8</td><td>Entero mayor o igual a 4. No tiene máximo en el formulario.</td><td>Longitud mínima exigida en registro, cambio de contraseña, restablecimiento y restablecimiento por un administrador. Además siempre se exigen al menos una mayúscula, una minúscula y un número.</td></tr>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>Bloqueo por intentos fallidos:</b> cada intento fallido incrementa el contador de la cuenta. Al llegar al máximo se fija la fecha de bloqueo sumando la ventana de bloqueo. Un inicio de sesión exitoso reinicia el contador y quita el bloqueo. Restablecer la contraseña desde Miembros también limpia el contador y el bloqueo.</li>
+      <li><b>Política de contraseña:</b> la longitud mínima configurada se combina con mayúscula, minúscula y número. La misma política se aplica en el registro, el cambio desde Seguridad, el restablecimiento por correo y el restablecimiento por un administrador. Los componentes de requisitos de la interfaz se actualizan con la longitud vigente.</li>
+      <li><b>Demora de aplicación:</b> la API mantiene estos cuatro valores en una caché interna de 30 segundos. Un cambio guardado puede tardar hasta medio minuto en aplicarse a los inicios de sesión y validaciones siguientes.</li>
+    </ul>
+
+    <h4>Personalización de inicio de sesión (global)</h4>
+    <p>Controla los colores de la pantalla de inicio de sesión: el <b>gradiente detrás del logo</b> en el panel izquierdo y el <b>color de las partículas</b> del panel del formulario. Hay tres selectores de color con su campo de código hexadecimal:</p>
+    <div class="tbl">
+      <table>
+        <tr><th>Campo</th><th>Valor por defecto</th><th>Dónde se ve</th></tr>
+        <tr><td>Gradiente — color inicial</td><td><code>#055114</code></td><td>Inicio del degradado diagonal del panel izquierdo (y color del botón simulado en la vista previa).</td></tr>
+        <tr><td>Gradiente — color final</td><td><code>#0e8c2a</code></td><td>Final del degradado del panel izquierdo.</td></tr>
+        <tr><td>Color de partículas</td><td><code>#055114</code></td><td>Partículas animadas del panel del formulario de autenticación en escritorio; no se muestran en móvil ni con movimiento reducido.</td></tr>
+      </table>
+    </div>
+    <p>Cada campo acepta un selector visual o un código hex de seis dígitos (<code>#rrggbb</code>). Si el valor es distinto del predeterminado, aparece un botón <b>Restablecer</b> que devuelve el color por defecto. La <b>Vista previa</b> reproduce el panel izquierdo y el panel derecho con el formulario de ejemplo y se actualiza con los colores elegidos. Al guardar, los colores se aplican a las pantallas de autenticación (inicio de sesión, registro, recuperación, verificación, etc.). El cambio queda en auditoría dentro de <b>Configuración del sistema</b>.</p>
+
+    <h4>Pestaña Apariencia de la organización (por organización)</h4>
+    <p>No es global: edita la marca de la <b>organización activa</b>. Permite cargar o quitar el <b>logo</b> (PNG, JPG, SVG o WebP de hasta 500 KB), definir los colores <b>primario</b> y <b>secundario</b>, y extraer una paleta sugerida a partir del logo para aplicarla. El logo se ve en la barra lateral y se usa en correos, portales y el tiquete de báscula; los colores se aplican a la apariencia de la organización. Solo pueden guardarla el superadministrador o un miembro con rol <code>admin</code>; si no hay organización activa, la pestaña muestra un aviso y un botón para ir a organizaciones. El guardado se audita como <b>Marca de la organización</b>.</p>
+  </div>
+
+  <details class="faq"><summary>Cambié la duración de sesión y no se aplicó en el acto.</summary><p>Los parámetros de seguridad se leen desde una caché interna de 30 segundos. Espere ese plazo o vuelva a intentar después de medio minuto; las sesiones nuevas y las renovaciones siguientes ya usarán el valor nuevo.</p></details>
+  <details class="faq"><summary>Cambié la longitud mínima de contraseña. ¿Las contraseñas actuales dejan de servir?</summary><p>No. La política se valida al crear o cambiar la contraseña. Las contraseñas ya existentes siguen siendo válidas para iniciar sesión hasta que se cambien o se restablezcan.</p></details>
+  <details class="faq"><summary>¿Por qué no veo las pestañas Seguridad y Personalización de inicio de sesión?</summary><p>Porque son exclusivas del superadministrador. Un administrador de organización solo ve la pestaña Apariencia de la organización, que aplica a su organización activa y no a toda la plataforma.</p></details>
+</section>
+
+<section id="admin-auditoria">
+  <div class="kicker">Administración · Control y seguimiento</div>
+  <h2>Auditoría, Correos enviados y Reportes</h2>
+  <p>Estas tres pantallas responden preguntas distintas: <b>Auditoría</b> dice quién cambió qué y cuándo; <b>Correos enviados</b> muestra el resultado del envío de notificaciones por correo; <b>Reportes</b> resume indicadores de solicitudes. Las tres viven en el grupo <b>Administración</b>, pero tienen permisos, alcance y dependencias de módulo diferentes.</p>
+
+  <div class="scr">
+    <h3>Auditoría <span class="path">/audit-log</span></h3>
+    <p>Registra los cambios realizados sobre los datos de la organización a través de los endpoints auditados: quién los hizo, sobre qué entidad, cuándo, con qué dirección IP y navegador, y qué cambió. Es de solo lectura y está aislada por organización activa. Exige <code>auditLog:read</code>; el rol <code>admin</code> lo trae.</p>
+    <h4>Filtros y columnas</h4>
+    <ul class="plain">
+      <li><b>Filtro por entidad:</b> selector “Todas las entidades” o una entidad con su conteo total, por ejemplo “Cliente (128)”, “Solicitud de recolección (2.340)” o “Ajustes de la empresa (4)”. Los conteos son por entidad en toda la organización, no por el filtro actual. El botón <b>Limpiar filtro</b> aparece cuando hay una entidad seleccionada.</li>
+      <li><b>Tabla:</b> columnas <b>Acciones</b>, <b>Acción</b>, <b>Entidad</b>, <b>Resumen</b>, <b>Actor</b> y <b>Fecha</b>. La acción se muestra como etiqueta (Creación, Actualización, Eliminación, Sincronización, etc.). La entidad muestra su nombre legible y, debajo, un nombre identificador si el registro lo tiene (nombre, folio, código o título). El resumen lista los primeros campos modificados y “+N” si hay más. El actor muestra nombre y correo; la fecha se separa en día y hora.</li>
+      <li><b>Orden y paginación:</b> los eventos más recientes aparecen primero. El pie muestra “desde–hasta de total”, selector de tamaño de página (50, 100, 200, 300 o 500) y botones <b>Anterior</b> / <b>Siguiente</b>. La API admite como máximo 500 filas por solicitud.</li>
+      <li><b>Ver detalle:</b> abre un diálogo con el encabezado (tipo de acción, entidad, fecha, actor y nombre), el detalle de los cambios y un panel lateral de <b>Contexto</b> con la IP, el navegador (con opción de ver el User-Agent completo), el ID del registro y el ID de la solicitud, cada uno con botón de copiar.</li>
+    </ul>
+    <p>El detalle se presenta según el tipo de evento: en actualizaciones muestra <b>Campos modificados</b> con el valor anterior tachado, una flecha y el valor nuevo; en creaciones y eliminaciones muestra <b>Datos registrados</b> o <b>Datos eliminados</b>; en operaciones de sincronización o procesos puede mostrar <b>Resultado</b> (operación exitosa o fallida, código HTTP y mensaje). Los campos vacíos se agrupan en “Campos vacíos (N)” y los campos técnicos como ID, fechas de creación/actualización y organización no se listan como cambios. Si un evento no guardó detalle, el diálogo lo indica.</p>
+    <p class="note"><b>Qué guarda y qué no:</b> la auditoría se escribe en los endpoints marcados para auditar (por ejemplo, altas y cambios de áreas, zonas, sitios, básculas, parámetros, miembros, roles, usuarios, configuración del sistema, ajustes de la empresa, marca, flujos de trabajo, clientes, tarifas, solicitudes, etc.). No es un registro de navegación ni de accesos: no guarda cada inicio de sesión, cambio de contraseña, activación de 2FA ni las invitaciones enviadas por el módulo de organización. Los valores sensibles (contraseñas, tokens, secretos, llaves) se reemplazan por <code>[redacted]</code> antes de guardarse. La pantalla de Auditoría <b>no tiene exportación</b>: no hay botón para descargar el listado ni el detalle.</p>
+    <h4>Entidades que aparecen con más frecuencia</h4>
+    <p>El selector usa nombres legibles; entre otros: Área, Zona, Sitio de disposición, Báscula, Parámetro, Tipo de parámetro, Miembro, Rol, Organización, Integración de la organización, Módulos de la organización, Acceso de soporte, Marca de la organización, Cliente, Tarifa, Tratamiento, Vehículo, Conductor, Ruta fija, Servicio programado, Solicitud de recolección, Documento de solicitud, Ajustes de la empresa, Formulario, Flujo de trabajo, Usuario, Sesión de usuario y Configuración del sistema. Los cambios de una misma operación pueden generar varias entradas si la API audita varios endpoints.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Correos enviados <span class="path">/notifications</span></h3>
+    <p>Muestra el historial de correos generados por la organización activa: notificaciones a clientes, invitaciones y avisos internos. Exige <code>notification:read</code>; el rol <code>admin</code> y el rol <code>comercial</code> lo traen. El historial se alimenta de la cola de correo: cada envío queda registrado al encolarse y luego actualiza su estado según el resultado del servidor SMTP.</p>
+    <div class="tip"><svg><use href="#i-info"/></svg><div><b>Aviso de la propia pantalla:</b> el estado refleja el resultado del envío SMTP en el momento del envío (aceptado o rechazado por el servidor destino). <b>No detecta rebotes posteriores</b> que el proveedor de correo pueda reportar más tarde; un correo en estado “Enviado” pudo haber sido aceptado y luego rebotar o caer en spam sin reflejarse aquí.</div></div>
+    <h4>Filtros y columnas</h4>
+    <ul class="plain">
+      <li><b>Filtro de estado:</b> <b>Todos</b>, <b>En cola</b> (<code>QUEUED</code>), <b>Enviado</b> (<code>SENT</code>) o <b>Fallido</b> (<code>FAILED</code>).</li>
+      <li><b>Filtro por cliente:</b> no tiene selector visible, pero la pantalla acepta el parámetro de URL <code>clientId</code>; el historial de correos de un cliente enlaza con ese filtro.</li>
+      <li><b>Columnas:</b> <b>Cliente</b>, <b>Plantilla</b>, <b>Destinatarios</b>, <b>Fecha y hora de envío</b> y <b>Estado</b>. Si el correo no está asociado a un cliente, aparece “Correo de sistema”. En las tarjetas móviles, un correo fallido muestra además el campo <b>Error</b>.</li>
+      <li><b>Plantillas:</b> se traducen a nombres legibles como Verificación de correo, Restablecimiento de contraseña, Invitación a organización, Invitación al portal de clientes, Acceso al portal de clientes, Restablecimiento de contraseña del portal, Invitación a la app de conductores, Recordatorio de próximo servicio, Aviso de avance de solicitud, Aviso de asignación, Servicio registrado, Recolección registrada, Aviso de flujo de trabajo y otras alertas de solicitudes, propuestas y tripulación. Una plantilla no mapeada se muestra como “Correo de notificación”.</li>
+      <li><b>Paginación:</b> últimos correos primero, pie “desde–hasta de total”, selector de tamaño de página (50 a 500) y botones <b>Anterior</b> / <b>Siguiente</b>.</li>
+    </ul>
+    <p class="note">La fecha mostrada es la de <b>encolado</b> (cuando se generó el correo), no necesariamente la de entrega. Un correo “En cola” todavía no tiene resultado SMTP; puede pasar a “Enviado” o “Fallido” después. La API admite además filtros por plantilla y rango de fechas, pero la pantalla actual solo expone el filtro de estado y el de cliente por URL. Esta pantalla <b>no tiene exportación</b>.</p>
+  </div>
+
+  <div class="scr">
+    <h3>Reportes <span class="path">/reports</span></h3>
+    <p>Es un tablero de indicadores de solicitudes, propuestas y conversión a contratos. Su permiso es <code>reports:read</code> (lo traen <code>admin</code> y <code>comercial</code>) y su módulo es <b>Residuos</b> (<code>WASTE</code>): aunque el enlace está en Administración, <b>Reportes depende del módulo Residuos</b>. Si el módulo Residuos está apagado, el permiso se filtra y la pantalla no está disponible.</p>
+    <ul class="plain">
+      <li><b>Tarjetas superiores:</b> <b>Propuestas enviadas</b>, <b>Propuestas aceptadas</b>, <b>Propuestas rechazadas</b> y <b>Conversión a contrato</b> (porcentaje redondeado de aceptadas sobre enviadas).</li>
+      <li><b>Solicitudes por estado:</b> tabla con el total de solicitudes y una fila por etapa del flujo por defecto de la empresa que tenga al menos una solicitud; muestra el nombre de la etapa (no el código) y la cantidad.</li>
+      <li><b>Solicitudes por comercial:</b> tabla “Asignadas actualmente” con el nombre del miembro y la cantidad de solicitudes asignadas en este momento. Si no hay asignaciones, muestra “No hay solicitudes asignadas todavía”.</li>
+      <li><b>Alcance:</b> no tiene filtros de fecha, cliente ni estado, ni paginación, ni botón de exportación. Los datos se recalculan al abrir la pantalla; no es un histórico.</li>
+    </ul>
+    <p class="note">La descarga de solicitudes en CSV no está en Reportes: se ejecuta desde la pantalla de <b>Solicitudes</b> con el permiso <code>wasteRequest:export</code>. Auditoría, Correos enviados y Reportes no ofrecen exportación propia.</p>
+  </div>
+
+  <h3>Comparación rápida</h3>
+  <div class="tbl">
+    <table>
+      <tr><th>Pantalla</th><th>Permiso</th><th>Módulo que exige</th><th>Qué muestra</th><th>Exporta</th></tr>
+      <tr><td>Auditoría</td><td><code>auditLog:read</code></td><td>Ninguno (general)</td><td>Cambios sobre datos auditados: actor, acción, entidad, resumen, fecha y detalle.</td><td>No</td></tr>
+      <tr><td>Correos enviados</td><td><code>notification:read</code></td><td>Ninguno (general)</td><td>Correos de la organización con estado SMTP al momento del envío, sin rebotes posteriores.</td><td>No</td></tr>
+      <tr><td>Reportes</td><td><code>reports:read</code></td><td>Residuos (<code>WASTE</code>)</td><td>Indicadores actuales de propuestas, conversión y solicitudes por etapa y por comercial.</td><td>No</td></tr>
+    </table>
+  </div>
+
+  <details class="faq"><summary>Un correo aparece “Enviado” pero el destinatario dice que no lo recibió.</summary><p>El estado “Enviado” significa que el servidor SMTP aceptó el mensaje en el momento del envío. La pantalla no detecta rebotes posteriores, filtros de spam ni errores del proveedor posteriores a esa aceptación. Revise la carpeta de spam y los registros del proveedor de correo.</p></details>
+  <details class="faq"><summary>No encuentro un cambio en Auditoría.</summary><p>Verifique que la acción use un endpoint auditado y que esté mirando la organización correcta. La auditoría no registra navegación, inicios de sesión, cambios de contraseña ni activación de 2FA, y no incluye eventos de otras organizaciones. Si el cambio se hizo por un proceso interno que no audita, tampoco aparecerá.</p></details>
+  <details class="faq"><summary>Aparece Reportes en el menú pero al abrirlo falla.</summary><p>Reportes requiere el módulo Residuos activo y el permiso <code>reports:read</code>. Si el módulo se apagó, el enlace desaparece al refrescar los permisos; si el permiso falta, la ruta redirige a organizaciones. Verifique módulos y rol en la organización activa.</p></details>
+</section>
+
+<section id="admin-asistente">
+  <div class="kicker">Plataforma · Inteligencia artificial</div>
+  <h2>Asistente IA</h2>
+  <p>El <b>Asistente IA</b> es un chat en lenguaje natural que consulta y gestiona datos de la organización activa usando herramientas internas de la plataforma. Vive en <b>Plataforma › Asistente IA</b> y está reservado al rol global <b>superadmin</b>: el enlace solo se muestra a superadministradores, la ruta redirige a quien no lo sea y la API del chat responde 403 a cualquier otro usuario. Además requiere una organización activa; sin ella el servicio devuelve error.</p>
+
+  <div class="scr">
+    <h3>Pantalla Asistente IA <span class="path">/assistant</span></h3>
+    <p>La conversación se muestra en una columna central. Al abrir sin mensajes aparece el estado vacío <b>Pregunta lo que necesites</b>, con una descripción de lo que se puede consultar y cuatro sugerencias pulsables:</p>
+    <ul class="plain">
+      <li>“¿Cuántas solicitudes están bloqueadas por cartera?”</li>
+      <li>“¿Qué vehículos activos no tienen ruta fija asignada?”</li>
+      <li>“¿Qué tarifas hay vigentes y a qué tratamiento aplican?” (o “¿Qué tarifas hay vigentes?” si el módulo Residuos está apagado).</li>
+      <li>“¿Qué roles hay y qué permisos tiene cada uno?”</li>
+    </ul>
+    <p>Las sugerencias se adaptan a los términos de la organización: sin el módulo Residuos, “residuos” se muestra como “productos”.</p>
+
+    <h4>Controles de la conversación</h4>
+    <div class="tbl">
+      <table>
+        <tr><th>Control</th><th>Cómo se usa</th><th>Qué hace</th></tr>
+        <tr><td><b>Enviar</b></td><td>Botón con icono de avión de papel o tecla <b>Enter</b>. <b>Shift+Enter</b> agrega un salto de línea sin enviar.</td><td>Envía el texto escrito como mensaje del usuario. Se deshabilita si el campo está vacío o si ya hay una respuesta en curso. El campo es un área de texto que crece hasta unas cinco líneas.</td></tr>
+        <tr><td><b>Detener</b></td><td>Botón rojo con icono de cuadrado; reemplaza a Enviar mientras la respuesta se está generando.</td><td>Aborta la petición en curso. Si ya se había recibido texto parcial, lo deja en la conversación y le agrega la marca “[detenido]”; si no, no agrega respuesta. El texto del usuario sí queda en la conversación.</td></tr>
+        <tr><td><b>Copiar</b></td><td>Botón con icono de copiar que aparece al pasar el cursor sobre una respuesta del asistente (en la esquina inferior derecha de la burbuja).</td><td>Copia al portapapeles todo el contenido de esa respuesta, incluido el formato Markdown. Muestra un check durante aproximadamente 1,4 segundos. Solo existe para respuestas del asistente, no para los mensajes del usuario.</td></tr>
+        <tr><td><b>Nueva conversación</b></td><td>Botón superior derecho con icono de más.</td><td>Aborta cualquier respuesta en curso y borra todos los mensajes, el texto escrito y el estado de la conversación. Se deshabilita si no hay mensajes ni respuesta en curso. No pide confirmación y no conserva historial.</td></tr>
+      </table>
+    </div>
+    <p>Mientras el asistente trabaja se ve una burbuja con tres puntos animados (“pensando”). Cuando llama a una herramienta se muestra una línea con un indicador giratorio y una etiqueta como “Consultando miembros…”, “Consultando solicitudes…”, “Creando zona…”, “Cambiando estado de la solicitud…”, “Generando exportación de solicitudes…”, etc. Las respuestas se transmiten en tiempo real (streaming) y se renderizan como Markdown. Al pie de la pantalla siempre aparece el aviso: “El asistente puede cometer errores. Verifica la información importante”.</p>
+  </div>
+
+  <h3>Permisos y herramientas</h3>
+  <p>El asistente trabaja sobre la <b>organización activa</b> y con la sesión del superadministrador. No es un canal anónimo ni tiene una organización propia: si cambia la organización activa, las consultas y acciones se hacen sobre la nueva. El catálogo actual tiene <b>68 herramientas</b> agrupadas así:</p>
+  <div class="tbl">
+    <table>
+      <tr><th>Grupo</th><th>Herramientas</th><th>Qué permite</th></tr>
+      <tr><td>Empresa y administración</td><td>10</td><td>Listar y ver miembros; listar y ver áreas; listar y ver roles; listar permisos; listar parámetros; listar tipos de parámetro; consultar auditoría.</td></tr>
+      <tr><td>Zonas</td><td>5</td><td>Listar, ver, crear, actualizar, eliminar y activar/inactivar zonas.</td></tr>
+      <tr><td>Básculas</td><td>5</td><td>Listar, ver, crear, actualizar, eliminar y activar/inactivar básculas.</td></tr>
+      <tr><td>Vehículos</td><td>7</td><td>Listar tipos de vehículo; listar, ver, crear, actualizar, eliminar y activar/inactivar vehículos.</td></tr>
+      <tr><td>Rutas fijas</td><td>7</td><td>Listar, ver, crear, actualizar, eliminar, activar/inactivar rutas y excluir un servicio de una ruta.</td></tr>
+      <tr><td>Clientes</td><td>6</td><td>Listar, ver, crear, actualizar, eliminar y activar/inactivar clientes.</td></tr>
+      <tr><td>Tarifas</td><td>18</td><td>Tarifas de residuo y de vehículo: listar, ver, crear, actualizar, eliminar, activar/inactivar; listar, asignar y desasignar tarifas de cliente.</td></tr>
+      <tr><td>Solicitudes</td><td>10</td><td>Listar, ver, consultar catálogos, buscar tipos de residuo, crear, cambiar estado, revalidar cliente, decidir cartera, exportar y eliminar solicitudes.</td></tr>
+    </table>
+  </div>
+  <ul class="plain">
+    <li><b>Verificación de permisos:</b> las herramientas que consultan información sensible (por ejemplo, solicitudes, auditoría, clientes, tarifas, vehículos, zonas, básculas y rutas) y todas las que modifican datos pasan por el control de permisos de la API con la sesión del usuario. Si el rol efectivo en la organización no tiene el permiso requerido, la herramienta devuelve un error de permiso y el asistente debe explicarlo con claridad; no ejecuta la acción. Las herramientas administrativas de lectura (miembros, áreas, roles, parámetros) se apoyan en el acceso de soporte del superadministrador.</li>
+    <li><b>Confirmación antes de modificar:</b> las instrucciones del asistente exigen que, antes de ejecutar cualquier herramienta de creación, actualización, eliminación, cambio de estado o asignación, resuma exactamente qué va a hacer y espere confirmación explícita del usuario. Tampoco debe encadenar varias modificaciones sin confirmar cada una. Si faltan datos obligatorios, debe pedirlos o resolverlos con herramientas de consulta; no debe inventarlos.</li>
+    <li><b>Sin invención de datos:</b> para responder sobre datos de la organización debe usar exclusivamente las herramientas. Si no encuentra la información, debe decirlo. Si una herramienta falla, recibe el error y puede explicarlo o corregir los argumentos.</li>
+    <li><b>Idioma y formato:</b> responde siempre en español, de forma clara y concisa; usa listas cuando hay varios resultados y tablas cuando son pocos y comparables. No menciona los nombres internos de las herramientas.</li>
+  </ul>
+
+  <h3>Límites técnicos y cuándo no responde</h3>
+  <div class="tbl">
+    <table>
+      <tr><th>Límite o condición</th><th>Valor / comportamiento</th></tr>
+      <tr><td>Usuarios autorizados</td><td>Solo el rol global <code>superadmin</code> con una organización activa. Un administrador de organización, comercial o miembro no ve el enlace y recibe 403 en la API.</td></tr>
+      <tr><td>Mensajes por conversación</td><td>La petición admite de 1 a 50 mensajes. Cada mensaje (usuario o asistente) debe tener entre 1 y 8000 caracteres.</td></tr>
+      <tr><td>Rondas de herramientas</td><td>Por defecto 5 rondas por respuesta, configurables con <code>AI_MAX_TOOL_ROUNDS</code>. Si el modelo sigue pidiendo herramientas al agotar las rondas, la respuesta termina con el evento de cierre sin texto adicional.</td></tr>
+      <tr><td>Modelo y proveedor</td><td>Proveedor compatible con OpenAI configurado con <code>OPENAI_API_KEY</code>, <code>OPENAI_BASE_URL</code> y <code>AI_MODEL</code> (por defecto <code>gpt-4o-mini</code>). Sin <code>OPENAI_API_KEY</code> el chat no está disponible. El chat se transmite por el endpoint SSE <code>POST /api/ai/chat</code>.</td></tr>
+      <tr><td>Historial</td><td>La conversación vive solo en la memoria de la página. Al recargar, cerrar la pestaña o pulsar “Nueva conversación” se pierde; no hay historial guardado ni conversaciones recuperables.</td></tr>
+      <tr><td>Una respuesta a la vez</td><td>Mientras hay una respuesta en curso no se puede enviar otro mensaje; primero hay que esperar o pulsar Detener.</td></tr>
+      <tr><td>Errores de red o del proveedor</td><td>Si la petición falla, se muestra un aviso emergente con el mensaje del error (“No se pudo obtener respuesta de la IA” o el detalle del servidor). La conversación anterior se conserva; el mensaje del usuario queda en la lista sin respuesta.</td></tr>
+    </table>
+  </div>
+  <p><b>Cuándo no responde o no debe usarse:</b> (1) si no hay sesión de superadministrador, no hay organización activa o falta la clave del proveedor; (2) si la pregunta se refiere a otra organización distinta de la activa; (3) si el usuario pide una acción para la que su rol efectivo en la organización no tiene permiso, en cuyo caso la herramienta falla y el asistente lo informa; (4) si se supera el límite de 50 mensajes o de 8000 caracteres por mensaje; (5) si el proveedor del modelo está caído, sin cuota o responde con error; (6) si la pregunta requiere datos que no están en las herramientas (por ejemplo, información externa o documentos que la plataforma no expone); (7) si el usuario pulsa Detener, la respuesta se corta y queda marcada “[detenido]”. Para operaciones sensibles o masivas conviene verificar el resultado en la pantalla correspondiente y en Auditoría, porque el asistente puede equivocarse.</p>
+
+  <details class="faq"><summary>¿El asistente recuerda lo que hablé ayer?</summary><p>No. La conversación solo existe mientras la página está abierta. “Nueva conversación” borra todo y no hay historial persistente.</p></details>
+  <details class="faq"><summary>¿Puede crear o borrar datos sin pedirme confirmación?</summary><p>Las instrucciones del asistente le exigen resumir la acción y esperar confirmación explícita antes de cualquier modificación. Aun así, es un modelo de lenguaje: revise siempre lo que le propone antes de confirmar y compruebe el resultado en la pantalla del módulo y en Auditoría.</p></details>
+  <details class="faq"><summary>Soy administrador de la organización y no veo el Asistente IA.</summary><p>El asistente está limitado al rol global superadministrador. Si necesita acceso, debe solicitarlo a soporte de la plataforma; no se concede desde Roles de la organización.</p></details>
+</section>

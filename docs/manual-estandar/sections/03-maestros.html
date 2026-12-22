@@ -1,0 +1,559 @@
+<section id="maestros-clientes">
+  <div class="kicker">Maestros · Comercial</div>
+  <h2>Clientes</h2>
+  <p>El maestro de <b>Clientes</b> reúne las empresas o personas a las que la organización presta sus servicios. Se administra desde el grupo <b>Comercial</b> del menú lateral y requiere el módulo <b>Transporte (TMS_CORE)</b>, que siempre está activo. Desde esta pantalla se crean los clientes, se controlan sus datos comerciales y de cartera, se les asignan tarifas y flota propia, y se les habilita el acceso al portal.</p>
+
+  <h3>Listado de clientes</h3>
+  <p>La tabla se alimenta del servidor con paginación manual (50 filas por página por defecto), búsqueda con retardo y filtros por columna de selección múltiple. Las columnas visibles, de izquierda a derecha, son:</p>
+  <div class="scr">
+    <div class="tbl">
+      <table>
+        <thead>
+          <tr>
+            <th>Columna</th>
+            <th>Qué muestra</th>
+            <th>Acciones o filtros</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Acciones</td>
+            <td>Menú lateral de la fila (botón de tres puntos; también abre al pasar el cursor).</td>
+            <td>Ver detalle abajo.</td>
+          </tr>
+          <tr>
+            <td>Código</td>
+            <td>Código del cliente, en tipografía monoespaciada.</td>
+            <td>Se propone automáticamente al escribir el nombre; puede editarse.</td>
+          </tr>
+          <tr>
+            <td>Documento</td>
+            <td>NIT o cédula del cliente.</td>
+            <td>Validado al guardar (ver ficha).</td>
+          </tr>
+          <tr>
+            <td>Nombre</td>
+            <td>Razón social o nombre.</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td>SIESA</td>
+            <td>Insignia <b>Verificado</b> o <b>No verificado</b>.</td>
+            <td>Filtro múltiple: Verificado / No verificado. Solo aplica cuando la organización integra sus clientes con un sistema externo.</td>
+          </tr>
+          <tr>
+            <td>Cartera</td>
+            <td>Insignia <b>Al día</b>, <b>Vencida</b> (con etiqueta adicional <b>Permitido</b> si el cliente tiene habilitada la excepción) o <b>Sin verificar</b>.</td>
+            <td>Filtro múltiple: Al día / Vencida / Sin verificar. Los conteos vienen de los facetas del servidor.</td>
+          </tr>
+          <tr>
+            <td>Estado</td>
+            <td>Activo o Inactivo. Si el usuario tiene el permiso <code>client:toggleActive</code>, es un botón que alterna el estado en línea.</td>
+            <td>Filtro múltiple: Activo / Inactivo.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h3>Búsqueda y filtros</h3>
+  <ul class="plain">
+    <li><b>Búsqueda:</b> campo «Buscar por nombre, código o documento». Se aplica tras un pequeño retardo y reinicia la paginación a la primera página.</li>
+    <li><b>Filtros de columna:</b> SIESA, Cartera y Estado usan un desplegable con conteos obtenidos de <code>/api/clients/filters</code>. En móvil se muestran como filtros sueltos encima de la tabla.</li>
+    <li><b>Aviso de cartera:</b> si el cálculo de cartera está desactualizado aparece una nota indicando que algunos clientes pueden figurar como «Sin verificar». La información de facetas se refresca cada minuto.</li>
+    <li><b>Estado vacío:</b> sin filtros muestra «Todavía no hay clientes»; con filtros muestra «Ningún cliente coincide con los filtros aplicados».</li>
+    <li><b>Modo sin conexión:</b> el botón <b>Crear cliente</b> se deshabilita y, si no hay datos en caché, se muestra el esqueleto offline.</li>
+  </ul>
+
+  <h3>Acciones del listado</h3>
+  <p>El botón principal <b>Crear cliente</b> solo aparece con permiso <code>client:create</code>. El menú de cada fila ordena sus acciones así:</p>
+  <ol class="steps">
+    <li><b>Tarifas</b> (permiso <code>tariff:assign</code>): abre el diálogo de tarifas asignadas al cliente (ver «Tarifas del cliente»).</li>
+    <li><b>Flota</b>: abre el panel de vehículos y conductores propios del cliente (pestañas Vehículos / Conductores).</li>
+    <li><b>Generadores</b>: solo visible si la organización tiene activo el módulo <b>Residuos (WASTE)</b>. Abre el panel de generadores asociados al cliente.</li>
+    <li><b>Editar</b> (permiso <code>client:update</code>): abre la ficha del cliente en un diálogo.</li>
+    <li><b>Permitir acciones con cartera</b> / <b>Quitar permiso con cartera</b> (permiso <code>client:allowOverdueCartera</code>): abre el formulario de excepción de cartera.</li>
+    <li><b>Dar acceso al portal</b> (permiso <code>client:invitePortal</code>, módulo <b>CUSTOMER_PORTAL</b> activo y cliente con correo de inicio de sesión): pide confirmación y envía la invitación al correo del cliente con el enlace para crear contraseña.</li>
+    <li><b>Historial de correos</b> (permiso <code>notification:read</code>): navega a «Correos enviados» filtrado por ese cliente.</li>
+  </ol>
+  <p class="note">La acción <b>Eliminar</b> existe en la API (<code>DELETE /api/clients/:id</code>) y el listado conserva su diálogo de confirmación, pero no se ofrece como opción habitual del menú de fila.</p>
+  <div class="tip">
+    <div>En la lista no se muestra la acción <b>Generadores</b> ni la invitación al portal cuando falta el módulo correspondiente. Si el cliente no tiene correo, la opción «Dar acceso al portal» se oculta. La asignación de tarifas requiere además el permiso <code>tariff:assign</code>.</div>
+  </div>
+
+  <h3>Ficha del cliente</h3>
+  <p>El formulario se abre en un diálogo (pantalla completa en móvil) titulado «Crear cliente» o «Editar cliente». Está dividido en secciones con los siguientes campos:</p>
+
+  <h4>Identificación</h4>
+  <ul class="plain">
+    <li><b>Código</b> (obligatorio): se autocompleta a partir del nombre y puede modificarse. Para el código <code>1</code> se omite la validación de documento.</li>
+    <li><b>Documento (NIT/CC)</b> (obligatorio): se limpia con máscara numérica, máximo 13 caracteres, y debe ser un documento válido de cliente; si no lo es, se muestra el mensaje de documento inválido y no se guarda.</li>
+    <li><b>Nombre</b> (obligatorio, máximo 150 caracteres): razón social.</li>
+  </ul>
+
+  <h4>Contacto</h4>
+  <ul class="plain">
+    <li><b>Teléfono</b>.</li>
+    <li><b>Contacto</b>: persona de contacto.</li>
+    <li><b>Correo de inicio de sesión</b>: se valida formato de correo (se guarda en minúsculas). Es el correo con el que se invita al cliente al portal.</li>
+    <li><b>Correo de facturación</b>: campo independiente; no sirve para iniciar sesión.</li>
+    <li><b>Dirección</b>.</li>
+    <li><b>Ciudad</b>, <b>Departamento</b> y <b>País</b>.</li>
+  </ul>
+
+  <h4>Comercial</h4>
+  <ul class="plain">
+    <li><b>Estado de cartera</b> (obligatorio): valor textual, por defecto <code>AL_DIA</code>.</li>
+    <li><b>Actividad económica</b>.</li>
+    <li><b>Fecha de admisión</b> (formato aaaa-mm-dd).</li>
+    <li><b>Días en mora</b> (entero, mínimo 0).</li>
+    <li><b>Tolerancia</b> (decimal).</li>
+    <li><b>Tipo de validación</b> (entero, por defecto 1).</li>
+  </ul>
+
+  <h4>Legal / ambiental</h4>
+  <ul class="plain">
+    <li><b>Representante legal</b>.</li>
+    <li><b>Cédula del representante legal</b>.</li>
+    <li><b>Lugar de expedición de la cédula</b>.</li>
+    <li><b>Número de autoridad ambiental</b>.</li>
+  </ul>
+
+  <h4>Banderas</h4>
+  <ul class="plain">
+    <li><b>Domiciliario</b>.</li>
+    <li><b>Pesar sus vehículos también al salir</b> (solo visible con módulo <b>Báscula / WEIGHING</b>): si está desmarcado, el peso neto se calcula con la tara del vehículo.</li>
+    <li><b>Activo</b>.</li>
+  </ul>
+  <p class="note">Existen en el modelo otros indicadores heredados (agente de comercio exterior, barco, hoja de ruta, chequeo habilitado, hospital) que no se muestran en la ficha estándar. Los campos de <b>estudio de crédito</b> (estado APROBADO/RECHAZADO, cupo de crédito, motivo, fecha y usuario) y el permiso de excepción de cartera con su motivo/fecha/usuario tampoco se editan aquí: el estudio se alimenta desde el flujo de solicitud/cotización con el permiso <code>client:creditStudy</code>, y la excepción de cartera tiene su propio formulario.</p>
+
+  <h4>Excepción de acciones con cartera vencida</h4>
+  <p>El diálogo permite marcar o quitar la bandera <b>Permitir acciones con cartera</b>. Exige un <b>Motivo</b> obligatorio de mínimo 5 y máximo 500 caracteres (queda en auditoría). Si la bandera está activa, el listado muestra la insignia «Permitido» junto a «Vencida» y el cliente puede solicitar entregas desde el portal pese a tener cartera vencida. Al quitarla, vuelve a quedar bloqueado.</p>
+
+  <h4>Tarifas del cliente</h4>
+  <p>Diálogo «Tarifas de {cliente}» con dos secciones independientes: <b>tarifas de residuo/producto</b> (<code>/api/clients/:id/tariffs/items</code>) y <b>tarifas de vehículo</b> (<code>/api/clients/:id/tariffs/vehicles</code>). Cada sección lista las asignaciones con nombre, detalle (residuo · tratamiento · unidad, o tipo de vehículo), estado de la tarifa, vigencia (sin definir, desde, hasta o rango) y valor (negociado o de catálogo), y permite:</p>
+  <ul class="plain">
+    <li><b>Asignar</b> una tarifa: solo se ofrecen tarifas <b>ACTIVA</b> del catálogo que aún no estén asignadas al cliente. Se captura el valor negociado (opcional; vacío usa el valor de catálogo) y la vigencia opcional desde/hasta.</li>
+    <li><b>Editar</b> la asignación: cambia valor negociado y vigencias (la tarifa no se cambia).</li>
+    <li><b>Quitar</b> la asignación (icono de papelera).</li>
+  </ul>
+  <p>Cuando el cliente no tiene asignaciones aparece «Este cliente no tiene tarifas asignadas»; si ya tiene todas las tarifas activas asignadas, el botón Asignar queda deshabilitado.</p>
+
+  <h4>Flota del cliente</h4>
+  <p>Diálogo «Flota de {cliente}» con pestañas:</p>
+  <ul class="plain">
+    <li><b>Vehículos:</b> placa, nombre (solo en el diálogo interno de personal), tipo de vehículo, RUNT, y —con módulo WEIGHING— configuración de ejes, «Pesaje de salida» (Sí/No) y tara, con alerta «Falta tara» cuando corresponde. Búsqueda por placa, nombre, tipo o RUNT. Acciones: Editar y Activar/Desactivar. El formulario captura placa (obligatoria, máscara de placa, máx. 6), nombre (solo personal), tipo de vehículo, configuración de ejes, código RUNT, ¿requiere pesaje de salida? (Sí/No) y tara en kg (mayor que 0 si se informa; opcional si hay pesaje de salida).</li>
+    <li><b>Conductores:</b> nombre, tipo y número de documento, teléfono y estado. Búsqueda por nombre, documento o teléfono. El formulario valida nombre, tipo de documento (CC, CE, TI, Pasaporte), número según el patrón del tipo y teléfono opcional. Acciones: Editar y Activar/Desactivar.</li>
+  </ul>
+  <p>El envío se hace sin conexión solo cuando hay red (botones se deshabilitan offline).</p>
+
+  <h4>Generadores (solo módulo WASTE)</h4>
+  <p>Diálogo «Generadores de {cliente}» con la tabla de generadores: <b>Generador</b> (nombre y etiqueta «El mismo cliente» cuando aplica), <b>Documento</b> (tipo y número) y <b>Estado</b>. Búsqueda no disponible; paginación 10/25/50. Acciones por fila (con permiso <code>client:update</code>): Editar, Activar/Desactivar y Quitar de la lista (no disponible para el propio cliente, marcado como <code>isClient</code>). El formulario captura Nombre o razón social (obligatorio, máx. 200), Tipo de documento (catálogo de tipos de documento del servidor) y Número de identificación (obligatorio, máx. 50, con máscara según el tipo). Si el documento ya existe, el generador se asocia sin duplicarse. Los generadores también se administran desde el portal del cliente («Mis generadores»).</p>
+
+  <div class="states" role="table">
+    <div class="row head"><span>Dato / acción</span><span>Cuándo aparece</span><span>Módulo / permiso</span></div>
+    <div class="row"><span>Menú Clientes</span><span>Siempre (parte del núcleo de transporte).</span><span>TMS_CORE · <code>client</code></span></div>
+    <div class="row"><span>Acción Generadores</span><span>Solo si la organización contrató el módulo de residuos.</span><span>WASTE · <code>client:update</code></span></div>
+    <div class="row"><span>Dar acceso al portal</span><span>Si el cliente tiene correo de inicio de sesión y la organización tiene portal de clientes.</span><span>CUSTOMER_PORTAL · <code>client:invitePortal</code></span></div>
+    <div class="row"><span>Pesar al salir</span><span>Solo con báscula activa.</span><span>WEIGHING</span></div>
+    <div class="row"><span>Estudio de crédito</span><span>Solo desde el flujo de cotización, con permiso específico.</span><span><code>client:creditStudy</code></span></div>
+  </div>
+</section>
+
+<section id="maestros-tarifas">
+  <div class="kicker">Maestros · Comercial</div>
+  <h2>Tarifas</h2>
+  <p>El módulo <b>Tarifas</b> define los precios de catálogo y las condiciones negociadas por cliente. Se accede desde el grupo <b>Comercial</b> con el recurso <code>tariff</code>; está disponible con el módulo <b>Transporte (TMS_CORE)</b>. La pantalla tiene dos pestañas: <b>Residuo/Producto</b> y <b>Vehículo</b>. Los nombres cambian según el módulo de residuos: con WASTE se habla de «Tarifas de residuo»; sin WASTE, de «Tarifas de producto».</p>
+
+  <h3>Tarifas por ítem / residuo</h3>
+  <div class="scr">
+    <div class="tbl">
+      <table>
+        <thead>
+          <tr><th>Columna</th><th>Contenido</th><th>Visibilidad</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Nombre</td><td>Nombre de la tarifa (máx. visual truncado).</td><td>Siempre</td></tr>
+          <tr><td>Tipo de residuo / producto</td><td>Nombre del tipo de residuo o producto asociado.</td><td>Siempre</td></tr>
+          <tr><td>Tratamiento</td><td>Tratamiento asociado.</td><td>Solo con módulo WASTE</td></tr>
+          <tr><td>Unidad</td><td>Unidad de medida (parámetro del catálogo de unidades).</td><td>Siempre</td></tr>
+          <tr><td>Celda</td><td>Celda de disposición resuelta por el vínculo residuo-tratamiento; si no hay, «Sin celda».</td><td>Solo con módulo WASTE</td></tr>
+          <tr><td>Valor/unidad</td><td>Valor formateado en moneda local.</td><td>Siempre</td></tr>
+          <tr><td>Estado</td><td>Activa, Inactiva o Vencida. Activa/Inactiva es un botón clicable si hay permiso <code>tariff:toggleActive</code> (Vencida no se alterna a mano).</td><td>Siempre</td></tr>
+          <tr><td>Vence</td><td>Fecha de vencimiento o «—».</td><td>Siempre</td></tr>
+          <tr><td>Acciones</td><td>Editar (<code>tariff:update</code>) y Eliminar (<code>tariff:delete</code>, con confirmación).</td><td>Siempre</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h4>Formulario de tarifa por ítem / residuo</h4>
+  <ul class="plain">
+    <li><b>Nombre</b> (obligatorio).</li>
+    <li><b>Tipo de residuo/producto</b> (obligatorio): selector con búsqueda; al cambiar se precarga la unidad por defecto del residuo y se limpia el tratamiento. Con WASTE muestra la clasificación.</li>
+    <li><b>Tratamiento</b> (obligatorio con WASTE): solo lista los tratamientos vinculados al tipo de residuo seleccionado. Si el residuo no tiene tratamientos asociados se avisa «Este tipo de residuo no tiene tratamientos asociados».</li>
+    <li><b>Celda de disposición</b> (solo lectura, con WASTE): se resuelve automáticamente desde el vínculo residuo-tratamiento; si no existe, indica «Sin celda parametrizada para este residuo y tratamiento».</li>
+    <li><b>Unidad de medida</b> (obligatoria): parámetros del tipo «unidad de medida».</li>
+    <li><b>Valor por unidad</b> (obligatorio, debe ser mayor que 0).</li>
+    <li><b>Incremento anual (%)</b>: entero/decimal entre 0 y 100, por defecto 0.</li>
+    <li><b>Estado</b>: Activa o Inactiva (por defecto Activa). Al editar una tarifa Vencida se precarga como Activa.</li>
+    <li><b>Fecha de vencimiento</b> (opcional; vacío = sin vencimiento).</li>
+  </ul>
+  <p>El formulario admite valores previos desde la URL (<code>wasteTypeId</code>, <code>tratamientoId</code>, <code>measurementUnitId</code>) cuando se crea una tarifa desde una solicitud o cotización; al guardarla se puede volver a la solicitud. El botón Guardar permanece deshabilitado si falta nombre, valor mayor que 0, tipo, tratamiento (con WASTE) o unidad.</p>
+
+  <h3>Tarifas por vehículo</h3>
+  <p>Representan el <b>valor por viaje</b> según el tipo de vehículo. Columnas: Nombre, Tipo de vehículo, Valor/viaje, Estado (Activa/Inactiva/Vencida, con alternancia si hay permiso), Vence y Acciones (Editar/Eliminar). El formulario pide:</p>
+  <ul class="plain">
+    <li><b>Nombre</b> (obligatorio).</li>
+    <li><b>Tipo de vehículo</b> (obligatorio): parámetros del tipo «tipo de vehículo».</li>
+    <li><b>Valor por viaje</b> (obligatorio, mayor que 0).</li>
+    <li><b>Incremento anual (%)</b> (0 a 100, por defecto 0).</li>
+    <li><b>Estado</b> (Activa/Inactiva).</li>
+    <li><b>Fecha de vencimiento</b> (opcional).</li>
+  </ul>
+  <p>También acepta precarga de <code>vehicleTypeId</code> desde la URL al crear desde una solicitud.</p>
+
+  <h3>Vigencias, incremento y estados</h3>
+  <p>Toda tarifa tiene un <b>estado</b> (ACTIVA / INACTIVA / VENCIDA) y una <b>fecha de vencimiento</b> opcional. La tarifa se considera VENCIDA cuando su fecha ya pasó (no se edita como estado en el formulario; al editarla vuelve a Activa si se guarda). El <b>incremento anual (%)</b> registra el porcentaje anual pactado y el sistema guarda la fecha de última actualización de valor (<code>valueUpdatedAt</code>). En solicitudes solo se pueden elegir tarifas activas y vigentes; una tarifa eliminada, inactiva o vencida impide usar el valor en la generación de tarifas del cliente.</p>
+
+  <h3>Asignaciones a cliente, valores negociados e historial</h3>
+  <p>Además del catálogo, cada cliente puede tener tarifas asignadas (desde el menú <b>Tarifas</b> en el listado de Clientes):</p>
+  <ul class="plain">
+    <li>Se asigna una tarifa por ítem o por vehículo, opcionalmente con <b>valor negociado</b> (si se deja vacío se usa el de catálogo) y rango de <b>vigencia desde / hasta</b>.</li>
+    <li>Una misma tarifa de catálogo no puede asignarse dos veces al mismo cliente.</li>
+    <li>Al seleccionar ítems en una solicitud, el sistema prioriza el valor negociado sobre el valor de lista, mostrando ambos (valor y «Negociado (catálogo X)»).</li>
+    <li>El formulario de tarifas de la solicitud también puede crear tarifas de catálogo al vuelo con los datos del ítem (residuo/producto, tratamiento, unidad) si no existen.</li>
+  </ul>
+
+  <h4>Generación de tarifas del cliente</h4>
+  <p>Cuando un cliente acepta una cotización que incluye contrato, el sistema puede <b>generar las tarifas del cliente</b> a partir de los valores acordados y guardar el detalle como versiones con fecha de vigencia. Cada generación se registra con folio, documentos asociados (cotización, contrato, contrato firmado), fechas del contrato, estado (<b>Generada</b> o <b>Pendiente de revisión</b>), origen (<b>aceptación en el portal</b>) y una lista de <b>pendientes</b> que impidieron completarla. Los motivos de pendiente son:</p>
+  <div class="states" role="table">
+    <div class="row head"><span>Código</span><span>Significado</span><span>Qué hacer</span></div>
+    <div class="row"><span><code>ITEM_SIN_TARIFA</code></span><span>El residuo/producto no tiene tarifa ni valor acordado.</span><span>Crear o asignar tarifa del ítem.</span></div>
+    <div class="row"><span><code>TRANSPORTE_SIN_TARIFA</code></span><span>La solicitud requiere transporte y no hay tarifa de vehículo o valor acordado.</span><span>Asignar tarifa de vehículo.</span></div>
+    <div class="row"><span><code>TARIFA_RESIDUO_NO_DISPONIBLE</code></span><span>La tarifa del residuo está eliminada, inactiva o vencida.</span><span>Reactivar o renovar la tarifa.</span></div>
+    <div class="row"><span><code>TARIFA_VEHICULO_NO_DISPONIBLE</code></span><span>La tarifa de transporte está eliminada, inactiva o vencida.</span><span>Reactivar o renovar la tarifa.</span></div>
+    <div class="row"><span><code>SIN_COTIZACION</code></span><span>No se encontró la cotización generada.</span><span>Verificar documentos de la solicitud.</span></div>
+    <div class="row"><span><code>SIN_CONTRATO</code></span><span>No se encontró el contrato generado.</span><span>Verificar documentos de la solicitud.</span></div>
+    <div class="row"><span><code>SIN_CONTRATO_FIRMADO</code></span><span>No se encontró el contrato firmado por el cliente.</span><span>Solicitar firma o cargar el documento.</span></div>
+    <div class="row"><span><code>SIN_VIGENCIA_CONTRATO</code></span><span>El contrato no tiene fechas de inicio y terminación válidas.</span><span>Corregir fechas del contrato.</span></div>
+  </div>
+  <p>Cada versión generada registra tipo (RESIDUO/VEHÍCULO), tarifa de catálogo y asignación de cliente usadas, dimensiones (residuo, tratamiento, unidad, tipo de vehículo), valor de lista, valor negociado, valor acordado, vigencia desde/hasta y si fue reemplazada por otra versión (<code>supersededAt</code>/<code>supersededById</code>), lo que conforma el historial de tarifas del cliente.</p>
+
+  <div class="tip">
+    <div>Los permisos de tarifas son <code>tariff:create</code>, <code>tariff:update</code>, <code>tariff:delete</code>, <code>tariff:toggleActive</code> y <code>tariff:assign</code>. Sin <code>tariff:assign</code> no aparece la acción «Tarifas» en el cliente. Un usuario con rol comercial típicamente solo tiene acceso de lectura o ninguno: consulte la matriz de roles.</div>
+  </div>
+</section>
+
+<section id="maestros-items">
+  <div class="kicker">Maestros · Catálogos</div>
+  <h2>Residuos / Productos</h2>
+  <p>La pantalla de <b>Residuos</b> o <b>Productos</b> es el catálogo de los ítems que se solicitan y tarifan. Su nombre y columnas dependen del módulo <b>Residuos (WASTE)</b>: con el módulo activo el menú dice <b>Residuos</b>, la entidad se llama «residuo» y aparecen clasificación RESPEL y tratamientos; sin el módulo dice <b>Productos</b>, se habla de «producto» y se ocultan los campos de clasificación. El recurso siempre requiere <code>wasteType</code>, disponible con <b>TMS_CORE</b>.</p>
+
+  <h3>Listado</h3>
+  <div class="scr">
+    <div class="tbl">
+      <table>
+        <thead>
+          <tr><th>Elemento</th><th>Contenido</th><th>Solo con WASTE</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Buscador</td><td>«Buscar por nombre o código» (máx. 100 caracteres en API), con retardo.</td><td>No</td></tr>
+          <tr><td>Código</td><td>Código del ítem, monoespaciado.</td><td>No</td></tr>
+          <tr><td>Nombre</td><td>Nombre del residuo/producto.</td><td>No</td></tr>
+          <tr><td>Código RESPEL</td><td>Código de residuo peligroso o «—».</td><td>Sí</td></tr>
+          <tr><td>Clasificación</td><td>Insignias de <b>Peligroso</b> y/o <b>Ordinario</b>.</td><td>Sí</td></tr>
+          <tr><td>Unidad por defecto</td><td>Nombre de la unidad de medida; si la unidad está bloqueada se muestra «(fija)».</td><td>No</td></tr>
+          <tr><td>Estado</td><td>Activo/Inactivo; botón alternable con permiso <code>wasteType:toggleActive</code>.</td><td>No</td></tr>
+          <tr><td>Acciones</td><td>Editar (<code>wasteType:update</code>) y Eliminar (<code>wasteType:delete</code>, confirmación).</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p>Se muestran tarjetas en móvil y tabla en escritorio. Paginación en servidor con selector de tamaño (opciones globales 50/100/200/300/500) y botones Anterior/Siguiente; el listado viene ordenado por nombre. El botón <b>Crear residuo/producto</b> requiere <code>wasteType:create</code> y conexión.</p>
+
+  <h3>Formulario</h3>
+  <ul class="plain">
+    <li><b>Código</b> (obligatorio): se propone desde el nombre y es editable.</li>
+    <li><b>Nombre</b> (obligatorio): al escribirlo se regenera el código.</li>
+    <li><b>Descripción</b> (opcional).</li>
+    <li><b>Código RESPEL</b> (solo con WASTE, opcional; si queda vacío se guarda nulo).</li>
+    <li><b>Peligroso (RESPEL)</b> y <b>Ordinario</b> (solo con WASTE, casillas). Un residuo se considera peligroso si la casilla está marcada o si tiene código RESPEL informado.</li>
+    <li><b>Unidad de medida por defecto</b>: selector de unidades del catálogo de parámetros (tipo «unidad de medida»). Si está vacío se propone la unidad con código <code>KG</code>.</li>
+    <li><b>No permitir cambiar la unidad</b> (bloqueo): solo aplica si hay unidad seleccionada. Cuando está activo, las solicitudes no dejan cambiar la unidad de ese residuo.</li>
+    <li><b>Activo</b> (por defecto sí).</li>
+  </ul>
+  <p>Al guardar se refrescan los catálogos de solicitudes (unidades, residuos para selectores).</p>
+
+  <h3>Tratamientos, reglas y perfiles</h3>
+  <ul class="plain">
+    <li><b>Tratamientos:</b> solo con WASTE. La relación residuo-tratamiento se edita desde <b>Tratamientos</b> (cada tratamiento declara qué residuos atiende y en qué celda de disposición termina cada par). Un residuo puede tener varios tratamientos; al crear una tarifa o un ítem de solicitud solo se ofrecen los tratamientos vinculados.</li>
+    <li><b>Perfil de cliente / generadores:</b> los generadores se asocian a clientes y se eligen en la solicitud para indicar quién genera el residuo; no son un atributo del residuo.</li>
+    <li><b>Unidades y conversión:</b> las unidades de medida son parámetros del sistema; la unidad por defecto del residuo y la regla de bloqueo determinan la unidad que se propone en solicitudes y tarifas.</li>
+    <li><b>Eliminación:</b> borra lógicamente el ítem (borrado lógico); si está en uso por tarifas o solicitudes, la operación puede ser rechazada por el servidor y el error se muestra en un aviso temporal.</li>
+  </ul>
+</section>
+
+<section id="maestros-catalogos">
+  <div class="kicker">Maestros · Catálogos</div>
+  <h2>Catálogos de operación</h2>
+  <p>Bajo el grupo <b>Catálogos</b> se concentran los maestros que alimentan solicitudes, programación, báscula y pesaje. Excepto <b>Tratamientos</b> (solo módulo WASTE) y <b>Configuración de ejes</b> (solo módulo WEIGHING), el resto está disponible con <b>TMS_CORE</b>.</p>
+
+  <h3>Tratamientos (solo módulo WASTE)</h3>
+  <p>Pantalla con filtro por <b>Tipo de residuo</b> (selector con búsqueda y opción «Todos los residuos»). Columnas: Código, Nombre, <b>Residuos y celdas</b> (por cada vínculo, insignia del residuo → insignia de la celda; hasta 3 visibles y «+N más» con tooltip; si el residuo no tiene celda se muestra «Sin celda» en ámbar), Descripción y Estado (botón Activa/Inactiva con permiso <code>treatment:toggleActive</code>). Acciones: Editar (<code>treatment:update</code>) y Eliminar (<code>treatment:delete</code>).</p>
+  <p>El formulario incluye:</p>
+  <ul class="plain">
+    <li><b>Código</b> (obligatorio, máx. 64), <b>Nombre</b> (obligatorio, máx. 150; propone el código al escribir) y <b>Descripción</b> (máx. 500).</li>
+    <li><b>Tipos de residuo aplicables:</b> lista de filas «Tipo de residuo + Celda de disposición». Cada fila exige ambos valores; no se puede repetir el mismo tipo de residuo (el selector excluye los ya elegidos en otras filas). Las celdas listadas son las activas y no eliminadas. Se agregan o quitan filas; no se guarda mientras haya filas incompletas.</li>
+    <li><b>Activo</b>.</li>
+  </ul>
+  <p>Al guardar se actualizan también los vínculos en las celdas de disposición. Desde la celda se puede ver la lista de pares residuo→tratamiento en modo lectura (diálogo «Residuos y tratamientos») con enlace a Tratamientos si se tiene <code>treatment:read</code>.</p>
+
+  <h3>Celdas de disposición / Lugares</h3>
+  <p>El nombre cambia con el módulo WASTE: con el módulo se llama <b>Celdas de disposición</b> (cabecera «Celdas de disposición final», botón «Crear sitio»); sin el módulo se llama <b>Lugares</b> (botón «Crear lugar»). Vistas en tabla y en tarjetas (selector Tabla/Tarjetas en escritorio). Indicadores: total de sitios/lugares y activos.</p>
+  <div class="scr">
+    <div class="tbl">
+      <table>
+        <thead>
+          <tr><th>Columna / tarjeta</th><th>Contenido</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Acciones</td><td>Con WASTE: <b>Residuos y tratamientos</b> (otro orden de extensión), luego Editar (<code>disposalSite:update</code>, navega a la página de edición) y Eliminar (<code>disposalSite:delete</code>).</td></tr>
+          <tr><td>Código / Nombre</td><td>Identificación del lugar.</td></tr>
+          <tr><td>Dirección</td><td>Texto o «—»; en la tarjeta, también debajo del nombre.</td></tr>
+          <tr><td>Horario</td><td>Texto libre o «—».</td></tr>
+          <tr><td>Capacidad</td><td>Número entero no negativo o «—»; la tarjeta muestra «Capacidad N» si está informada.</td></tr>
+          <tr><td>Descarga</td><td>«Exige confirmar» o «Sin confirmación».</td></tr>
+          <tr><td>Estado</td><td>Activo/Inactivo; botón alternable con permiso <code>disposalSite:toggleActive</code>.</td></tr>
+          <tr><td>Tarjeta: rutas</td><td>Número de rutas fijas que usan el lugar como destino (<code>N rutas</code>).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p>El alta y la edición usan páginas dedicadas («Crear sitio/lugar» y «Editar»). El formulario captura:</p>
+  <ul class="plain">
+    <li><b>Código</b> (obligatorio) y <b>Nombre</b> (obligatorio; propone el código al escribir).</li>
+    <li><b>Horario</b> (texto libre).</li>
+    <li><b>Capacidad</b> (entero mínimo 0; vacío = sin límite).</li>
+    <li><b>Dirección</b> con componente de mapa que permite marcar latitud/longitud.</li>
+    <li><b>Activo</b> (por defecto sí).</li>
+    <li><b>Exige confirmar la descarga</b> (por defecto sí): si está marcada, el conductor o la báscula deben confirmar la descarga en ese lugar.</li>
+  </ul>
+  <p><b>Vínculo residuo-tratamiento-celda:</b> se configura exclusivamente desde el formulario de Tratamientos (cada fila elige residuo y celda). El vínculo determina la celda que se muestra en la tarifa del residuo y la celda final de la solicitud; en la celda solo se consulta. Un cambio de celda en un tratamiento se refleja en las tarifas que resuelven celda en tiempo de consulta.</p>
+
+  <h3>Áreas</h3>
+  <p>Catálogo jerárquico de áreas de la organización (con permiso <code>area</code>). Vistas <b>Tabla</b> y <b>Organigrama</b>; indicadores: áreas totales, activas y con subáreas. Columnas de la tabla: Acciones, Nombre y Estado (Activa/Inactiva, botón con <code>area:toggleActive</code>). Formulario: <b>Nombre</b> (obligatorio), <b>Área padre</b> (opcional; excluye la propia área) y <b>Activa</b>. Acciones: Editar (<code>area:update</code>) y Eliminar (<code>area:delete</code>); al eliminar, las subáreas quedan sin área padre y los miembros sin área asignada. El organigrama permite visualizar la jerarquía y asignar miembros si el usuario es administrador (permiso <code>area:assignMember</code>).</p>
+
+  <h3>Zonas y sectores</h3>
+  <p>Catálogo jerárquico de zonas (con permiso <code>zone</code>). Vistas <b>Tabla</b> y <b>Jerarquía</b>; indicadores: zonas totales, activas y con subzonas. Columnas: Acciones, Nombre y Estado (Activa/Inactiva, botón con <code>zone:toggleActive</code>). Formulario: <b>Nombre</b> (obligatorio), <b>Zona padre</b> (opcional; excluye la propia zona) y <b>Activa</b>. Acciones Editar (<code>zone:update</code>) y Eliminar (<code>zone:delete</code>); al eliminar, las subzonas quedan sin zona padre.</p>
+
+  <h3>Parámetros y tipos de parámetro</h3>
+  <p>Pantalla con dos pestañas: <b>Parámetros</b> y <b>Tipos de parámetro</b>. Los tipos definen la estructura (atributos) que heredan los parámetros creados con ese tipo. Los parámetros son los catálogos reutilizables del sistema (por ejemplo: unidades de medida, tipos de vehículo, tipos de documento u otros definidos por la organización).</p>
+
+  <h4>Pestaña Parámetros</h4>
+  <ul class="plain">
+    <li>Filtro obligatorio por <b>Tipo de parámetro</b>; al seleccionarlo se muestra su descripción. La primera carga elige el primer tipo disponible.</li>
+    <li>Tabla (y tarjetas en móvil): Código, Nombre, Tipo, una columna por cada atributo del tipo (en el orden definido) y Estado. El valor de cada atributo se formatea según su tipo (Sí/No, etiqueta de opción SELECT, enlace «Ver archivo» para FILE, texto/número/fecha directamente). Paginación en servidor con tamaños globales y Anterior/Siguiente.</li>
+    <li>Acciones por fila: Editar (<code>parameter:update</code>) y Eliminar (<code>parameter:delete</code>), ocultas en el tipo «unidad de medida» (ver abajo). Estado alternable con <code>parameter:toggleActive</code>, también oculto en unidades de medida.</li>
+    <li>Botón <b>Crear parámetro</b> (<code>parameter:create</code>) deshabilitado si no hay tipo seleccionado y también oculto para unidades de medida.</li>
+  </ul>
+  <p>El formulario de parámetro captura <b>Tipo</b> (fijo al tipo activo al crear; bloqueado al editar), <b>Código</b>, <b>Nombre</b> (al escribir el nombre se propone el código), <b>Descripción</b>, los <b>atributos dinámicos</b> definidos por el tipo (según su tipo: STRING con etiqueta y asterisco si es requerido; NUMBER con input numérico; DATE con selector de fecha; BOOLEAN con casilla; SELECT con desplegable de opciones; FILE con carga de archivo y vista previa) y <b>Activo</b>.</p>
+  <p class="note">Las <b>unidades de medida</b> son parámetros del sistema: sus filas no se crean, editan, eliminan ni desactivan desde la interfaz; solo se consultan. El factor de conversión es relativo al kilogramo y no es modificable.</p>
+
+  <h4>Pestaña Tipos de parámetro</h4>
+  <ul class="plain">
+    <li>Lista (tarjetas y tabla) con Código, Nombre, Descripción, número de atributos e insignia <b>Sistema</b> cuando el tipo es del sistema. Los tipos de sistema no ofrecen Editar ni Eliminar y se muestran siempre aunque no haya permisos de tipo.</li>
+    <li>Botón <b>Crear tipo</b> con <code>parameterType:create</code>. Acciones Editar (<code>parameterType:update</code>) y Eliminar (<code>parameterType:delete</code>), solo para tipos no sistema.</li>
+  </ul>
+  <p>El formulario de tipo captura <b>Código</b> (obligatorio), <b>Nombre</b> (obligatorio; propone el código), <b>Descripción</b> y una lista de <b>Atributos</b>. Cada atributo tiene:</p>
+  <ul class="plain">
+    <li><b>Nombre</b> (clave interna, obligatorio).</li>
+    <li><b>Etiqueta</b> (texto visible, obligatorio).</li>
+    <li><b>Tipo</b>: STRING, NUMBER, BOOLEAN, DATE, SELECT o FILE.</li>
+    <li><b>Orden</b> (número de visualización; menú menor primero).</li>
+    <li><b>Requerido</b> (casilla).</li>
+    <li><b>Opciones</b> (solo SELECT): texto con formato <code>valor:etiqueta, valor:etiqueta</code> (por ejemplo <code>rojo:Rojo, azul:Azul</code>); si no se indica etiqueta, se usa el valor.</li>
+  </ul>
+  <p>Se pueden agregar y quitar atributos antes de guardar. Los parámetros ya creados mantienen la estructura del tipo al editarlos.</p>
+
+  <h3>Configuración de ejes (solo módulo WEIGHING)</h3>
+  <p>Pantalla visible únicamente con el módulo <b>Báscula</b>. Lista las configuraciones de ejes por tipo de vehículo. Filtros: <b>Tipo de vehículo</b> (todos o uno) y búsqueda por designación. Paginación en servidor con tamaños globales. Columnas: Acciones, Tipo de vehículo, Designación, N.º de ejes, Peso máximo (kg), Tolerancia (%) y Estado (Activo/Inactivo, botón con <code>axleConfiguration:toggleActive</code>). Acciones Editar (<code>axleConfiguration:update</code>) y Eliminar (<code>axleConfiguration:delete</code>).</p>
+  <p>El formulario valida:</p>
+  <ul class="plain">
+    <li><b>Tipo de vehículo</b> (obligatorio; parámetro del tipo «tipo de vehículo»).</li>
+    <li><b>Designación</b> (obligatoria; junto al tipo no puede repetirse).</li>
+    <li><b>Número de ejes</b> (entero mínimo 1).</li>
+    <li><b>Peso máximo (kg)</b> (mayor que 0).</li>
+    <li><b>Tolerancia positiva (%)</b> (entre 0 y 100).</li>
+    <li><b>Activo</b> (se conserva al editar; por defecto sí).</li>
+  </ul>
+  <p>Los ejes se usan en el pesaje (control de sobrepeso con tolerancia), en la ficha de vehículos y como capacidad de carga cuando el módulo Báscula está activo. La etiqueta de una configuración se muestra como «Designación · N ejes · Peso kg (+Tolerancia%)».</p>
+
+  <div class="tip">
+    <div>Permisos por recurso: <code>treatment</code> (solo WASTE), <code>disposalSite</code>, <code>area</code>, <code>zone</code>, <code>parameter</code>, <code>parameterType</code> y <code>axleConfiguration</code> (solo WEIGHING). Cada uno admite las acciones create/update/delete/toggleActive según el catálogo de permisos; el tipo de parámetro solo create/update/delete, y el tratamiento incluye además <code>read</code>.</div>
+  </div>
+</section>
+
+<section id="maestros-flota">
+  <div class="kicker">Maestros · Logística</div>
+  <h2>Flota, conductores y empresas de transporte</h2>
+  <p>Los maestros logísticos se agrupan en <b>Vehículos</b>, <b>Conductores</b> y <b>Empresas de transporte</b>. Requieren el módulo <b>Transporte (TMS_CORE)</b> y los recursos <code>vehicle</code>, <code>driver</code>, <code>transportationCompany</code> y <code>vehicleAssignment</code>.</p>
+
+  <h3>Vehículos</h3>
+  <p>La pantalla tiene selector de propietario (<b>Flota propia</b>, <b>Flota de clientes</b> o <b>Todas</b>), vistas <b>Tabla</b> y <b>Tarjetas</b>, indicadores (total, activos, con ruta asignada) y filtros:</p>
+  <ul class="plain">
+    <li><b>Buscar por placa</b> (normaliza mayúsculas y espacios; también aplica al código interno de maquinaria).</li>
+    <li><b>Estado</b>: Todos / Activos / Inactivos.</li>
+    <li><b>Tipo de vehículo</b>: todos o un tipo activo; en tarjetas se muestra además un resumen por tipo clicable.</li>
+    <li>Botón <b>Limpiar filtros</b> cuando hay filtros activos y contador «N de M vehículos».</li>
+    <li>Orden en tarjetas (selector de orden) y paginación por tarjetas.</li>
+  </ul>
+  <p>Columnas en tabla: Acciones, Placa (o código interno de maquinaria), Nombre (insignia de cliente si el vehículo es de flota de cliente), Tipo (con designación de ejes si WEIGHING), Pesaje (solo WEIGHING: «Entrada y salida» o «Sin pesaje de salida», más «Falta tara» si aplica), Documentos (insignia resumen: «Al día», «N por vencer», «N sin cargar», «N vencidos» o «Sin documentos»; clic abre el detalle) y Estado (Activo/Inactivo, botón con <code>vehicle:toggleActive</code>).</p>
+
+  <h4>Formulario de vehículo</h4>
+  <ul class="plain">
+    <li><b>Clase</b>: Vehículo o Maquinaria.</li>
+    <li><b>Placa</b> (obligatoria para Vehículo; máscara de placa, máx. 6) o <b>Código interno</b> (obligatorio para Maquinaria; máx. 40; se normaliza a mayúsculas sin espacios y solo admite letras, números y guiones intermedios). Un vehículo no puede llevar código interno; una máquina no usa placa.</li>
+    <li><b>Uso medido en</b>: Kilómetros u Horas (horómetro).</li>
+    <li><b>Nombre</b> (opcional).</li>
+    <li><b>Tipo de vehículo</b> (obligatorio con módulo WEIGHING y clase Vehículo; parámetro «tipo de vehículo»).</li>
+    <li><b>Capacidad de carga (kg)</b> (solo cuando NO hay WEIGHING; opcional, mayor que 0, máx. 2 decimales). Con WEIGHING la capacidad se deriva del peso máximo de la configuración de ejes.</li>
+    <li><b>Configuración de ejes</b> (solo WEIGHING y clase Vehículo; obligatoria). Filtra solo configuraciones activas del tipo elegido; si solo hay una se preselecciona.</li>
+    <li><b>Código RUNT</b> (opcional).</li>
+    <li><b>¿Requiere pesaje de salida en báscula?</b> (solo WEIGHING): Sí (pesaje entrada y salida; peso neto = entrada − salida) o No (solo entrada; peso neto = entrada − tara).</li>
+    <li><b>Tara (kg)</b> (solo WEIGHING): mayor que 0, máx. 2 decimales; obligatoria para Vehículo (el mensaje de error recuerda configurar la tara), opcional para Maquinaria.</li>
+  </ul>
+  <p>Los vehículos de cliente (<code>clientId</code> presente) se editan desde la flota del cliente (al pulsar Editar en la lista de vehículos con filtro «Flota de clientes», se abre el formulario de flota del cliente); su detalle y documentos sí se consultan. El alta de vehículo propio requiere <code>vehicle:create</code>.</p>
+
+  <h4>Acciones por vehículo propio</h4>
+  <ol class="steps">
+    <li><b>Detalle y documentos</b>: abre el diálogo con pestañas <b>Documentos</b> y <b>Hoja de vida</b> (la hoja de vida solo existe para vehículos propios).</li>
+    <li><b>Disponibilidad</b>: consulta la disponibilidad del vehículo por fechas/servicios.</li>
+    <li><b>Conductores asignados</b>: asigna o quita conductores (requiere <code>vehicleAssignment</code>).</li>
+    <li><b>Editar</b> (<code>vehicle:update</code>).</li>
+    <li><b>Eliminar</b> (<code>vehicle:delete</code>, confirmación).</li>
+  </ol>
+  <p>En tarjetas, los accesos rápidos son iconos para detalle, disponibilidad, asignaciones, editar y eliminar; la tarjeta muestra además las rutas fijas asignadas (máximo 2 visibles, «+N rutas más») o «Sin rutas asignadas».</p>
+
+  <h4>Documentos del vehículo (hoja de vida documental)</h4>
+  <p>El catálogo de documentos es el parámetro del sistema <code>DOCUMENTO_VEHICULO</code>; cada documento tiene atributos <code>requiresExpiry</code> (exige fecha de vencimiento) y <code>required</code> (obligatorio). De fábrica existen <b>SOAT</b>, <b>Revisión técnico-mecánica</b> y —cuando el módulo WASTE está activo— <b>Póliza ambiental</b>.</p>
+  <ul class="plain">
+    <li>Cada documento muestra etiqueta, estado (<b>Vigente</b>, <b>Por vencer</b> o «Vence en N días», <b>Vencido</b>, <b>Sin cargar</b>), si es opcional, fecha de vencimiento («Vence el …» o «Sin fecha»), quién lo cargó (conductor o personal), nombre del archivo con enlace para verlo/descargarlo y botones <b>Cargar</b>/<b>Reemplazar</b> (<code>vehicle:update</code>) y eliminar (con confirmación).</li>
+    <li>Se aceptan PDF, JPG o PNG, máximo 10 MB. La fecha de vencimiento es obligatoria si el documento la exige, debe ser posterior al año 2000 y no puede ser una fecha inexistente. Los documentos vencen con alerta visual a partir de los 30 días (<code>POR_VENCER</code>).</li>
+    <li>Al eliminar un documento se borra archivo y fecha y queda «Sin cargar».</li>
+    <li>Los documentos son <b>informativos</b>: no bloquean la programación ni las rutas.</li>
+  </ul>
+
+  <h4>Hoja de vida / tarjeta de registro</h4>
+  <p>El formulario de hoja de vida (solo vehículos propios) avanza por pestañas: <b>Tarjeta</b>, <b>Identificación</b>, <b>Características</b> y <b>Propietario y matrícula</b>. En la pestaña Tarjeta se adjunta la foto del frente y, opcionalmente, del reverso (JPG/PNG/WebP, máx. 10 MB), con botón <b>Leer tarjeta con IA</b> que intenta llenar los campos y marca los campos leídos con una insignia «IA»; también se puede diligenciar todo a mano. Hay un archivo de soporte (PDF, JPG o PNG) sin vencimiento.</p>
+  <ul class="plain">
+    <li><b>Identificación:</b> número de licencia de tránsito, placa, VIN, número de motor, número de serie, número de chasis. Si la placa leída no coincide con la del vehículo se muestra una advertencia.</li>
+    <li><b>Características:</b> marca, línea, modelo (año), cilindraje (cc), color, servicio, clase de vehículo, tipo de carrocería, combustible, capacidad, potencia (HP), puertas.</li>
+    <li><b>Propietario y matrícula:</b> propietario, identificación del propietario, fecha de matrícula, fecha de expedición y organismo de tránsito.</li>
+  </ul>
+  <p>Los campos son opcionales; se validan formatos de enteros y fechas. La hoja de vida se guarda con indicador de si fue extraída por OCR y el usuario que la actualizó.</p>
+
+  <h4>Conductores asignados</h4>
+  <p>El diálogo lista los conductores asignados al vehículo con su estado (Activa/Inactiva, botón con <code>vehicleAssignment:toggleActive</code>) y botón para quitar (<code>vehicleAssignment:delete</code>). Para asignar (<code>vehicleAssignment:create</code>) se elige un conductor no asignado; vienen precargados los conductores de la organización y del filtro de propietario activo. Al asignar y quitar se puede disparar una notificación al conductor.</p>
+
+  <h3>Conductores y tripulación</h3>
+  <p>La pantalla tiene pestañas <b>Conductores</b> y <b>Tripulación</b>. En Conductores hay selector de propietario (propia / clientes / todas), indicador de totales, activos y con empresa asociada. Columnas: Acciones, Nombre (con insignia de cliente si es conductor de flota de cliente), Documento (tipo y número), Contacto (correo · teléfono), Empresa (empresa de transporte), App (Con acceso / Sin acceso) y Estado (Activo/Inactivo, botón con <code>driver:toggleActive</code>). Los conductores de cliente no muestran acciones en este listado.</p>
+
+  <h4>Formulario de conductor</h4>
+  <ul class="plain">
+    <li><b>Nombre</b> (obligatorio).</li>
+    <li><b>Correo</b> (obligatorio, formato email; es el usuario de la app del conductor).</li>
+    <li><b>Teléfono</b> (opcional).</li>
+    <li><b>Tipo de documento</b>: Cédula de ciudadanía, Cédula de extranjería, Tarjeta de identidad o Pasaporte.</li>
+    <li><b>Número de identificación</b> (obligatorio, patrón según tipo: CC 6-10 dígitos, CE 7 dígitos, TI 6-11 dígitos, Pasaporte 2 letras + 7 dígitos).</li>
+    <li><b>Empresa de transporte</b> (opcional; «Sin empresa asociada»).</li>
+  </ul>
+  <p>Acciones del conductor:<b> Editar</b> (<code>driver:update</code>), <b>Invitación a la app / Restablecer acceso</b> (<code>driver:invitePortal</code>, solo conductor activo; envía enlace al correo para crear contraseña; si ya tiene usuario reenvía la invitación), <b>Usuario y contraseña / Cambiar contraseña</b> (crea el acceso o define nueva contraseña con la política vigente, confirmación y requisitos visibles) y <b>Eliminar</b> (<code>driver:delete</code>).</p>
+
+  <h4>Tripulación (crew members)</h4>
+  <p>Lista propia con columnas Acciones, Nombre, Cédula, Rol, Correo y Conductor asignado. Formulario: <b>Nombre</b> (obligatorio), <b>Cédula</b> (obligatoria, numérica, máx. 11), <b>Rol</b> (opcional; ej. Ayudante, Operador), <b>Correo</b> (opcional; sin correo no se le notifican asignaciones) y <b>Conductor</b> (opcional; «Sin asignar»). Los miembros se muestran también dentro del diálogo de cada conductor en programación (editor de tripulación). Acciones: Editar (<code>driver:update</code>) y Eliminar (<code>driver:delete</code>).</p>
+
+  <h3>Empresas de transporte (carrier)</h3>
+  <p>Pantalla con indicadores de empresas totales y activas. Columnas: Acciones, Nombre, Documento (tipo y número), Ciudad, Contacto (primer correo · primer teléfono) y Estado (Activa/Inactiva, botón con <code>transportationCompany:toggleActive</code>). Acciones: Editar (<code>transportationCompany:update</code>) y Eliminar (<code>transportationCompany:delete</code>, confirmación).</p>
+  <p>El formulario captura:</p>
+  <ul class="plain">
+    <li><b>Nombre</b> (obligatorio).</li>
+    <li><b>Tipo de documento</b>: NIT, Cédula de ciudadanía, Cédula de extranjería o Pasaporte.</li>
+    <li><b>Número de identificación</b> (obligatorio; patrón por tipo: NIT 9-10 dígitos con dígito de verificación opcional, CC 6-10, CE 7, Pasaporte 2 letras + 7 dígitos; se excluyen puntos).</li>
+    <li><b>País</b>, <b>Departamento</b>, <b>Ciudad</b> y <b>Dirección</b> (todos obligatorios).</li>
+    <li><b>Teléfonos</b>: se agregan uno a uno con Tipo (Fijo/Celular), Indicativo (por defecto +57) y número (4 a 15 dígitos); se requiere al menos uno y se pueden quitar.</li>
+    <li><b>Correos electrónicos</b>: se agregan uno a uno con Tipo (Principal/Facturación/Otro) y correo válido; se requiere al menos uno y se pueden quitar.</li>
+  </ul>
+  <p class="note">La bandera de flota propia (<code>isOwnFleet</code>) existe en el modelo y la API, pero el formulario estándar no la expone. Las empresas activas se usan para asociar conductores y en la programación.</p>
+
+  <div class="tip">
+    <div>Un vehículo o conductor puede ser <b>propio</b> o <b>de cliente</b> (flota del cliente). El selector de propietario de las listas filtra entre ambos mundos. Los documentos y la hoja de vida solo se gestionan para vehículos propios; la tara y el pesaje de salida se configuran en ambos casos cuando el módulo Báscula está activo.</div>
+  </div>
+</section>
+
+<section id="maestros-formularios">
+  <div class="kicker">Maestros · Logística</div>
+  <h2>Formularios</h2>
+  <p>El módulo de <b>Formularios</b> permite construir formularios dinámicos (inspecciones, checklists, encuestas internas), publicarlos por versiones y recoger respuestas de usuarios de la organización. Se accede desde <b>Logística</b>; el menú requiere acceso a <code>form</code> o <code>formSubmission</code>, y el módulo <b>Transporte (TMS_CORE)</b>.</p>
+
+  <h3>Listado de formularios</h3>
+  <p>Tabla (y tarjetas en móvil) con columnas Acciones, Código, Nombre, Descripción y Estado (Activo/Inactivo; botón alternable con <code>form:toggleActive</code>). Botón <b>Crear formulario</b> con <code>form:create</code>.</p>
+  <p>Acciones por fila:</p>
+  <ol class="steps">
+    <li><b>Responder</b> (<code>formSubmission:create</code> y formulario activo): abre la pantalla para llenar el formulario publicado.</li>
+    <li><b>Diseñar</b> (<code>form:manageFields</code>): abre el constructor de campos.</li>
+    <li><b>Respuestas</b> (<code>formSubmission:read</code>): abre el visor de respuestas.</li>
+    <li><b>Editar</b> (<code>form:update</code>): cambia nombre y descripción (el código queda bloqueado tras crear).</li>
+    <li><b>Eliminar</b> (<code>form:delete</code>): confirmación; advierte que se eliminarán campos y las respuestas dejarán de ser accesibles.</li>
+  </ol>
+  <p>El formulario de alta/edición pide <b>Código</b> (obligatorio, solo al crear; se propone desde el nombre), <b>Nombre</b> (obligatorio) y <b>Descripción</b> (opcional).</p>
+
+  <h3>Constructor de formulario</h3>
+  <p>La pantalla «Diseñar formulario» muestra el nombre, código, descripción y una insignia <b>Publicado</b> o <b>Borrador</b>. Tiene las pestañas <b>Diseñar</b> y <b>Vista previa</b> (la vista previa no guarda respuestas).</p>
+  <div class="flow">
+    <div class="box t-sys"><b>Borrador</b>Se crea una versión editable (<code>POST /forms/:id/draft</code>).</div>
+    <div class="box t-com"><b>Campos</b>Agregar, editar, eliminar y reordenar arrastrando.</div>
+    <div class="box t-sys"><b>Publicar</b>Requiere al menos un campo y permiso <code>form:publish</code>.</div>
+    <div class="box t-cli"><b>Versión publicada</b>Queda bloqueada; para cambiarla se crea otro borrador.</div>
+  </div>
+  <p>Mientras el formulario está publicado (versión más reciente sin borrador abierto), los campos se muestran bloqueados y aparece un aviso «Este formulario está publicado. Crea un borrador para modificar sus campos» con botón <b>Crear borrador</b> (si hay <code>form:manageFields</code>). El botón <b>Publicar</b> se deshabilita si no hay campos.</p>
+
+  <h4>Tipos de campo</h4>
+  <div class="scr">
+    <div class="tbl">
+      <table>
+        <thead>
+          <tr><th>Tipo interno</th><th>Etiqueta en pantalla</th><th>Configuración</th><th>Recoge respuesta</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>SHORT_TEXT</code></td><td>Texto corto</td><td>Longitud máxima (máx. del sistema si se omite)</td><td>Sí</td></tr>
+          <tr><td><code>LONG_TEXT</code></td><td>Párrafo</td><td>Longitud máxima; contador caracteres mientras se escribe</td><td>Sí</td></tr>
+          <tr><td><code>NUMBER</code></td><td>Número</td><td>Mínimo, máximo, paso</td><td>Sí</td></tr>
+          <tr><td><code>EMAIL</code></td><td>Correo electrónico</td><td>Sin configuración adicional; valida formato</td><td>Sí</td></tr>
+          <tr><td><code>SELECT</code></td><td>Lista desplegable</td><td>Opciones (valor/etiqueta), permitir opción «Otro»</td><td>Sí</td></tr>
+          <tr><td><code>MULTI_SELECT</code></td><td>Casillas de verificación</td><td>Opciones, permitir «Otro», mínimo/máximo de selección</td><td>Sí</td></tr>
+          <tr><td><code>RADIO</code></td><td>Selección única</td><td>Opciones, permitir «Otro»</td><td>Sí</td></tr>
+          <tr><td><code>DATE</code></td><td>Fecha</td><td>Fecha mínima y máxima (opcionales)</td><td>Sí</td></tr>
+          <tr><td><code>FILE</code></td><td>Archivo</td><td>Tamaño máximo (10 MB por defecto) y tipos aceptados</td><td>Sí (en el constructor; el llenado estándar aún muestra la carga como no disponible)</td></tr>
+          <tr><td><code>SECTION</code></td><td>Sección</td><td>Descripción de la sección; sirve para separar bloques y ordenar</td><td>No</td></tr>
+          <tr><td><code>STATIC_TEXT</code></td><td>Texto informativo</td><td>Contenido (obligatorio); título en lugar de etiqueta</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p>Al agregar o editar un campo se captura: <b>Tipo</b>, <b>Etiqueta</b> (o Título para texto informativo, obligatorio, máx. 150), <b>Texto de ayuda</b> (solo para campos que recogen respuesta, máx. 300), la configuración propia del tipo, y <b>Campo obligatorio</b> (solo para campos que recogen respuesta). La <b>clave</b> interna del campo se genera automáticamente desde la etiqueta (empieza con letra, solo letras, números y guiones bajos, máx. 64; se desduplica si repite) y no se edita manualmente. Los campos SECTION y STATIC_TEXT no son answerables y no se incluyen en las respuestas.</p>
+  <p>La lista de campos permite <b>editar</b>, <b>eliminar</b> y <b>reordenar</b> arrastrando desde el tirador (el orden se guarda al soltar). El orden de visualización depende del campo <code>order</code>.</p>
+
+  <h3>Llenar formulario y respuestas</h3>
+  <ul class="plain">
+    <li><b>Responder</b> muestra el formulario en una tarjeta centrada con nombre, descripción, código, insignia de versión publicada y estado. Si el formulario está inactivo avisa «Este formulario no está aceptando respuestas»; si no tiene versión publicada avisa «Este formulario todavía no ha sido publicado». Solo se renderiza la versión publicada.</li>
+    <li>La validación se hace por campo: obligatorios, formato de correo, longitudes máximas, rangos numéricos, etc.; los errores se traducen a mensajes claros («Este campo es obligatorio», «Ingresa un correo electrónico válido», «Máximo N caracteres»).</li>
+    <li>Al enviar correctamente se muestra «¡Respuesta enviada!» y se ofrece <b>Enviar otra respuesta</b>.</li>
+    <li><b>Respuestas</b> permite navegar entre envíos con anterior/siguiente o el selector, muestra la fecha de cada respuesta, el total y cada campo con su etiqueta y valor formateado (listas unidas por coma, booleanos Sí/No, «—» si está vacío). Los campos que ya no existen se muestran con su clave.</li>
+  </ul>
+  <p class="note">Cada respuesta queda asociada a una versión publicada (<code>formVersionId</code>), a la organización y al usuario que la envió (<code>submittedById</code>).</p>
+
+  <div class="tip">
+    <div>Permisos: <code>form:create</code>, <code>form:update</code>, <code>form:delete</code>, <code>form:toggleActive</code>, <code>form:manageFields</code> y <code>form:publish</code>; para respuestas, <code>formSubmission:create</code> y <code>formSubmission:read</code>. El rol Miembro y el rol Comercial suelen tener solo <code>formSubmission</code>.</div>
+  </div>
+</section>

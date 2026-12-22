@@ -1,0 +1,449 @@
+<section id="que-es">
+  <div class="kicker">Empezar</div>
+  <h2>Qué es Operations360</h2>
+  <p class="lead">Operations360 es una plataforma multiempresa para planear, ejecutar y controlar operaciones de transporte, solicitudes de servicio, patio, báscula y —cuando la empresa lo necesita— residuos. Cada empresa trabaja dentro de su propia <b>organización</b>, con sus usuarios, datos, módulos activos y reglas de operación.</p>
+
+  <h3>Un producto, muchas formas de operar</h3>
+  <p>El <b>modelo estándar</b> separa un núcleo común de transporte de módulos que se activan o desactivan por organización. Una empresa puede usar solo transporte y solicitudes; otra puede sumar cotización, cartera, portal de clientes, citas de entrega, báscula o residuos. Lo que no está activo no aparece en el menú, no se exige en los formularios y la API rechaza las operaciones asociadas.</p>
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Grupo de módulos</th><th>Módulos</th><th>Qué habilita</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Transporte</td><td><b>Transporte</b> (<code>TMS_CORE</code>)</td><td>Clientes, productos, tarifas, flota, rutas, programación y ajustes de la empresa. Siempre está activo y no se puede apagar.</td></tr>
+        <tr><td>Pedidos</td><td><b>Solicitudes</b> (<code>ORDERS</code>)</td><td>Crear, editar, consultar y programar solicitudes de servicio.</td></tr>
+        <tr><td>Pedidos</td><td><b>Cotización y contrato</b> (<code>QUOTES</code>)</td><td>Preparar y enviar cotización y contrato, y permitir que el cliente los acepte. Activa también el portal de clientes.</td></tr>
+        <tr><td>Pedidos</td><td><b>Cartera</b> (<code>CREDIT_CHECK</code>)</td><td>Consultar cartera antes de avanzar una solicitud. Requiere una integración de cartera configurada; sin ella no bloquea solicitudes.</td></tr>
+        <tr><td>Pedidos</td><td><b>Portal de clientes</b> (<code>CUSTOMER_PORTAL</code>)</td><td>Invitar clientes y darles acceso a su propio portal.</td></tr>
+        <tr><td>Patio</td><td><b>Citas de entrega</b> (<code>RECEIVING</code>)</td><td>Propuestas de entrega del cliente, ventanas de recibo y notificaciones asociadas.</td></tr>
+        <tr><td>Patio</td><td><b>Báscula</b> (<code>WEIGHING</code>)</td><td>Básculas, pesajes, tiquetes, configuración de ejes y tara de vehículos.</td></tr>
+        <tr><td>Residuos</td><td><b>Residuos</b> (<code>WASTE</code>)</td><td>Tratamientos, celdas de disposición, generadores y datos de residuos en solicitudes y reportes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">La pantalla de configuración conserva además los módulos de Finanzas (<b>Facturación</b> y <b>Liquidación de transportadores</b>), aunque hoy no tienen pantallas propias y no se muestran como interruptores. Al guardar se conserva su valor.</p>
+
+  <h3>Conceptos que se repiten en toda la aplicación</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Concepto</th><th>Cómo funciona</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Organización</td><td>Es la empresa o razón social sobre la que se trabaja. Todo dato operativo pertenece a una organización y no se mezcla con otra. Siempre hay una organización <b>activa</b> en la barra lateral; si el usuario pertenece a varias, puede cambiar entre ellas.</td></tr>
+        <tr><td>Módulos activables</td><td>Deciden qué funciones existen para la organización. El administrador de plataforma (superadministrador) los activa o desactiva por empresa. Apagar un módulo oculta sus opciones y bloquea sus endpoints, pero <b>no borra los datos</b>; al reactivarlo reaparecen.</td></tr>
+        <tr><td>Roles y permisos</td><td>Dentro de cada organización, un miembro puede tener un rol integrado (<b>Administrador</b>, <b>Miembro</b>, <b>Comercial</b>, <b>Báscula</b>) o un rol personalizado. El rol otorga permisos del tipo <code>recurso:acción</code> (por ejemplo <code>client:create</code> o <code>weighing:registerEntry</code>). El permiso efectivo es la unión de los roles asignados, filtrada por los módulos activos.</td></tr>
+        <tr><td>Flujos configurables</td><td>Los estados y transiciones de una solicitud no están escritos a fuego: el superadministrador puede editar el flujo por organización en <b>Flujos de solicitudes</b>, guardar borradores y publicar versiones. El flujo publicado define qué estados y pasos aplican a las solicitudes abiertas.</td></tr>
+        <tr><td>Catálogos genéricos</td><td>Cuando el módulo <b>Residuos</b> está apagado, la plataforma habla de <b>Productos</b> y <b>Lugares</b> en vez de "Residuos" y "Celdas de disposición". Los tratamientos, generadores y datos propios de residuos se ocultan. El concepto de solicitud sigue siendo el mismo.</td></tr>
+        <tr><td>Términos dinámicos</td><td>La interfaz adapta títulos, columnas y ayudas al módulo activo: con Residuos dice "Residuos", "Celdas de disposición", "Solicitudes de recolección", "recolección"; sin Residuos dice "Productos", "Lugares", "Solicitudes", "recogida". En la API y en los reportes se refleja la misma lógica.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tip"><svg><use href="#i-info"/></svg><div>Operations360 aísla los datos por organización: un usuario solo ve la información de la organización activa a la que pertenece (o de la que visita en modo soporte siendo superadministrador). Cambiar de organización limpia la caché de pantalla para evitar mezclar información.</div></div>
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div>El término "Residuos" no describe a todas las empresas. Si tu operación no maneja residuos, el menú mostrará <b>Productos</b>, <b>Lugares</b> y <b>Solicitudes</b>; es el mismo módulo estándar con terminología genérica.</div></div>
+</section>
+
+<section id="mapa">
+  <div class="kicker">Empezar</div>
+  <h2>El recorrido completo de una solicitud o servicio</h2>
+  <p>El ciclo estándar de una solicitud combina pasos comerciales, de cliente, de logística y de operación. Los módulos activos y el flujo publicado de la organización determinan qué pasos se usan y cuáles se saltan.</p>
+
+  <div class="diagram">
+    <div class="cap">Ciclo de vida estándar de una solicitud</div>
+    <div class="journey">
+      <div class="stop t-cli"><div class="dot"><svg><use href="#i-doc"/></svg></div><div><b>Se crea la solicitud</b><br><small>Cliente en el portal o personal comercial</small></div></div>
+      <div class="stop t-sys"><div class="dot"><svg><use href="#i-check"/></svg></div><div><b>Revisión y cartera</b><br><small>Validación comercial; cartera si el módulo está activo</small></div></div>
+      <div class="stop t-com"><div class="dot"><svg><use href="#i-send"/></svg></div><div><b>Cotización</b><br><small>Comercial prepara y envía; opcional según módulo</small></div></div>
+      <div class="stop t-cli"><div class="dot"><svg><use href="#i-check"/></svg></div><div><b>Aceptación</b><br><small>El cliente acepta o rechaza la cotización</small></div></div>
+      <div class="stop t-com"><div class="dot"><svg><use href="#i-cal"/></svg></div><div><b>Programación</b><br><small>Logística asigna fecha, vehículo y conductor</small></div></div>
+      <div class="stop t-con"><div class="dot"><svg><use href="#i-truck"/></svg></div><div><b>Ejecución en campo</b><br><small>Conductor cumple la ruta y registra resultados</small></div></div>
+      <div class="stop t-bas"><div class="dot"><svg><use href="#i-scale"/></svg></div><div><b>Pesaje y cierre</b><br><small>Báscula si existe; luego cierre administrativo</small></div></div>
+    </div>
+    <div class="legend">
+      <span class="t-cli"><i></i>Cliente</span>
+      <span class="t-sys"><i></i>Sistema / plataforma</span>
+      <span class="t-com"><i></i>Comercial o administración</span>
+      <span class="t-con"><i></i>Conductor</span>
+      <span class="t-bas"><i></i>Báscula</span>
+    </div>
+  </div>
+
+  <h3>Qué cambia según los módulos</h3>
+  <div class="diagram">
+    <div class="cap">Ramas principales del flujo</div>
+    <div class="flow">
+      <div class="box t-com"><span class="who">Comercial / cliente</span><b>Solicitud recibida</b>Se registran cliente, producto o residuo, cantidad, origen/destino y transporte.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-sys"><span class="who">Sistema</span><b>Revisión</b>Se valida cliente y cartera si <code>CREDIT_CHECK</code> está activo. Puede quedar pendiente, bloqueada o lista para cotizar.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-cli"><span class="who">Comercial / cliente</span><b>Cotización</b>Con <code>QUOTES</code> se envía cotización y contrato y el cliente decide. Sin <code>QUOTES</code> la solicitud se programa directamente.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-com"><span class="who">Logística</span><b>Programación y ejecución</b>Se asigna vehículo y conductor. El conductor registra avance y evidencias desde su portal.</div>
+      <div class="arr"><svg><use href="#i-arrow"/></svg></div>
+      <div class="box t-bas"><span class="who">Báscula / comercial</span><b>Cierre</b>Con <code>WEIGHING</code> se registra el pesaje y el tiquete. Después se cierra o rechaza según corresponda.</div>
+    </div>
+  </div>
+
+  <div class="q">¿La organización tiene cotización y contrato activos?</div>
+  <div class="opts c2">
+    <div class="opt">
+      <span class="if">Sí — módulo Cotización y contrato activo</span>
+      <b>Flujo con aceptación del cliente</b>
+      <span>La solicitud pasa por cotización, el cliente la acepta o la rechaza desde su portal o enlace, y solo después llega a programación. Si el cliente rechaza, queda rechazada por el cliente.</span>
+    </div>
+    <div class="opt">
+      <span class="if">No — sin Cotización y contrato</span>
+      <b>Flujo directo a programación</b>
+      <span>La solicitud aprobada pasa a programación sin cotización formal. La aprobación de excepciones de cartera también lleva la solicitud a programación pendiente.</span>
+    </div>
+  </div>
+
+  <h3>Estados de referencia</h3>
+  <p>Los nombres exactos y las transiciones pueden variar por organización porque los define el flujo publicado. Esta tabla resume el significado estándar de los estados en la interfaz:</p>
+  <div class="states">
+    <div class="row head"><span>Estado</span><span>Significado</span><span>Quién lo mueve</span></div>
+    <div class="row"><span><span class="chip s-warn">PENDIENTE</span></span><span>Solicitud registrada y en revisión. Puede requerir documentos, validación de cliente o decisión comercial.</span><span>Comercial / sistema</span></div>
+    <div class="row"><span><span class="chip s-bad">BLOQUEADA</span></span><span>Detenida por cartera vencida o porque la consulta de cartera falló. Puede requerir aprobación o rechazo.</span><span>Comercial con permiso de cartera</span></div>
+    <div class="row"><span><span class="chip s-warn">PENDIENTE_COTIZACION</span></span><span>Lista para que comercial prepare la cotización.</span><span>Comercial</span></div>
+    <div class="row"><span><span class="chip s-info">COTIZADA</span></span><span>Cotización enviada; se espera la decisión del cliente.</span><span>Cliente</span></div>
+    <div class="row"><span><span class="chip s-ok">PROGRAMADA</span></span><span>Aceptada y pendiente de asignación o ya agendada para ejecución.</span><span>Logística / comercial</span></div>
+    <div class="row"><span><span class="chip s-info">EN_EJECUCION</span></span><span>El servicio está en curso o tiene entregas parciales registradas.</span><span>Conductor / operación</span></div>
+    <div class="row"><span><span class="chip s-end">CERRADA</span></span><span>Servicio terminado y cerrado administrativamente.</span><span>Comercial / administración</span></div>
+    <div class="row"><span><span class="chip s-bad">RECHAZADA / RECHAZADA_CLIENTE</span></span><span>Rechazada por la empresa o por el cliente. Queda como registro histórico.</span><span>Comercial / cliente</span></div>
+  </div>
+
+  <div class="tip"><svg><use href="#i-info"/></svg><div>El superadministrador puede publicar un flujo distinto por organización en <b>Plataforma &gt; Flujos de solicitudes</b>. Antes de publicar conviene revisar que todos los estados tengan salida, que las transiciones sean coherentes y que el borrador no rompa las solicitudes abiertas.</div></div>
+</section>
+
+<section id="roles">
+  <div class="kicker">Empezar</div>
+  <h2>Roles, actores y alcance de permisos</h2>
+  <p class="lead">Operations360 distingue tres capas: el rol global de la cuenta (soporte de plataforma, cliente o conductor), el rol dentro de la organización (administrador, comercial, báscula, miembro o personalizado) y los módulos activos de esa organización. Lo que un usuario ve es la intersección de las tres.</p>
+
+  <div class="actors">
+    <div class="actor t-sys"><div class="ico"><svg><use href="#i-cog"/></svg></div><b>Superadministrador</b><span>Rol de plataforma. Ve todas las organizaciones, crea empresas, activa módulos, entra en modo soporte, administra usuarios globales, parámetros del sistema, flujos y el asistente de IA.</span></div>
+    <div class="actor t-com"><div class="ico"><svg><use href="#i-brief"/></svg></div><b>Administrador de organización</b><span>Rol integrado <code>admin</code>. Gestiona miembros, roles, catálogos, tarifas, flota, configuración de su empresa y toda la operación. No edita los permisos del rol Administrador (solo superadministrador).</span></div>
+    <div class="actor t-com"><div class="ico"><svg><use href="#i-doc"/></svg></div><b>Comercial</b><span>Rol integrado <code>comercial</code>. Crea y actualiza solicitudes y clientes, negocia tarifas, adjunta documentos, decide cartera, asigna responsables y revisa propuestas. No elimina registros ni autoriza estudios de crédito.</span></div>
+    <div class="actor t-cli"><div class="ico"><svg><use href="#i-user"/></svg></div><b>Miembro</b><span>Rol integrado <code>member</code>. Acceso base: crear y consultar solicitudes y formularios, y crear parámetros. No ve configuración ni administración salvo que otro rol se lo permita.</span></div>
+    <div class="actor t-bas"><div class="ico"><svg><use href="#i-scale"/></svg></div><b>Operador de báscula</b><span>Rol integrado <code>bascula</code>. Opera el pesaje: consulta pesajes, registra entradas y salidas y consulta tratamientos. Solo aplica cuando el módulo Báscula está activo.</span></div>
+    <div class="actor t-con"><div class="ico"><svg><use href="#i-truck"/></svg></div><b>Conductor</b><span>Cuenta con rol global <code>driver</code>, fuera del panel administrativo. Entra a su portal en el celular, ve los servicios asignados, registra avances, evidencias y pesajes según la operación.</span></div>
+    <div class="actor t-cli"><div class="ico"><svg><use href="#i-user"/></svg></div><b>Cliente del portal</b><span>Cuenta con rol global <code>client</code>, aislada de los demás clientes. Consulta sus solicitudes, documentos y cotizaciones, acepta o rechaza y ve reportes de sus servicios.</span></div>
+  </div>
+
+  <h3>Qué puede hacer cada rol integrado</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Rol</th><th>Acceso principal</th><th>Límites importantes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Superadministrador</td><td>Organizaciones de todas las empresas, usuarios, parámetros del sistema, flujos de solicitudes, asistente de IA; acceso completo como administrador dentro de cada empresa mediante modo soporte.</td><td>No se asigna desde la interfaz de miembros; es un rol global de soporte/plataforma. Sus acciones de soporte quedan auditadas en la organización visitada.</td></tr>
+        <tr><td>Administrador (<code>admin</code>)</td><td>Permisos completos sobre clientes, solicitudes, tarifas, catálogos, flota, báscula, miembros, roles, ajustes, reportes, auditoría y correos.</td><td>Los permisos del rol Administrador solo los edita un superadministrador. No puede modificar ni retirar el rol de un superadministrador en su empresa.</td></tr>
+        <tr><td>Comercial (<code>comercial</code>)</td><td>Solicitudes (crear, leer, editar, exportar, validar cliente, cartera, asignar, documentos, negociar tarifa), clientes (crear, editar, invitar al portal), propuestas de entrega, lectura de tratamientos, reportes y notificaciones; envío de formularios.</td><td>No tiene eliminaciones, no administra miembros/roles/catálogos, no registra pesajes y no autoriza estudios de crédito.</td></tr>
+        <tr><td>Miembro (<code>member</code>)</td><td>Crear y consultar solicitudes; crear parámetros; responder formularios.</td><td>No accede a clientes, tarifas, facturación, administración ni configuración salvo permisos de otro rol o rol personalizado.</td></tr>
+        <tr><td>Báscula (<code>bascula</code>)</td><td>Pesaje: consulta, registro de entrada, registro de salida; lectura de tratamientos.</td><td>No ajusta asignaciones ni administra básculas o catálogos. Sin permiso de báscula no ve el grupo Báscula.</td></tr>
+        <tr><td>Roles personalizados</td><td>Se crean en <b>Administración &gt; Roles</b> con el nombre y los permisos que elijas por módulo. Pueden activarse o desactivarse.</td><td>No amplían lo que la organización tiene contratado: si un módulo está apagado, los permisos de ese módulo quedan ocultos y bloqueados aunque el rol los marque.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Cómo se resuelven los permisos</h3>
+  <ul class="plain">
+    <li><b>Permiso = recurso + acción.</b> Por ejemplo <code>client:create</code> permite crear clientes; <code>wasteRequest:decideCartera</code> permite aprobar o rechazar una solicitud bloqueada por cartera; <code>scale:toggleActive</code> permite activar o inactivar una báscula.</li>
+    <li><b>Los roles se suman.</b> Si un miembro tiene más de un rol, recibe la unión de sus permisos. Un permiso puntual puede exigir varios módulos a la vez, como <code>wasteRequest:negotiateTariff</code> (Solicitudes + Cotización) o <code>wasteRequest:decideCartera</code> (Solicitudes + Cartera).</li>
+    <li><b>Los módulos filtran.</b> Cada recurso pertenece a un módulo: Clientes, Tarifas, Vehículos, Conductores, Rutas y Catálogos base dependen de Transporte; ejes, básculas y pesaje de Báscula; tratamientos y reportes de Residuos; solicitudes y flujos de Solicitudes; notificaciones de propuestas de entrega de Citas de entrega.</li>
+    <li><b>La organización limita el alcance.</b> Un administrador de la empresa A no puede ver ni modificar datos de la empresa B. El cambio de organización activa limpia las consultas en pantalla y el servidor aplica el filtro por organización.</li>
+    <li><b>Los portales están aislados.</b> Un cliente solo ve su propia información y la de sus solicitudes; un conductor solo ve sus servicios asignados. Ambos quedan redirigidos lejos del panel administrativo.</li>
+  </ul>
+
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div>El rol global <b>superadmin</b> no se entrega desde la pantalla de miembros ni desde roles de organización: se asigna por soporte técnico. Un administrador de organización no puede cambiar ni retirar el acceso de un superadministrador en su empresa.</div></div>
+  <details class="faq">
+    <summary>¿Por qué un usuario con un permiso marcado no ve la pantalla?</summary>
+    <p>Revisa tres cosas en orden: que su rol esté asignado en la organización activa, que el módulo dueño de esa pantalla esté activo en la configuración de la empresa y que el usuario haya cambiado a la organización correcta. La visibilidad del menú, los botones y las rutas usan la misma regla que la API.</p>
+  </details>
+</section>
+
+<section id="ingreso">
+  <div class="kicker">Empezar</div>
+  <h2>Entrar al sistema: cuentas, acceso y seguridad</h2>
+  <p class="lead">El acceso al panel administrativo se crea por invitación o registro con verificación de correo. Los clientes y conductores usan portales propios, pero comparten el mismo inicio de sesión y la misma seguridad de cuenta.</p>
+
+  <h3>Crear cuenta y verificar el correo</h3>
+  <ol class="steps">
+    <li><span>Abre <b>Crear cuenta</b> (enlace "Ya tengo cuenta" / "Crear cuenta" desde el inicio de sesión). Completa <b>Nombre</b>, <b>Usuario</b>, <b>Correo electrónico</b> y <b>Contraseña</b>. La contraseña debe cumplir la longitud mínima y los requisitos que muestra el formulario.</span></li>
+    <li><span>Al enviar verás la pantalla <b>Revisa tu correo</b>: se envió un enlace de verificación a tu correo. Haz clic en ese enlace. Si no llega, usa <b>Reenviar correo</b> (o <b>Reenviar correo de verificación</b> cuando estés aceptando una invitación).</span></li>
+    <li><span>Sin el correo verificado no se puede iniciar sesión al panel ni aceptar invitaciones. Si intentas entrar antes, el sistema responde "Verifica tu correo antes de iniciar sesión".</span></li>
+    <li><span>Ya verificado, inicia sesión con tu correo o usuario y tu contraseña.</span></li>
+  </ol>
+
+  <h3>Invitación a una organización</h3>
+  <ol class="steps">
+    <li><span>Un administrador te invita desde <b>Administración &gt; Miembros</b> indicando tu correo y el rol que tendrás. También puede crearte una cuenta directamente desde esa pantalla con nombre, usuario, correo y rol.</span></li>
+    <li><span>Abre el enlace del correo de invitación. Si aún no tienes sesión, la pantalla te ofrece <b>Crear cuenta</b> con el mismo correo de la invitación o <b>Ya tengo cuenta</b> para iniciar sesión. Debes usar el correo al que llegó la invitación.</span></li>
+    <li><span>Si ya tienes sesión pero tu correo no está verificado, aparecerá el aviso para verificar primero; el enlace de la invitación se conserva.</span></li>
+    <li><span>Con el correo verificado pulsa <b>Aceptar invitación</b>. Verás "¡Ya eres miembro de la organización!" y la aplicación te llevará a la organización recién aceptada y a su pantalla inicial permitida.</span></li>
+  </ol>
+
+  <h3>Iniciar sesión</h3>
+  <ol class="steps">
+    <li><span>En <b>Iniciar sesión</b> escribe en el mismo campo tu <b>correo electrónico</b> o tu <b>nombre de usuario</b>, y tu contraseña. Puedes mostrar u ocultar la contraseña con el icono del ojo.</span></li>
+    <li><span>Pulsa <b>Iniciar sesión</b>. Si la cuenta tiene verificación en dos pasos, se te pedirá el código antes de entrar.</span></li>
+    <li><span>Al entrar, el destino depende de tu perfil: cliente → portal del cliente; conductor → portal del conductor; personal con una sola organización → primera pantalla permitida de esa organización (normalmente Clientes si tienes acceso); personal con varias organizaciones o ninguna → <b>Organizaciones</b> para elegir.</span></li>
+  </ol>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Mensaje al iniciar sesión</th><th>Causa y qué hacer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Verifica tu correo antes de iniciar sesión</td><td>La cuenta existe pero el correo no está verificado. Abre el enlace del correo o pídelo de nuevo desde la pantalla de verificación.</td></tr>
+        <tr><td>Cuenta bloqueada temporalmente por demasiados intentos fallidos</td><td>Se superó el máximo de intentos permitidos en la ventana configurada. Espera a que pase la ventana de bloqueo y vuelve a intentar o recupera tu contraseña.</td></tr>
+        <tr><td>Credenciales incorrectas u otro error</td><td>Revisa usuario/correo y contraseña. Si no recuerdas la contraseña, usa el enlace de recuperación.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Recuperar la contraseña</h3>
+  <ol class="steps">
+    <li><span>En el inicio de sesión pulsa <b>¿Olvidaste tu contraseña?</b> o abre <b>Recuperar contraseña</b>.</span></li>
+    <li><span>Escribe tu correo electrónico y pulsa <b>Enviar enlace</b>. Por seguridad, la pantalla siempre responde "Si existe una cuenta con ese correo, te enviamos un enlace para restablecer tu contraseña", exista o no la cuenta.</span></li>
+    <li><span>Abre el enlace del correo. Si el enlace no es válido o ya expiró, la pantalla lo indica y debes solicitar uno nuevo.</span></li>
+    <li><span>Elige la nueva contraseña, confírmala y pulsa <b>Guardar contraseña</b>. Verás "Contraseña actualizada" y podrás iniciar sesión con la nueva.</span></li>
+  </ol>
+
+  <h3>Verificación en dos pasos (2FA)</h3>
+  <p>La 2FA agrega un segundo factor además de la contraseña. Se administra desde <b>Seguridad</b> (menú de tu usuario, abajo a la izquierda de la barra lateral).</p>
+  <h4>Activar 2FA</h4>
+  <ol class="steps">
+    <li><span>En la tarjeta <b>Verificación en dos pasos</b>, confirma tu contraseña y pulsa <b>Activar 2FA</b>.</span></li>
+    <li><span>Escanea el <b>código QR</b> con una aplicación de autenticación (por ejemplo Google Authenticator o Authy). El emisor aparece como Operations360.</span></li>
+    <li><span>Guarda los <b>códigos de respaldo</b> que se muestran. Puedes usar <b>Copiar</b>; cada código sirve una sola vez y debes conservarlos en un lugar seguro.</span></li>
+    <li><span>Escribe un código de 6 dígitos de la aplicación y pulsa <b>Confirmar y activar</b>. La tarjeta pasará a mostrar <b>Activada</b>.</span></li>
+  </ol>
+  <h4>Entrar con 2FA</h4>
+  <ol class="steps">
+    <li><span>Después de tu contraseña, la pantalla <b>Verificación en dos pasos</b> pide el código de 6 dígitos de tu aplicación autenticadora.</span></li>
+    <li><span>Si perdiste el dispositivo, pulsa <b>Usar código de respaldo</b>, ingresa uno de tus códigos y verifica. Puedes volver a <b>Usar código de la app</b> si lo necesitas.</span></li>
+    <li><span>Para desactivar la 2FA, en <b>Seguridad</b> confirma tu contraseña y pulsa <b>Desactivar 2FA</b>.</span></li>
+  </ol>
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div>Guarda los códigos de respaldo fuera del dispositivo donde usas la aplicación de autenticación. Si pierdes ambos, no podrás completar la verificación en dos pasos por ti mismo.</div></div>
+
+  <h3>Cambiar contraseña y gestionar sesiones</h3>
+  <ol class="steps">
+    <li><span>En <b>Seguridad &gt; Cambiar contraseña</b> ingresa la contraseña actual, la nueva y su confirmación. Marca <b>Cerrar sesión en otros dispositivos</b> si sospechas que alguien más entró y pulsa <b>Cambiar contraseña</b>.</span></li>
+    <li><span>En <b>Sesiones activas</b> se listan los dispositivos donde tienes sesión iniciada: navegador y sistema operativo, IP y última actividad. La sesión actual aparece marcada como <b>Esta sesión</b>.</span></li>
+    <li><span>En cualquier otra sesión usa el menú de acciones y elige <b>Cerrar sesión</b> para revocarla. Para cerrar todas las demás de una vez usa <b>Cerrar todas las demás sesiones</b>.</span></li>
+  </ol>
+  <p class="note">El número máximo de intentos fallidos, la ventana de bloqueo, la duración de la sesión y la longitud mínima de contraseña son parámetros globales que configura el superadministrador en <b>Parámetros del sistema</b>; aplican a todos los usuarios.</p>
+
+  <h3>Registro de clientes y acceso del conductor</h3>
+  <ul class="plain">
+    <li><b>Cliente nuevo:</b> puede registrarse desde el enlace "Registrarse como cliente" del inicio de sesión o desde la dirección pública de registro de la organización. Debe verificar su correo. Si la organización tiene el portal activo, el registro crea su acceso al portal del cliente.</li>
+    <li><b>Invitación de cliente:</b> el personal con permiso <code>client:invitePortal</code> invita al cliente desde su ficha en <b>Clientes</b>; el cliente recibe acceso a su portal.</li>
+    <li><b>Conductor:</b> se invita o crea desde <b>Logística &gt; Conductores</b> por personal con permiso <code>driver:invitePortal</code>. Al iniciar sesión, el conductor aterriza en su portal móvil, no en el panel administrativo.</li>
+  </ul>
+</section>
+
+<section id="menu">
+  <div class="kicker">Empezar</div>
+  <h2>El menú: navegación por módulos y permisos</h2>
+  <p class="lead">La barra lateral se arma en tiempo real. Cada grupo y cada opción aparecen solo si tu rol tiene al menos un permiso sobre el recurso y si la organización activa tiene activo el módulo correspondiente. Si un grupo queda vacío, desaparece.</p>
+
+  <h3>Encabezado y pie de la barra lateral</h3>
+  <ul class="plain">
+    <li><b>Selector de organización (arriba):</b> muestra el logo y nombre de la organización activa, con el subtítulo "Panel operativo". Al abrirlo lista tus organizaciones, la sección <b>Modo soporte</b> (solo superadministrador), <b>Crear organización</b> (solo superadministrador) y <b>Gestionar organizaciones</b>.</li>
+    <li><b>Buscar… (Ctrl + K):</b> abre un buscador de páginas con los accesos fijados y los grupos visibles para tu perfil. Solo encuentra pantallas a las que tienes acceso.</li>
+    <li><b>Accesos fijados:</b> <b>Notificaciones</b> (<code>/delivery-proposals</code>) aparece con un contador de propuestas de entrega pendientes cuando tienes permiso <code>deliveryProposal</code> y está activo el módulo Citas de entrega.</li>
+    <li><b>Usuario (abajo):</b> muestra tu nombre, correo y avatar. El menú contiene <b>Seguridad</b> y <b>Cerrar sesión</b>.</li>
+  </ul>
+
+  <h3>Grupos y opciones del menú</h3>
+  <div class="menu">
+    <div class="grp">
+      <h4>Comercial</h4>
+      <ul>
+        <li><b>Solicitudes</b> <span>· recurso <code>wasteRequest</code> · módulo Solicitudes</span></li>
+        <li><b>Clientes</b> <span>· recurso <code>client</code> · módulo Transporte</span></li>
+        <li><b>Tarifas</b> <span>· recurso <code>tariff</code> · módulo Transporte</span></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <h4>Logística</h4>
+      <ul>
+        <li><b>Programación</b> <span>· recurso <code>fixedRoute</code> · módulo Transporte</span></li>
+        <li><b>Rutas fijas</b> <span>· recurso <code>fixedRoute</code> · módulo Transporte</span></li>
+        <li><b>Vehículos</b> <span>· recurso <code>vehicle</code> · módulo Transporte</span></li>
+        <li><b>Conductores</b> <span>· recurso <code>driver</code> · módulo Transporte</span></li>
+        <li><b>Empresas de transporte</b> <span>· recurso <code>transportationCompany</code> · módulo Transporte</span></li>
+        <li><b>Formularios</b> <span>· recursos <code>form</code> y <code>formSubmission</code> · módulo Transporte</span></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <h4>Báscula</h4>
+      <ul>
+        <li><b>Básculas y pesaje</b> <span>· recursos <code>scale</code> y <code>weighing</code> · módulo Báscula</span></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <h4>Catálogos</h4>
+      <ul>
+        <li><b>Residuos</b> <span>o <b>Productos</b> sin módulo Residuos · recurso <code>wasteType</code></span></li>
+        <li><b>Tratamientos</b> <span>· recurso <code>treatment</code> · módulo Residuos</span></li>
+        <li><b>Celdas de disposición</b> <span>o <b>Lugares</b> sin módulo Residuos · recurso <code>disposalSite</code></span></li>
+        <li><b>Configuración de ejes</b> <span>· recurso <code>axleConfiguration</code> · módulo Báscula</span></li>
+        <li><b>Áreas</b> <span>· recurso <code>area</code> · módulo Transporte</span></li>
+        <li><b>Zonas</b> <span>· recurso <code>zone</code> · módulo Transporte</span></li>
+        <li><b>Parámetros</b> <span>· recurso <code>parameter</code> · módulo Transporte</span></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <h4>Administración</h4>
+      <ul>
+        <li><b>Miembros</b> <span>· recurso <code>member</code></span></li>
+        <li><b>Roles</b> <span>· permiso <code>role:read</code></span></li>
+        <li><b>Ajustes de la empresa</b> <span>· recurso <code>organizationSettings</code></span></li>
+        <li><b>Reportes</b> <span>· recurso <code>reports</code> · módulo Residuos</span></li>
+        <li><b>Auditoría</b> <span>· permiso <code>auditLog:read</code></span></li>
+        <li><b>Correos enviados</b> <span>· recurso <code>notification</code></span></li>
+      </ul>
+    </div>
+    <div class="grp">
+      <h4>Plataforma</h4>
+      <ul>
+        <li><b>Flujos de solicitudes</b> <span>· recurso <code>workflow</code> · módulo Solicitudes · superadministrador siempre lo ve</span></li>
+        <li><b>Usuarios</b> <span>· solo superadministrador</span></li>
+        <li><b>Parámetros del sistema</b> <span>· superadministrador o administrador de organización</span></li>
+        <li><b>Asistente IA</b> <span>· solo superadministrador</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Visibilidad condicional que conviene conocer</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Situación</th><th>Qué cambia en el menú y en la pantalla</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Módulo Residuos apagado</td><td>Catálogos muestra <b>Productos</b> y <b>Lugares</b> en lugar de Residuos y Celdas de disposición. Desaparecen <b>Tratamientos</b> y <b>Reportes</b>. Las solicitudes, tarifas y programación usan términos genéricos ("producto", "recogida") y se ocultan campos de residuos.</td></tr>
+        <tr><td>Módulo Báscula apagado</td><td>Desaparece el grupo <b>Báscula</b>, <b>Configuración de ejes</b> de Catálogos y la pestaña de tiquete en Ajustes de la empresa. Los vehículos dejan de pedir ejes y tara; la capacidad se toma de la ficha del vehículo.</td></tr>
+        <tr><td>Pantalla Básculas y pesaje</td><td>La ruta admite los permisos <code>scale</code> o <code>weighing</code>. Si tienes ambos, muestra las pestañas <b>Pesaje</b> y <b>Básculas</b>. Si solo tienes uno, entra directo a esa vista (título "Pesaje en báscula" o "Básculas") sin pestañas.</td></tr>
+        <tr><td>Módulo Cotización apagado</td><td>El portal de clientes se activa o mantiene con Cotización; al encender Cotización, el portal se marca como incluido y queda bloqueado mientras Cotización esté activo. Sin Cotización, la solicitud se programa directamente.</td></tr>
+        <tr><td>Módulo Cartera apagado</td><td>No se consulta cartera ni se bloquean solicitudes por cartera vencida. Los permisos <code>wasteRequest:decideCartera</code> dejan de ser efectivos.</td></tr>
+        <tr><td>Sin permiso sobre un recurso</td><td>La opción no aparece en el menú, no sale en Ctrl + K y la ruta redirige a Organizaciones. Los botones de crear, editar, eliminar o activar dentro de cada pantalla se ocultan con la misma regla.</td></tr>
+        <tr><td>Rol con permiso de lectura de flujos</td><td><b>Flujos de solicitudes</b> aparece para quien tenga <code>workflow:read</code>; el superadministrador lo ve siempre aunque no pertenezca a la organización. Publicar requiere <code>workflow:publish</code> o ser superadministrador.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tip"><svg><use href="#i-info"/></svg><div>Si inicias sesión con varias organizaciones verás <b>Organizaciones</b>. Elige una con <b>Activar</b> (o <b>Entrar en modo soporte</b> si eres superadministrador y no perteneces a ella). Al cambiar de organización, el menú se reconstruye con los módulos y permisos de la nueva empresa y se descarta la caché de la anterior.</div></div>
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div>Un grupo vacío no se muestra. Si después de iniciar sesión no ves una opción esperada, primero confirma que la organización activa es la correcta y que el módulo esté encendido; después revisa tu rol en <b>Roles</b> o pide al administrador que verifique tus permisos.</div></div>
+</section>
+
+<section id="organizaciones">
+  <div class="kicker">Empezar</div>
+  <h2>Organizaciones: crear empresas, configurar módulos y modo soporte</h2>
+  <p class="lead">La pantalla <b>Organizaciones</b> es el punto de partida cuando no hay una organización activa y el lugar donde el superadministrador crea empresas y decide qué módulos tiene cada una. Lo que ves y lo que puedes hacer depende de tu perfil.</p>
+
+  <h3>Qué muestra la pantalla</h3>
+  <p>Arriba está el título <b>Organizaciones</b>, el botón <b>Crear organización</b> (solo superadministrador) y el buscador <b>Buscar por nombre, slug o NIT</b>. Debajo se listan las organizaciones en tarjetas en móvil y en tabla en escritorio, con las columnas <b>Acciones</b>, <b>Nombre</b>, <b>Slug</b>, <b>NIT</b>, <b>Estado</b> y, para superadministrador, <b>Módulos</b>.</p>
+  <ul class="plain">
+    <li><b>Estado:</b> la etiqueta <b>Activa</b> marca la organización que está seleccionada en esta sesión; las demás aparecen como <b>Inactiva</b> (no significa que la empresa esté deshabilitada, sino que no es la organización activa actualmente).</li>
+    <li><b>Módulos (solo superadministrador):</b> muestra las etiquetas de los módulos activos de cada organización. Si no se pudo cargar, indica "No se pudo cargar"; si no hay, "Ninguno".</li>
+    <li><b>Acciones:</b> se abren desde el botón de tres puntos al inicio de cada fila o tarjeta. Las opciones cambian según tu perfil y si la organización ya está activa.</li>
+  </ul>
+
+  <h3>Superadministrador: crear y administrar todas las organizaciones</h3>
+  <p>El superadministrador ve todas las organizaciones de la plataforma, pertenezca o no a ellas.</p>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Acción</th><th>Cuándo aparece y qué hace</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Crear organización</td><td>Botón superior o desde el selector de organización. Pide <b>Nombre</b> y <b>NIT</b> (obligatorio, con formato válido). El <b>slug</b> se genera automáticamente a partir del nombre. La organización nueva queda <b>activa</b> al crearla y nace con los módulos base <b>Transporte</b> y <b>Portal de clientes</b>.</td></tr>
+        <tr><td>Activar</td><td>En una organización a la que perteneces y que no es la activa. La selecciona como organización activa de la sesión y te lleva a su pantalla inicial permitida.</td></tr>
+        <tr><td>Entrar en modo soporte</td><td>En una organización a la que <b>no</b> perteneces. Otorga o actualiza tu acceso de soporte como administrador en esa empresa y la activa. La entrada queda registrada en la auditoría de la organización visitada. Desde ese momento opera como un administrador más, con el menú y los módulos de esa empresa.</td></tr>
+        <tr><td>Editar</td><td>En las organizaciones a las que perteneces. Permite actualizar <b>Nombre</b> y <b>NIT</b>.</td></tr>
+        <tr><td>Configurar</td><td>En cualquier organización. Abre el panel <b>Configurar [nombre]</b> con las pestañas <b>Módulos</b> y <b>Estado</b>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>Configurar módulos</h4>
+  <p>La pestaña <b>Módulos</b> agrupa los interruptores por producto:</p>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Grupo</th><th>Interruptores</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Transporte</td><td><b>Transporte</b> (marcado como "Siempre activo"; no se puede apagar).</td></tr>
+        <tr><td>Pedidos</td><td><b>Solicitudes</b>, <b>Cotización y contrato</b>, <b>Cartera</b>, <b>Portal de clientes</b>.</td></tr>
+        <tr><td>Patio</td><td><b>Citas de entrega</b>, <b>Báscula</b>.</td></tr>
+        <tr><td>Residuos</td><td><b>Residuos</b>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ol class="steps">
+    <li><span>Activa o desactiva los interruptores que la empresa necesite. Cada grupo muestra cuántos módulos tiene activos sobre el total.</span></li>
+    <li><span>Al activar <b>Cotización y contrato</b>, el <b>Portal de clientes</b> se enciende automáticamente y queda bloqueado con la etiqueta "Incluido con Cotización y contrato". Según el módulo explica el panel: sin Cotización la solicitud se programa directo; Cartera necesita la integración de cartera conectada (sin ella no bloquea solicitudes); Báscula pide ejes y tara en vehículos; Residuos agrega tratamiento, celda, generadores, NUAP y reportes.</span></li>
+    <li><span>Si apagas algún módulo, el pie muestra la advertencia de qué usuarios pierden acceso a qué módulos. Los datos no se borran y vuelven a aparecer si lo reactivas.</span></li>
+    <li><span>Pulsa <b>Guardar</b>. El pie indica cuántos módulos quedarán activos. El cambio se audita y queda disponible para los usuarios de esa empresa la próxima vez que consulten sus permisos.</span></li>
+  </ol>
+
+  <h4>Revisar el estado de la organización</h4>
+  <p>La pestaña <b>Estado</b> muestra el panel <b>Qué falta para operar</b>: un resumen con la etiqueta <b>Lista para operar</b> o el número de requisitos pendientes y la lista agrupada de requisitos (con icono de listo, faltante u opcional). Si faltan catálogos básicos, el superadministrador ve el aviso <b>Faltan catálogos básicos</b> con el botón <b>Cargar catálogos básicos</b>, que los crea sin cambiar los valores existentes y luego refresca el estado.</p>
+
+  <h3>Administrador de organización: consultar la configuración de la activa</h3>
+  <p>Un administrador de organización (rol <code>admin</code>) ve únicamente las organizaciones a las que pertenece. No tiene el botón <b>Crear organización</b>, no ve la columna <b>Módulos</b> ni puede ejecutar <b>Configurar</b>.</p>
+  <ul class="plain">
+    <li><b>Activar</b> otra organización a la que pertenezca para cambiar de empresa; su menú se recalcula con los módulos y permisos de la nueva.</li>
+    <li>En la organización <b>activa</b>, el menú de acciones ofrece <b>Ver configuración</b>. Abre un panel de solo lectura con las pestañas <b>Módulos</b> y <b>Estado</b>: consulta los módulos activos/inactivos, la descripción de cada uno y el estado para operar. El texto indica que, para cambiarla, debe contactarse al administrador de la plataforma.</li>
+    <li><b>Editar</b> aparece solo si tu rol tiene permiso para actualizar los datos de la organización activa; permite cambiar nombre y NIT.</li>
+  </ul>
+  <div class="tip"><svg><use href="#i-info"/></svg><div>Si necesitas activar un módulo que no está disponible para tu empresa, solicítalo al superadministrador indicando qué proceso quieres usar. Los módulos se configuran por organización y un administrador de empresa no puede modificarlos por sí mismo.</div></div>
+
+  <h3>Miembro: solo trabajar en la organización activa</h3>
+  <p>Un miembro sin rol administrador solo ve las organizaciones a las que pertenece y únicamente puede <b>Activar</b> la que quiera usar. No ve <b>Ver configuración</b>, <b>Configurar</b>, <b>Editar</b> ni <b>Crear organización</b>. Si solo pertenece a una, normalmente entra directo a su pantalla inicial sin pasar por esta lista.</p>
+
+  <h3>Resumen de permisos por perfil en Organizaciones</h3>
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr><th>Perfil</th><th>Organizaciones que ve</th><th>Acciones disponibles</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Superadministrador</td><td>Todas (columna Módulos visible)</td><td>Crear, buscar, Activar las propias, Entrar en modo soporte en las demás, Editar las propias, Configurar cualquiera (Módulos y Estado, cargar catálogos básicos).</td></tr>
+        <tr><td>Administrador de organización</td><td>Solo las suyas</td><td>Buscar, Activar, Ver configuración de la activa (solo lectura), Editar la activa si el rol lo permite.</td></tr>
+        <tr><td>Miembro / otros roles</td><td>Solo las suyas</td><td>Buscar y Activar. Sin configuración ni creación.</td></tr>
+        <tr><td>Cliente del portal / conductor</td><td>No entra a Organizaciones</td><td>Se redirige a su portal correspondiente.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Modo soporte en la práctica</h3>
+  <ol class="steps">
+    <li><span>Como superadministrador, abre el selector de organización en la barra lateral o la pantalla <b>Organizaciones</b>.</span></li>
+    <li><span>Elige <b>Entrar en modo soporte</b> sobre la empresa que no es tuya. La aplicación te concede acceso de administrador de soporte en esa organización y la deja activa.</span></li>
+    <li><span>Trabaja con el menú y los módulos de la empresa visitada. Cada permiso y pantalla se comporta como si fueras administrador de esa organización, sin cambiar los datos de tu organización de origen.</span></li>
+    <li><span>Para volver, cambia de nuevo a una organización tuya desde el selector o la pantalla <b>Organizaciones</b>. Si vuelves a entrar a la misma empresa, el acceso de soporte se actualiza y sigue auditado.</span></li>
+  </ol>
+  <div class="tip warn"><svg><use href="#i-alert"/></svg><div>La entrada en modo soporte queda registrada en la auditoría de la organización visitada, de modo que sus administradores pueden ver quién accedió y cuándo. Úsalo solo para atender solicitudes de soporte o configuración de esa empresa.</div></div>
+
+  <details class="faq">
+    <summary>¿Por qué al crear una organización no aparece aún el módulo de Solicitudes?</summary>
+    <p>Las organizaciones nuevas nacen con <b>Transporte</b> y <b>Portal de clientes</b>. Solicitudes, Cotización, Cartera, Citas de entrega, Báscula y Residuos se activan después desde <b>Configurar</b>, en la pestaña <b>Módulos</b>.</p>
+  </details>
+  <details class="faq">
+    <summary>¿Apagar un módulo borra la información?</summary>
+    <p>No. La configuración advierte que los usuarios pierden acceso al módulo, pero los datos se conservan y vuelven a estar disponibles si se activa de nuevo.</p>
+  </details>
+  <details class="faq">
+    <summary>¿Puedo configurar mi empresa sin ser superadministrador?</summary>
+    <p>No. El administrador de organización solo puede consultar la configuración de la organización activa con <b>Ver configuración</b>. Los cambios de módulos los realiza el equipo de plataforma (superadministrador).</p>
+  </details>
+</section>

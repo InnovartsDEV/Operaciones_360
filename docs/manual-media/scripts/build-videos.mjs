@@ -15,6 +15,7 @@ const FLOWS = [
   { id: '00a-autorregistro', kicker: 'Cliente nuevo', title: 'El cliente se registra solo', who: 'Cliente nuevo', color: '#2f5f9e', outro: 'Ya puede pedir su primer servicio.' },
   { id: '00b-invitacion', kicker: 'Cliente nuevo', title: 'El comercial invita al cliente', who: 'Comercial y cliente', color: '#1f6b34', outro: 'Ya puede pedir su primer servicio.' },
   { id: '11-notificaciones-sse', kicker: 'Tiempo real', title: 'Notificaciones en tiempo real', who: 'Comercial y operación', color: '#5d8a1e', outro: 'Los cambios aparecen solos, sin recargar la página.' },
+  { id: '12-modelo-estandar', kicker: 'Modelo estándar', title: 'Operations360 en acción', who: 'Operación y administración', color: '#5d8a1e', outro: 'Un solo modelo multiempresa, configurable por módulos y flujos.', brand: 'Manual Operations360' },
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -71,7 +72,7 @@ function titleScene(id, flow, n) {
   </style>
   <div id="root" data-composition-id="${id}" data-width="1920" data-height="1080">
     <div id="${id}-wrap">
-      <div id="${id}-kicker">Manual Bioger 360 · ${esc(flow.kicker ?? `Flujo ${n}`)}</div>
+      <div id="${id}-kicker">${esc(flow.brand ?? 'Manual Bioger 360')} · ${esc(flow.kicker ?? `Flujo ${n}`)}</div>
       <div id="${id}-chip" class="chip">${esc(flow.who)}</div>
       <div id="${id}-title">${esc(flow.title)}</div>
       <div id="${id}-sub">${esc(flow.sub)}</div>
@@ -100,7 +101,7 @@ function outroScene(id, flow) {
   </style>
   <div id="root" data-composition-id="${id}" data-width="1920" data-height="1080">
     <div id="${id}-line">${esc(flow.outro)}</div>
-    <div id="${id}-foot">Manual Bioger 360 · ${esc(flow.title)}</div>
+    <div id="${id}-foot">${esc(flow.brand ?? 'Manual Bioger 360')} · ${esc(flow.title)}</div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
@@ -197,6 +198,7 @@ const SUBS = {
   '00a-autorregistro': 'Registro en el portal, verificación del correo y primera entrada.',
   '00b-invitacion': 'Crear el cliente, darle acceso y que cree su contraseña.',
   '11-notificaciones-sse': 'La campana, el toast y la bandeja se actualizan solos con cada cambio del cliente.',
+  '12-modelo-estandar': 'Organización, flujos configurables y ajustes por empresa.',
 };
 
 const only = process.argv.slice(2);
