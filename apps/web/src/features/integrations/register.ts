@@ -4,6 +4,7 @@ import { extensionPoint, lazyComponent, lazyRowActionDialog } from '../../lib/ex
 extensionPoint('clients.row-actions').register({
     id: 'integrations.siesa-account-statement',
     order: 10,
+    integration: 'SIESA',
     permission: ['siesa', 'read'],
     label: 'Estado de cuenta',
     icon: Receipt,
@@ -15,6 +16,7 @@ extensionPoint('clients.row-actions').register({
 extensionPoint('clients.toolbar').register({
     id: 'integrations.siesa-sync',
     order: 10,
+    integration: 'SIESA',
     permission: ['siesa', 'sync'],
     Component: lazyComponent(() => import('./siesa/components/SiesaSyncButton').then((m) => m.SiesaSyncButton)),
 });

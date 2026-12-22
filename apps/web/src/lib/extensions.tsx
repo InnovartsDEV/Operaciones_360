@@ -11,6 +11,7 @@ type ExtensionGate = {
     id: string;
     order: number;
     module?: OrganizationModuleCode;
+    integration?: 'SIESA';
     permission?: [resource: string, action: string];
     superAdminOnly?: boolean;
 };
@@ -57,12 +58,13 @@ export function extensionPoint<P extends ExtensionPoint>(point: P) {
 }
 
 export function useExtensions<P extends ExtensionPoint>(point: P): ExtensionPoints[P][] {
-    const { can, hasModule, isSuperAdmin } = usePermissions();
+    const { can, hasModule, isSuperAdmin, siesaEnabled } = usePermissions();
     const list = (registry[point] ?? []) as ExtensionPoints[P][];
     return list.filter(
         (item) =>
             (!item.superAdminOnly || isSuperAdmin) &&
             (!item.module || hasModule(item.module)) &&
+            (!item.integration || (item.integration === 'SIESA' && siesaEnabled)) &&
             (!item.permission || can(item.permission[0], item.permission[1])),
     );
 }
