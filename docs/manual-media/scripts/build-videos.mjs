@@ -16,6 +16,14 @@ const FLOWS = [
   { id: '00b-invitacion', kicker: 'Cliente nuevo', title: 'El comercial invita al cliente', who: 'Comercial y cliente', color: '#1f6b34', outro: 'Ya puede pedir su primer servicio.' },
   { id: '11-notificaciones-sse', kicker: 'Tiempo real', title: 'Notificaciones en tiempo real', who: 'Comercial y operación', color: '#5d8a1e', outro: 'Los cambios aparecen solos, sin recargar la página.' },
   { id: '12-modelo-estandar', kicker: 'Recorrido', title: 'Operaciones 360 en acción', who: 'Operación y administración', color: '#5d8a1e', outro: 'Una sola plataforma multiempresa, configurable por módulos y flujos.', brand: 'Manual Operaciones 360' },
+  { id: '14-acceso-organizaciones', kicker: 'Plataforma', title: 'Organización y acceso', who: 'Superadmin y administración', color: '#5d8a1e', outro: 'Cada empresa opera aislada con sus propios módulos y roles.' },
+  { id: '15-administracion-miembros', kicker: 'Administración', title: 'Miembros y roles', who: 'Administración', color: '#1f6b34', outro: 'Invita, asigna roles y controla qué puede hacer cada persona.' },
+  { id: '16-ajustes-flujos', kicker: 'Configuración', title: 'Ajustes y flujos', who: 'Administración', color: '#5d8a1e', outro: 'La empresa configura sus consecutivos, tiquetes y etapas a su medida.' },
+  { id: '17-clientes-tarifas', kicker: 'Maestros', title: 'Clientes y tarifas', who: 'Comercial y administración', color: '#2f5f9e', outro: 'La ficha del cliente y sus tarifas quedan listas para cotizar.' },
+  { id: '18-catalogos', kicker: 'Maestros', title: 'Catálogos y parámetros', who: 'Administración', color: '#5d8a1e', outro: 'Los catálogos alimentan solicitudes, tarifas y tratamientos.' },
+  { id: '19-flota-formularios', kicker: 'Maestros', title: 'Flota y formularios', who: 'Administración y operación', color: '#9a6a12', outro: 'Vehículos, tripulación, transportadoras y formularios quedan listos para operar.' },
+  { id: '20-solicitudes', kicker: 'Operación', title: 'Solicitudes', who: 'Comercial y operación', color: '#1f6b34', outro: 'Cada solicitud concentra su avance, documentos y etapas en un solo lugar.' },
+  { id: '21-programacion-entregas', kicker: 'Operación', title: 'Programación y entregas', who: 'Logística y operación', color: '#2f5f9e', outro: 'La agenda, las rutas fijas y las propuestas de entrega trabajan en conjunto.' },
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -72,7 +80,7 @@ function titleScene(id, flow, n) {
   </style>
   <div id="root" data-composition-id="${id}" data-width="1920" data-height="1080">
     <div id="${id}-wrap">
-      <div id="${id}-kicker">${esc(flow.brand ?? 'Manual Bioger 360')} · ${esc(flow.kicker ?? `Flujo ${n}`)}</div>
+      <div id="${id}-kicker">${esc(flow.brand ?? 'Manual Operaciones 360')} · ${esc(flow.kicker ?? `Flujo ${n}`)}</div>
       <div id="${id}-chip" class="chip">${esc(flow.who)}</div>
       <div id="${id}-title">${esc(flow.title)}</div>
       <div id="${id}-sub">${esc(flow.sub)}</div>
@@ -101,7 +109,7 @@ function outroScene(id, flow) {
   </style>
   <div id="root" data-composition-id="${id}" data-width="1920" data-height="1080">
     <div id="${id}-line">${esc(flow.outro)}</div>
-    <div id="${id}-foot">${esc(flow.brand ?? 'Manual Bioger 360')} · ${esc(flow.title)}</div>
+    <div id="${id}-foot">${esc(flow.brand ?? 'Manual Operaciones 360')} · ${esc(flow.title)}</div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
@@ -199,6 +207,14 @@ const SUBS = {
   '00b-invitacion': 'Crear el cliente, darle acceso y que cree su contraseña.',
   '11-notificaciones-sse': 'La campana, el toast y la bandeja se actualizan solos con cada cambio del cliente.',
   '12-modelo-estandar': 'Organización, flujos configurables y ajustes por empresa.',
+  '14-acceso-organizaciones': 'Organizaciones, registro de usuarios y modo soporte entre empresas.',
+  '15-administracion-miembros': 'Invitaciones, roles personalizados y matriz de permisos.',
+  '16-ajustes-flujos': 'Ajustes de empresa y editor de flujos versionados.',
+  '17-clientes-tarifas': 'Ficha del cliente, cartera, portal y tarifas asignadas.',
+  '18-catalogos': 'Residuos o Productos, Tratamientos y Celdas de disposición o Lugares.',
+  '19-flota-formularios': 'Vehículos, conductores, transportadoras y formularios versionados.',
+  '20-solicitudes': 'Lista, asistente de creación y detalle con historial de etapas.',
+  '21-programacion-entregas': 'Programación semanal, rutas fijas y notificaciones de entrega en vivo.',
 };
 
 const only = process.argv.slice(2);
