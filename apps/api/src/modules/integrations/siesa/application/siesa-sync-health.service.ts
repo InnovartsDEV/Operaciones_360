@@ -20,17 +20,6 @@ export async function isSiesaEnabledFor(
   return integration?.enabled ?? false;
 }
 
-/**
- * Valor inicial de `client.siesaVerified` para un cliente nuevo. Con Siesa activo, el
- * cliente queda pendiente hasta que la sincronización lo encuentre. Sin Siesa no hay ERP
- * que lo cree, así que nace verificado y no se le aplican las reglas de "cliente nuevo".
- */
-export async function initialSiesaVerified(
-  db: Pick<Prisma.TransactionClient, 'organizationIntegration'>,
-  organizationId: string,
-): Promise<boolean> {
-  return !(await isSiesaEnabledFor(db, organizationId));
-}
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const MAX_ERROR_LENGTH = 500;
 

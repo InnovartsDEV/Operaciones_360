@@ -46,7 +46,7 @@ const c2 = await call(s, 'POST', 'clients', newClient('SINSIESA'));
 check('Sin Siesa: crea cliente', c2.ok, c2.ok ? '' : JSON.stringify(c2.body).slice(0, 200));
 if (c2.ok) {
   const [[verified]] = sql(`select "siesa_verified" from clients where id = '${c2.data.id}'`);
-  check('Sin Siesa: cliente nace verificado (no espera a un ERP)', verified === 't', verified);
+  check('Sin Siesa: cliente nuevo queda pendiente de verificación (siesaVerified = false)', verified === 'f', verified);
 
   const cartera = await call(s, 'GET', `integrations/siesa/clients/${c2.data.id}/cartera-status`);
   check(

@@ -1,8 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  SiesaSyncHealthService,
-  initialSiesaVerified,
-} from './siesa-sync-health.service';
+import { SiesaSyncHealthService } from './siesa-sync-health.service';
 import type { PrismaService } from '../../../platform/prisma/prisma.service';
 
 type IntegrationMocks = {
@@ -156,20 +153,6 @@ describe('SiesaSyncHealthService', () => {
 
       expect(await service.isEnabled('org-1')).toBe(true);
       await expect(service.assertEnabled('org-1')).resolves.toBeUndefined();
-    });
-
-    it('new clients wait for Siesa only when the organization has Siesa', async () => {
-      const withSiesa = makeService({
-        findUnique: jest.fn().mockResolvedValue({ enabled: true }),
-      });
-      const withoutSiesa = makeService({
-        findUnique: jest.fn().mockResolvedValue(null),
-      });
-
-      expect(await initialSiesaVerified(withSiesa.prisma, 'org-1')).toBe(false);
-      expect(await initialSiesaVerified(withoutSiesa.prisma, 'org-2')).toBe(
-        true,
-      );
     });
   });
 });

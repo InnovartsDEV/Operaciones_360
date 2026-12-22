@@ -12,7 +12,6 @@ import {
   type ClientExtensionPort,
 } from '../../domain/ports/client-extension.port';
 import { NEUTRAL_CLIENT_EXTENSION } from '../../domain/neutral-client-extension';
-import { initialSiesaVerified } from '../../../../integrations/siesa/application/siesa-sync-health.service';
 import { Client } from '../../domain/entities/client.entity';
 import {
   ClientBasicInfo,
@@ -101,9 +100,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         tolerance: dto.tolerance,
         requiresExitWeighing: dto.requiresExitWeighing,
         creditStatus: dto.creditStatus,
-        siesaVerified:
-          options.siesaVerified ??
-          (await initialSiesaVerified(this.prisma, organizationId)),
+        siesaVerified: options.siesaVerified ?? false,
         ...this.extension.create(dto),
       },
       include: this.include,

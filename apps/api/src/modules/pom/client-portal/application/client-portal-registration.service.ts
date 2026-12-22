@@ -16,7 +16,6 @@ import {
 } from '@repo/shared';
 import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
-import { initialSiesaVerified } from '../../../integrations/siesa/application/siesa-sync-health.service';
 import type { Auth } from '../../../../lib/Auth';
 
 @Injectable()
@@ -151,7 +150,7 @@ export class ClientPortalRegistrationService {
             address: dto.address,
             contact: dto.contact?.trim() ?? '',
             isActive: true,
-            siesaVerified: await initialSiesaVerified(tx, organization.id),
+            siesaVerified: false,
           },
         });
         await tx.clientPortalAccount.create({
