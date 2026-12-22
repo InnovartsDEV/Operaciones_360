@@ -6,6 +6,7 @@ import {
   deliveryWindowExpiredNotice,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { RealtimeEventsService } from '../../../core/realtime/realtime-events.service';
 import {
   DeliveryWindowsService,
   type DeliveryWindowRow,
@@ -26,6 +27,7 @@ export class DeliveryWindowExpiryScheduler {
     private readonly prisma: PrismaService,
     private readonly deliveryWindows: DeliveryWindowsService,
     private readonly progress: WasteRequestProgressService,
+    private readonly realtime: RealtimeEventsService,
   ) {}
 
   @Cron('5 0 * * *', { timeZone: 'America/Bogota' })
@@ -119,5 +121,8 @@ export class DeliveryWindowExpiryScheduler {
         })),
       ),
     });
+    this.realtime.publishClientNotification(
+      accounts.map((account) => account.userId),
+    );
   }
 }

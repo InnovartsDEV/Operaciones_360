@@ -11,6 +11,7 @@ import {
   type MailPort,
 } from '../../../platform/mail/domain/ports/mail.port';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { RealtimeEventsService } from '../../../core/realtime/realtime-events.service';
 
 const DECISION_NOTIFICATION_TYPE = 'DELIVERY_PROPOSAL_DECISION';
 
@@ -72,6 +73,7 @@ export class DeliveryProposalNotifier {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Inject(MAIL_PORT) private readonly mailer: MailPort,
+    private readonly realtime: RealtimeEventsService,
   ) {}
 
   async notifyStaff(
@@ -202,6 +204,9 @@ export class DeliveryProposalNotifier {
           wasteRequestId: proposal.wasteRequestId,
         })),
       });
+      this.realtime.publishClientNotification(
+        accounts.map((account) => account.userId),
+      );
       const portalUrl =
         proposal.kind === 'ENTREGA_SOLICITUD'
           ? `${this.webUrl()}/portal/${proposal.wasteRequestId}`

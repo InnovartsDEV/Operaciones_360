@@ -33,14 +33,17 @@ function build() {
   const mailer = {
     sendCollectionRecordedEmail: jest.fn().mockResolvedValue(undefined),
   };
+  const realtime = { publishClientNotification: jest.fn() };
   const config = { get: jest.fn().mockReturnValue('https://app.test') };
   return {
     createMany,
     mailer,
+    realtime,
     adapter: new PortalCollectionNotificationAdapter(
       prisma as never,
       config as never,
       mailer as never,
+      realtime as never,
     ),
   };
 }
@@ -68,12 +71,13 @@ function notification(wasteEnabled: boolean) {
 
 describe('PortalCollectionNotificationAdapter', () => {
   it('uses servicio wording and Producto fallback without WASTE', async () => {
-    const { adapter, createMany, mailer } = build();
+    const { adapter, createMany, mailer, realtime } = build();
 
     await adapter.notifyCollectionRecorded(notification(false));
 
     const data = createMany.mock.calls[0][0].data;
     expect(data[0].title).toBe('Servicio realizado');
+    expect(realtime.publishClientNotification).toHaveBeenCalledWith(['user-1']);
     expect(mailer.sendCollectionRecordedEmail).toHaveBeenCalledWith(
       'cliente@x.co',
       expect.objectContaining({

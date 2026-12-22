@@ -6,7 +6,10 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
+  Sse,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   MemberHasPermission,
   RequireActiveOrg,
@@ -21,6 +24,7 @@ import {
   RejectDeliveryProposalDto,
 } from './dto/delivery-proposal.dto';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
+import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 
 @RequireActiveOrg()
 @RequiresModule('RECEIVING')
@@ -41,6 +45,17 @@ export class DeliveryProposalsController {
   @Get('pending-count')
   pendingCount(@Session() session: UserSession) {
     return this.service.pendingCount(session.session.activeOrganizationId!);
+  }
+
+  @SkipApiResponse()
+  @MemberHasPermission({ permissions: { deliveryProposal: ['read'] } })
+  @Sse('stream')
+  stream(
+    @Session() session: UserSession,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('X-Accel-Buffering', 'no');
+    return this.service.stream(session.session.activeOrganizationId!);
   }
 
   @MemberHasPermission({ permissions: { deliveryProposal: ['read'] } })

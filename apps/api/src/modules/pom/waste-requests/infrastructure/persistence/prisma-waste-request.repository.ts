@@ -73,6 +73,7 @@ import {
 import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
 import { PrismaService } from '../../../../platform/prisma/prisma.service';
+import { RealtimeEventsService } from '../../../../core/realtime/realtime-events.service';
 import { FolioService } from '../../application/folio.service';
 import { DeliveryProposalStore } from '../../../../yms/delivery-proposals/application/delivery-proposal-store.service';
 import {
@@ -361,6 +362,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     @Optional()
     @Inject(ORDER_EXTENSION)
     extension?: OrderExtensionPort,
+    private readonly realtime?: RealtimeEventsService,
   ) {
     this.extension = extension ?? NEUTRAL_ORDER_EXTENSION;
     this.include = includeWith(this.extension);
@@ -860,7 +862,10 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     data: WasteRequestStatusUpdate,
   ): Promise<WasteRequest> {
     const row = await this.writeStatusRow(client, id, data);
-    await this.statusEffects(client, id, data);
+    const canceledProposals = await this.statusEffects(client, id, data);
+    if (canceledProposals > 0) {
+      this.realtime?.publishDeliveryProposalUpdate(row.organizationId);
+    }
     return hydrate(client, row, this.extension);
   }
 
@@ -949,12 +954,13 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     client: Prisma.TransactionClient,
     id: string,
     data: WasteRequestStatusUpdate,
-  ): Promise<void> {
+  ): Promise<number> {
     const effect = data.transition?.effect;
-    if (!effect) return;
+    if (!effect) return 0;
+    let canceledProposals = 0;
     if (effect.cancelProposals) {
       try {
-        await DeliveryProposalStore.cancelPendingForRequest(
+        canceledProposals = await DeliveryProposalStore.cancelPendingForRequest(
           client,
           id,
           effect.cancelProposals,
@@ -988,6 +994,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         );
       }
     }
+    return canceledProposals;
   }
 
   async updateCartera(

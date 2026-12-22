@@ -11,7 +11,7 @@ import type {
 import { apiClient, type ApiError } from '../../../../lib/api-client';
 import { WASTE_PORTAL_TERMS, type PortalTerms } from './portal-terms';
 
-const NOTIFICATIONS_POLL_MS = 60_000;
+const NOTIFICATIONS_FALLBACK_POLL_MS = 300_000;
 
 export const portalServiceKeys = {
     all: ['client-portal-services'] as const,
@@ -102,7 +102,7 @@ export function usePortalNotifications() {
     return useQuery({
         queryKey: portalServiceKeys.notifications,
         queryFn: () => apiClient.get<ClientPortalNotificationList>('/api/customer-portal/notifications'),
-        refetchInterval: NOTIFICATIONS_POLL_MS,
+        refetchInterval: NOTIFICATIONS_FALLBACK_POLL_MS,
         refetchOnWindowFocus: true,
     });
 }

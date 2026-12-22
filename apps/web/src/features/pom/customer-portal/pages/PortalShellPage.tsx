@@ -7,6 +7,7 @@ import { useApplyBrandingValue } from '../../../../lib/org-branding';
 import { pageFade } from '../../../../lib/motion';
 import { PortalSidebar } from '../components/PortalSidebar';
 import { PortalNotificationsBell } from '../components/PortalNotificationsBell';
+import { PortalNotificationsStream } from '../components/PortalNotificationsStream';
 import { OfflineBanner } from '../../../../components/pwa/OfflineBanner';
 import { InstallBanner } from '../../../../components/pwa/InstallBanner';
 import { Separator } from '../../../../components/ui/separator';
@@ -48,6 +49,7 @@ export function PortalShell() {
                 <PortalSidebar />
             </Sidebar>
             <SidebarInset>
+                <PortalNotificationsStream />
                 <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 pt-[env(safe-area-inset-top)]">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mr-2" />

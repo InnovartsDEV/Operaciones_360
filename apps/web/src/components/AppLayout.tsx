@@ -15,6 +15,7 @@ import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
 import { SidebarNav, SidebarSearch } from './SidebarNav';
 import { NotificationsWatcher } from './notifications/NotificationsWatcher';
+import { DeliveryProposalsStream } from './notifications/DeliveryProposalsStream';
 import { OfflineBanner } from './pwa/OfflineBanner';
 import { InstallBanner } from './pwa/InstallBanner';
 import {
@@ -40,6 +41,8 @@ import {
 
 export type BreadcrumbSegment = { label: string; to?: string };
 
+const PENDING_FALLBACK_POLL_MS = 300_000;
+
 export function AppLayout({
     children,
     breadcrumbs,
@@ -60,7 +63,7 @@ export function AppLayout({
         enabled: canSeeProposals,
         staleTime: STALE.transactional,
         refetchOnWindowFocus: true,
-        refetchInterval: 30_000,
+        refetchInterval: PENDING_FALLBACK_POLL_MS,
         refetchIntervalInBackground: false,
     });
     const pendingProposalsCount = canSeeProposals ? (pendingProposals?.count ?? 0) : 0;
@@ -122,6 +125,7 @@ export function AppLayout({
             </Sidebar>
 
             <NotificationsWatcher latest={canSeeProposals ? pendingProposals : undefined} />
+            <DeliveryProposalsStream enabled={canSeeProposals} />
 
             <SidebarInset>
                 <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 pt-[env(safe-area-inset-top)]">

@@ -5,6 +5,7 @@ import {
   type MailPort,
 } from '../../../platform/mail/domain/ports/mail.port';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { RealtimeEventsService } from '../../../core/realtime/realtime-events.service';
 import type {
   CollectionNotificationPort,
   CollectionRecordedNotification,
@@ -23,6 +24,7 @@ export class PortalCollectionNotificationAdapter implements CollectionNotificati
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Inject(MAIL_PORT) private readonly mailer: MailPort,
+    private readonly realtime: RealtimeEventsService,
   ) {}
 
   async notifyCollectionRecorded(
@@ -69,6 +71,9 @@ export class PortalCollectionNotificationAdapter implements CollectionNotificati
         wasteRequestId: wasteRequest?.id ?? null,
       })),
     });
+    this.realtime.publishClientNotification(
+      accounts.map((account) => account.userId),
+    );
 
     if (!wasteRequest) return;
 

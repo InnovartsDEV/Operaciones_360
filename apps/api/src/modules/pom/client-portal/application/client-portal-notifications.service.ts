@@ -1,16 +1,21 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Observable } from 'rxjs';
 import type {
   ClientPortalNotification,
   ClientPortalNotificationList,
   ClientPortalNotificationType,
 } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
+import { RealtimeEventsService } from '../../../core/realtime/realtime-events.service';
 
 const MAX_NOTIFICATIONS = 30;
 
 @Injectable()
 export class ClientPortalNotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeEventsService,
+  ) {}
 
   async list(userId: string): Promise<ClientPortalNotificationList> {
     const [rows, unreadCount] = await Promise.all([
@@ -60,5 +65,9 @@ export class ClientPortalNotificationsService {
       where: { userId, readAt: null },
       data: { readAt: new Date() },
     });
+  }
+
+  stream(userId: string): Observable<MessageEvent> {
+    return this.realtime.streamClientNotifications(userId);
   }
 }

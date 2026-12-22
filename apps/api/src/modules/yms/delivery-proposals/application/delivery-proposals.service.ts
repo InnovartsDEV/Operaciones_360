@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
+import { Observable } from 'rxjs';
 import {
   DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE,
   DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE,
@@ -26,6 +27,7 @@ import {
   DeliveryProposalStore,
   type ProposalRow,
 } from './delivery-proposal-store.service';
+import { RealtimeEventsService } from '../../../core/realtime/realtime-events.service';
 
 type FinalWaste = {
   wasteTypeId: string;
@@ -79,6 +81,7 @@ export class DeliveryProposalsService {
     private readonly clientDeliveries: ClientDeliveriesService,
     private readonly recurring: ClientRecurringDeliveriesService,
     private readonly deliveryWindows: DeliveryWindowsService,
+    private readonly realtime: RealtimeEventsService,
   ) {}
 
   async list(
@@ -264,6 +267,7 @@ export class DeliveryProposalsService {
       }),
     ]);
     const result = await this.detail(organizationId, row.id);
+    this.realtime.publishDeliveryProposalUpdate(organizationId);
     await this.notifier.notifyClientDecision(result);
     return result;
   }
@@ -281,8 +285,13 @@ export class DeliveryProposalsService {
     const memberId = await this.memberIdOf(organizationId, actorUserId);
     await this.store.claim(row.id, 'RECHAZADA', memberId, reason.trim());
     const result = await this.detail(organizationId, row.id);
+    this.realtime.publishDeliveryProposalUpdate(organizationId);
     await this.notifier.notifyClientDecision(result);
     return result;
+  }
+
+  stream(organizationId: string): Observable<MessageEvent> {
+    return this.realtime.streamDeliveryProposalUpdates(organizationId);
   }
 
   private async execute(

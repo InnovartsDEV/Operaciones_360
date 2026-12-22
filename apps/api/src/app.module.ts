@@ -59,6 +59,7 @@ import { SchedulingIntegrationModule } from './modules/pom/scheduling-integratio
 import { UserPreferencesModule } from './modules/core/user-preferences/user-preferences.module';
 import { FormsModule } from './modules/core/forms/forms.module';
 import { NotificationsModule } from './modules/core/notifications/notifications.module';
+import { RealtimeModule } from './modules/core/realtime/realtime.module';
 import { PermissionsModule } from './modules/core/permissions/permissions.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 import { APP_INTERCEPTOR } from '@nestjs/core';
@@ -133,6 +134,7 @@ import { OrganizationScopeInterceptor } from './common/organization-scope/organi
     UserPreferencesModule,
     FormsModule,
     NotificationsModule,
+    RealtimeModule,
     PermissionsModule,
   ],
   controllers: [MeController, HealthController],

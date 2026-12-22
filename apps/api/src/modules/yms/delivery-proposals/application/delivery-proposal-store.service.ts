@@ -21,6 +21,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service';
 import { nextSequence } from '../../../../common/sequence/next-sequence';
 import { getOrganizationSettings } from '../../../../lib/organization-settings';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
+import { RealtimeEventsService } from '../../../core/realtime/realtime-events.service';
 
 export const PROPOSAL_INCLUDE = {
   wasteRequest: { select: { folio: true, status: true } },
@@ -92,6 +93,7 @@ export class DeliveryProposalStore {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifier: DeliveryProposalNotifier,
+    private readonly realtime: RealtimeEventsService,
   ) {}
 
   static async cancelPendingForRequest(
@@ -195,6 +197,7 @@ export class DeliveryProposalStore {
       throw error;
     }
     const [dto] = await this.toDtos([row]);
+    this.realtime.publishDeliveryProposalUpdate(input.organizationId);
     await this.notifier.notifyStaff(dto, isReplacement ? 'REEMPLAZO' : 'NUEVA');
     return dto;
   }
@@ -384,6 +387,7 @@ export class DeliveryProposalStore {
     const [dto] = await this.toDtos([
       await this.requireRow(organizationId, id),
     ]);
+    this.realtime.publishDeliveryProposalUpdate(organizationId);
     await this.notifier.notifyStaff(dto, 'CANCELADA', dto.cancelReason);
     return dto;
   }
