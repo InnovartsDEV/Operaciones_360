@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Operations360 · Manual del Modelo Estándar</title>
+<title>Operaciones 360 · Manual de usuario</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"Geist";font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/geist-latin-wght-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -145,8 +145,8 @@ ul.plain li{margin-bottom:6px}
 .menu .grp li span{color:var(--fg-soft)}
 
 .steps{counter-reset:s;list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:column;gap:10px;max-width:72ch}
-.steps li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;font-size:15px}
-.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--surface);font-weight:700;font-size:13px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.steps li{counter-increment:s;position:relative;padding-left:42px;font-size:15px;min-height:28px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--surface);font-weight:700;font-size:13px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
 
 .ticket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
 .ticket div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center}
@@ -255,10 +255,10 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 
 <div class="shell">
 <nav class="toc" aria-label="Contenido">
-  <div class="brand"><span class="ico t-com" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center"><svg width="20" height="20" style="stroke:currentColor;fill:none;stroke-width:1.8"><use href="#i-leaf"/></svg></span>Operations360 <small style="font-weight:500;font-size:12px;color:var(--fg-soft)">Modelo Estándar</small></div>
+  <div class="brand"><span class="ico t-com" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center"><svg width="20" height="20" style="stroke:currentColor;fill:none;stroke-width:1.8"><use href="#i-leaf"/></svg></span>Operaciones 360</div>
   <ol>
     <li class="grp">Empezar</li>
-    <li><a href="#que-es">Qué es Operations360</a></li>
+    <li><a href="#que-es">Qué es Operaciones 360</a></li>
     <li><a href="#mapa">Recorrido completo</a></li>
     <li><a href="#roles">Roles y permisos</a></li>
     <li><a href="#ingreso">Entrar al sistema</a></li>
@@ -303,18 +303,18 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 
 <main>
 <header class="hero">
-  <div class="eyebrow">Manual de usuario · Modelo Estándar</div>
-  <h1>Operations360, paso a paso</h1>
-  <p class="lead">Guía completa del modelo estándar multiempresa: configuración por módulos, seguridad, datos maestros, solicitudes, flujos configurables, programación, báscula, portal del cliente, portal del conductor y todas las pantallas administrativas de la plataforma.</p>
+  <div class="eyebrow">Manual de usuario</div>
+  <h1>Operaciones 360, paso a paso</h1>
+  <p class="lead">Guía completa de la plataforma multiempresa: configuración por módulos, seguridad, datos maestros, solicitudes, flujos configurables, programación, báscula, portal del cliente, portal del conductor y todas las pantallas administrativas de la plataforma.</p>
 </header>
 
 <section id="que-es">
   <div class="kicker">Empezar</div>
-  <h2>Qué es Operations360</h2>
-  <p class="lead">Operations360 es una plataforma multiempresa para planear, ejecutar y controlar operaciones de transporte, solicitudes de servicio, patio, báscula y —cuando la empresa lo necesita— residuos. Cada empresa trabaja dentro de su propia <b>organización</b>, con sus usuarios, datos, módulos activos y reglas de operación.</p>
+  <h2>Qué es Operaciones 360</h2>
+  <p class="lead">Operaciones 360 es una plataforma multiempresa para planear, ejecutar y controlar operaciones de transporte, solicitudes de servicio, patio, báscula y —cuando la empresa lo necesita— residuos. Cada empresa trabaja dentro de su propia <b>organización</b>, con sus usuarios, datos, módulos activos y reglas de operación.</p>
 
   <h3>Un producto, muchas formas de operar</h3>
-  <p>El <b>modelo estándar</b> separa un núcleo común de transporte de módulos que se activan o desactivan por organización. Una empresa puede usar solo transporte y solicitudes; otra puede sumar cotización, cartera, portal de clientes, citas de entrega, báscula o residuos. Lo que no está activo no aparece en el menú, no se exige en los formularios y la API rechaza las operaciones asociadas.</p>
+  <p>El <b>plataforma</b> separa un núcleo común de transporte de módulos que se activan o desactivan por organización. Una empresa puede usar solo transporte y solicitudes; otra puede sumar cotización, cartera, portal de clientes, citas de entrega, báscula o residuos. Lo que no está activo no aparece en el menú, no se exige en los formularios y la API rechaza las operaciones asociadas.</p>
 
   <div class="tbl">
     <table>
@@ -352,7 +352,7 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
     </table>
   </div>
 
-  <div class="tip"><svg><use href="#i-info"/></svg><div>Operations360 aísla los datos por organización: un usuario solo ve la información de la organización activa a la que pertenece (o de la que visita en modo soporte siendo superadministrador). Cambiar de organización limpia la caché de pantalla para evitar mezclar información.</div></div>
+  <div class="tip"><svg><use href="#i-info"/></svg><div>Operaciones 360 aísla los datos por organización: un usuario solo ve la información de la organización activa a la que pertenece (o de la que visita en modo soporte siendo superadministrador). Cambiar de organización limpia la caché de pantalla para evitar mezclar información.</div></div>
   <div class="tip warn"><svg><use href="#i-alert"/></svg><div>El término "Residuos" no describe a todas las empresas. Si tu operación no maneja residuos, el menú mostrará <b>Productos</b>, <b>Lugares</b> y <b>Solicitudes</b>; es el mismo módulo estándar con terminología genérica.</div></div>
 </section>
 
@@ -431,7 +431,7 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 <section id="roles">
   <div class="kicker">Empezar</div>
   <h2>Roles, actores y alcance de permisos</h2>
-  <p class="lead">Operations360 distingue tres capas: el rol global de la cuenta (soporte de plataforma, cliente o conductor), el rol dentro de la organización (administrador, comercial, báscula, miembro o personalizado) y los módulos activos de esa organización. Lo que un usuario ve es la intersección de las tres.</p>
+  <p class="lead">Operaciones 360 distingue tres capas: el rol global de la cuenta (soporte de plataforma, cliente o conductor), el rol dentro de la organización (administrador, comercial, báscula, miembro o personalizado) y los módulos activos de esa organización. Lo que un usuario ve es la intersección de las tres.</p>
 
   <div class="actors">
     <div class="actor t-sys"><div class="ico"><svg><use href="#i-cog"/></svg></div><b>Superadministrador</b><span>Rol de plataforma. Ve todas las organizaciones, crea empresas, activa módulos, entra en modo soporte, administra usuarios globales, parámetros del sistema, flujos y el asistente de IA.</span></div>
@@ -529,7 +529,7 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
   <h4>Activar 2FA</h4>
   <ol class="steps">
     <li><span>En la tarjeta <b>Verificación en dos pasos</b>, confirma tu contraseña y pulsa <b>Activar 2FA</b>.</span></li>
-    <li><span>Escanea el <b>código QR</b> con una aplicación de autenticación (por ejemplo Google Authenticator o Authy). El emisor aparece como Operations360.</span></li>
+    <li><span>Escanea el <b>código QR</b> con una aplicación de autenticación (por ejemplo Google Authenticator o Authy). El emisor aparece como Operaciones 360.</span></li>
     <li><span>Guarda los <b>códigos de respaldo</b> que se muestran. Puedes usar <b>Copiar</b>; cada código sirve una sola vez y debes conservarlos en un lugar seguro.</span></li>
     <li><span>Escribe un código de 6 dígitos de la aplicación y pulsa <b>Confirmar y activar</b>. La tarjeta pasará a mostrar <b>Activada</b>.</span></li>
   </ol>
@@ -3205,7 +3205,7 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 <section id="operacion-servicios">
   <div class="kicker">Operación diaria</div>
   <h2>Servicios, viajes y evidencia</h2>
-  <p class="lead">En el modelo estándar conviven dos piezas distintas que conviene no confundir: el <b>servicio programado</b> (<code>ScheduledService</code>, también llamado parada o <i>trip stop</i>) y el <b>viaje a báscula</b> (<code>DisposalTrip</code>). El servicio es la unidad de trabajo en la agenda (un cliente/parada, un vehículo, un conductor, una fecha). El viaje es la unidad física de pesaje: un vehículo que ingresa a una báscula puede atender uno o varios servicios pendientes del día en el mismo viaje. Sin el módulo Báscula, el viaje no existe y el servicio se cierra por recolección o por resultado manual.</p>
+  <p class="lead">En el plataforma conviven dos piezas distintas que conviene no confundir: el <b>servicio programado</b> (<code>ScheduledService</code>, también llamado parada o <i>trip stop</i>) y el <b>viaje a báscula</b> (<code>DisposalTrip</code>). El servicio es la unidad de trabajo en la agenda (un cliente/parada, un vehículo, un conductor, una fecha). El viaje es la unidad física de pesaje: un vehículo que ingresa a una báscula puede atender uno o varios servicios pendientes del día en el mismo viaje. Sin el módulo Báscula, el viaje no existe y el servicio se cierra por recolección o por resultado manual.</p>
 
   <div class="scr">
     <h3>El servicio en la operación <span class="path">/route-schedule &nbsp;·&nbsp; /conductor &nbsp;·&nbsp; /api/trip-stops</span></h3>
@@ -3532,7 +3532,7 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 <section id="operacion-reportes">
   <div class="kicker">Operación diaria</div>
   <h2>Reportes e informes</h2>
-  <p class="lead">Operations360 ofrece una pantalla de <b>Reportes</b> dentro de Administración, exportaciones operativas en Solicitudes y Pesaje, y un <b>informe de pesajes</b> en el portal del cliente. Cada uno tiene su propio alcance, módulo y permisos; no son intercambiables.</p>
+  <p class="lead">Operaciones 360 ofrece una pantalla de <b>Reportes</b> dentro de Administración, exportaciones operativas en Solicitudes y Pesaje, y un <b>informe de pesajes</b> en el portal del cliente. Cada uno tiene su propio alcance, módulo y permisos; no son intercambiables.</p>
 
   <div class="tbl">
     <table>
@@ -3601,7 +3601,7 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 
 <section id="glosario">
   <div class="kicker">Referencia</div>
-  <h2>Glosario del modelo estándar</h2>
+  <h2>Glosario del plataforma</h2>
   <p class="lead">Términos que se usan de forma consistente en la aplicación, la API y este manual. Cuando el módulo Residuos está apagado, algunos nombres cambian (Producto, Lugar) pero el concepto es el mismo.</p>
 
   <h3>Organización, acceso y configuración</h3>
@@ -3852,10 +3852,10 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 <section id="tutoriales">
   <div class="kicker">Tutoriales</div>
   <h2>Recorrido en video</h2>
-  <p>Estos videos se generan con HyperFrames a partir de capturas reales de Operations360. Sirven como guía visual rápida; el detalle de cada campo, permiso y flujo está en las secciones siguientes.</p>
+  <p>Estos videos se generan con HyperFrames a partir de capturas reales de Operaciones 360. Sirven como guía visual rápida; el detalle de cada campo, permiso y flujo está en las secciones siguientes.</p>
 
   <div class="howto" id="v-12-modelo-estandar">
-    <h3>Operations360 en acción: modelo estándar</h3>
+    <h3>Operaciones 360 en acción: plataforma</h3>
     <figure class="vid"><video controls preload="none" playsinline poster="img/estandar--01-organizaciones.webp" src="videos/12-modelo-estandar.mp4"></video><figcaption>Video: organización, flujos configurables y ajustes por empresa.</figcaption></figure>
     <ol class="shots">
       <li><a class="zoom" href="img/estandar--01-organizaciones.webp"><img loading="lazy" src="img/estandar--01-organizaciones.webp" width="1265" height="615" alt="Organizaciones: cada empresa es una organización independiente con sus módulos."></a><p>Organizaciones: cada empresa es una organización independiente con sus módulos activables y su estado.</p></li>

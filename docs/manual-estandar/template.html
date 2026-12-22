@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Operations360 · Manual del Modelo Estándar</title>
+<title>Operaciones 360 · Manual de usuario</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap">
@@ -144,8 +144,8 @@ ul.plain li{margin-bottom:6px}
 .menu .grp li span{color:var(--fg-soft)}
 
 .steps{counter-reset:s;list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:column;gap:10px;max-width:72ch}
-.steps li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;font-size:15px}
-.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--surface);font-weight:700;font-size:13px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.steps li{counter-increment:s;position:relative;padding-left:42px;font-size:15px;min-height:28px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--surface);font-weight:700;font-size:13px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
 
 .ticket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
 .ticket div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center}
@@ -254,10 +254,10 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 
 <div class="shell">
 <nav class="toc" aria-label="Contenido">
-  <div class="brand"><span class="ico t-com" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center"><svg width="20" height="20" style="stroke:currentColor;fill:none;stroke-width:1.8"><use href="#i-leaf"/></svg></span>Operations360 <small style="font-weight:500;font-size:12px;color:var(--fg-soft)">Modelo Estándar</small></div>
+  <div class="brand"><span class="ico t-com" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center"><svg width="20" height="20" style="stroke:currentColor;fill:none;stroke-width:1.8"><use href="#i-leaf"/></svg></span>Operaciones 360</div>
   <ol>
     <li class="grp">Empezar</li>
-    <li><a href="#que-es">Qué es Operations360</a></li>
+    <li><a href="#que-es">Qué es Operaciones 360</a></li>
     <li><a href="#mapa">Recorrido completo</a></li>
     <li><a href="#roles">Roles y permisos</a></li>
     <li><a href="#ingreso">Entrar al sistema</a></li>
@@ -302,9 +302,9 @@ details.faq p{margin:10px 0 0;color:var(--fg-soft);font-size:14.5px}
 
 <main>
 <header class="hero">
-  <div class="eyebrow">Manual de usuario · Modelo Estándar</div>
-  <h1>Operations360, paso a paso</h1>
-  <p class="lead">Guía completa del modelo estándar multiempresa: configuración por módulos, seguridad, datos maestros, solicitudes, flujos configurables, programación, báscula, portal del cliente, portal del conductor y todas las pantallas administrativas de la plataforma.</p>
+  <div class="eyebrow">Manual de usuario</div>
+  <h1>Operaciones 360, paso a paso</h1>
+  <p class="lead">Guía completa de la plataforma multiempresa: configuración por módulos, seguridad, datos maestros, solicitudes, flujos configurables, programación, báscula, portal del cliente, portal del conductor y todas las pantallas administrativas de la plataforma.</p>
 </header>
 
 <!-- SECTIONS -->

@@ -15,7 +15,7 @@ const FLOWS = [
   { id: '00a-autorregistro', kicker: 'Cliente nuevo', title: 'El cliente se registra solo', who: 'Cliente nuevo', color: '#2f5f9e', outro: 'Ya puede pedir su primer servicio.' },
   { id: '00b-invitacion', kicker: 'Cliente nuevo', title: 'El comercial invita al cliente', who: 'Comercial y cliente', color: '#1f6b34', outro: 'Ya puede pedir su primer servicio.' },
   { id: '11-notificaciones-sse', kicker: 'Tiempo real', title: 'Notificaciones en tiempo real', who: 'Comercial y operación', color: '#5d8a1e', outro: 'Los cambios aparecen solos, sin recargar la página.' },
-  { id: '12-modelo-estandar', kicker: 'Modelo estándar', title: 'Operations360 en acción', who: 'Operación y administración', color: '#5d8a1e', outro: 'Un solo modelo multiempresa, configurable por módulos y flujos.', brand: 'Manual Operations360' },
+  { id: '12-modelo-estandar', kicker: 'Recorrido', title: 'Operaciones 360 en acción', who: 'Operación y administración', color: '#5d8a1e', outro: 'Una sola plataforma multiempresa, configurable por módulos y flujos.', brand: 'Manual Operaciones 360' },
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
