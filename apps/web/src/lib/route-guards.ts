@@ -116,7 +116,7 @@ export async function requirePermission(
             queryClient.getQueryData(activeMemberOptions.queryKey) !== undefined &&
             queryClient.getQueryData(modulesOptions.queryKey) !== undefined,
     );
-    const granted = resolvePermissions(roles, activeMember?.role, modules);
+    const granted = resolvePermissions(roles, activeMember?.role, modules.modules);
     const resources = Array.isArray(resource) ? resource : [resource];
     const hasAccess = resources.some((r) =>
         action ? granted.has(`${r}:${action}`) : [...granted].some((key) => key.startsWith(`${r}:`)),

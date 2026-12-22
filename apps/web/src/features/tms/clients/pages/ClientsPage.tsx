@@ -44,6 +44,7 @@ type ClientFilterFacets = {
 };
 
 const CLIENTS_PAGE_SIZE = 50;
+const NO_FILTERS: string[] = [];
 
 const CARTERA_OPTIONS: { value: ClientCarteraValue; label: string }[] = [
     { value: 'current', label: 'Al día' },
@@ -81,7 +82,9 @@ function buildClientsPath(
 
 export function ClientsPage() {
     const queryClient = useQueryClient();
-    const { can } = usePermissions();
+    const { can, hasModule, siesaEnabled } = usePermissions();
+    const showSiesa = siesaEnabled;
+    const showCartera = siesaEnabled && hasModule('CREDIT_CHECK');
     const clientExtensions = useRowActionExtensions('clients.row-actions');
     const navigate = useNavigate();
     const isOnline = useOnlineStatus();
@@ -91,6 +94,8 @@ export function ClientsPage() {
     const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [siesaFilter, setSiesaFilter] = useState<string[]>([]);
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: CLIENTS_PAGE_SIZE });
+    const activeCarteraFilter = showCartera ? carteraFilter : NO_FILTERS;
+    const activeSiesaFilter = showSiesa ? siesaFilter : NO_FILTERS;
 
     function changeSearch(value: string) {
         setSearch(value);
@@ -118,9 +123,9 @@ export function ClientsPage() {
         queryKey: [
             ...clientsQueryKey,
             debouncedSearch,
-            carteraFilter,
+            activeCarteraFilter,
             statusFilter,
-            siesaFilter,
+            activeSiesaFilter,
             pagination.pageIndex,
             pagination.pageSize,
         ],
@@ -130,9 +135,9 @@ export function ClientsPage() {
                     debouncedSearch,
                     pagination.pageSize,
                     pagination.pageIndex * pagination.pageSize,
-                    carteraFilter,
+                    activeCarteraFilter,
                     statusFilter,
-                    siesaFilter,
+                    activeSiesaFilter,
                 ),
             ),
         placeholderData: keepPreviousData,
@@ -141,7 +146,7 @@ export function ClientsPage() {
     const clients = data?.items;
     const total = data?.total ?? 0;
     const hasActiveFilters =
-        carteraFilter.length > 0 || statusFilter.length > 0 || siesaFilter.length > 0;
+        activeCarteraFilter.length > 0 || statusFilter.length > 0 || activeSiesaFilter.length > 0;
 
     const carteraOptions = useMemo(
         () =>
@@ -253,58 +258,66 @@ export function ClientsPage() {
                     <TruncatedText value={row.original.name} width="max-w-55" />
                 ),
             },
-            {
-                id: 'siesaVerified',
-                header: () => (
-                    <ColumnMultiFilterHeader
-                        label="SIESA"
-                        options={siesaOptions}
-                        selected={siesaFilter}
-                        onChange={changeFilter(setSiesaFilter)}
-                    />
-                ),
-                meta: { mobileLabel: 'SIESA' },
-                enableSorting: false,
-                cell: ({ row }) =>
-                    row.original.siesaVerified ? (
-                        <Badge variant="secondary">Verificado</Badge>
-                    ) : (
-                        <Badge variant="outline">No verificado</Badge>
-                    ),
-            },
-            {
-                id: 'cartera',
-                header: () => (
-                    <ColumnMultiFilterHeader
-                        label="Cartera"
-                        options={carteraOptions}
-                        selected={carteraFilter}
-                        onChange={changeFilter(setCarteraFilter)}
-                    />
-                ),
-                meta: { mobileLabel: 'Cartera' },
-                enableSorting: false,
-                cell: ({ row }) => {
-                    const cartera = row.original.cartera;
-                    if (cartera === 'overdue') {
-                        return (
-                            <div className="flex flex-wrap items-center gap-1">
-                                <Badge variant="destructive">Vencida</Badge>
-                                {row.original.allowOverdueCarteraActions && (
-                                    <Badge variant="outline" title={row.original.overdueCarteraActionsReason ?? undefined}>
-                                        <ShieldCheck />
-                                        Permitido
-                                    </Badge>
-                                )}
-                            </div>
-                        );
-                    }
-                    if (cartera === 'unverified') {
-                        return <Badge variant="outline">Sin verificar</Badge>;
-                    }
-                    return <Badge variant="secondary">Al día</Badge>;
-                },
-            },
+            ...(showSiesa
+                ? [
+                      {
+                          id: 'siesaVerified',
+                          header: () => (
+                              <ColumnMultiFilterHeader
+                                  label="SIESA"
+                                  options={siesaOptions}
+                                  selected={activeSiesaFilter}
+                                  onChange={changeFilter(setSiesaFilter)}
+                              />
+                          ),
+                          meta: { mobileLabel: 'SIESA' },
+                          enableSorting: false,
+                          cell: ({ row }: { row: { original: ClientListItem } }) =>
+                              row.original.siesaVerified ? (
+                                  <Badge variant="secondary">Verificado</Badge>
+                              ) : (
+                                  <Badge variant="outline">No verificado</Badge>
+                              ),
+                      } satisfies ColumnDef<ClientListItem>,
+                  ]
+                : []),
+            ...(showCartera
+                ? [
+                      {
+                          id: 'cartera',
+                          header: () => (
+                              <ColumnMultiFilterHeader
+                                  label="Cartera"
+                                  options={carteraOptions}
+                                  selected={activeCarteraFilter}
+                                  onChange={changeFilter(setCarteraFilter)}
+                              />
+                          ),
+                          meta: { mobileLabel: 'Cartera' },
+                          enableSorting: false,
+                          cell: ({ row }: { row: { original: ClientListItem } }) => {
+                              const cartera = row.original.cartera;
+                              if (cartera === 'overdue') {
+                                  return (
+                                      <div className="flex flex-wrap items-center gap-1">
+                                          <Badge variant="destructive">Vencida</Badge>
+                                          {row.original.allowOverdueCarteraActions && (
+                                              <Badge variant="outline" title={row.original.overdueCarteraActionsReason ?? undefined}>
+                                                  <ShieldCheck />
+                                                  Permitido
+                                              </Badge>
+                                          )}
+                                      </div>
+                                  );
+                              }
+                              if (cartera === 'unverified') {
+                                  return <Badge variant="outline">Sin verificar</Badge>;
+                              }
+                              return <Badge variant="secondary">Al día</Badge>;
+                          },
+                      } satisfies ColumnDef<ClientListItem>,
+                  ]
+                : []),
             {
                 accessorKey: 'isActive',
                 header: () => (
@@ -415,7 +428,7 @@ export function ClientsPage() {
                 ),
             },
         ];
-    }, [can, clientExtensions, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
+    }, [can, clientExtensions, toggleActive, carteraOptions, statusOptions, siesaOptions, activeCarteraFilter, statusFilter, activeSiesaFilter, showCartera, showSiesa, navigate]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
@@ -439,7 +452,7 @@ export function ClientsPage() {
                     onChange={(e) => changeSearch(e.target.value)}
                     placeholder="Buscar por nombre, código o documento"
                 />
-                {facets?.stale && (
+                {showCartera && facets?.stale && (
                     <p className="text-xs text-muted-foreground">
                         La cartera se está actualizando; algunos clientes pueden figurar como «Sin
                         verificar».
@@ -448,18 +461,22 @@ export function ClientsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-4 md:hidden">
-                <ColumnMultiFilterHeader
-                    label="SIESA"
-                    options={siesaOptions}
-                    selected={siesaFilter}
-                    onChange={changeFilter(setSiesaFilter)}
-                />
-                <ColumnMultiFilterHeader
-                    label="Cartera"
-                    options={carteraOptions}
-                    selected={carteraFilter}
-                    onChange={changeFilter(setCarteraFilter)}
-                />
+                {showSiesa && (
+                    <ColumnMultiFilterHeader
+                        label="SIESA"
+                        options={siesaOptions}
+                        selected={activeSiesaFilter}
+                        onChange={changeFilter(setSiesaFilter)}
+                    />
+                )}
+                {showCartera && (
+                    <ColumnMultiFilterHeader
+                        label="Cartera"
+                        options={carteraOptions}
+                        selected={activeCarteraFilter}
+                        onChange={changeFilter(setCarteraFilter)}
+                    />
+                )}
                 <ColumnMultiFilterHeader
                     label="Estado"
                     options={statusOptions}

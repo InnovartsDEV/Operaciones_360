@@ -31,7 +31,7 @@ function ModulesStatus({ organizationId }: { organizationId: string }) {
             {ORGANIZATION_MODULE_GROUPS.map((group) => {
                 const options = MODULE_OPTIONS.filter(({ code }) => group.modules.includes(code));
                 if (options.length === 0) return null;
-                const activeInGroup = options.filter(({ code }) => modules.data.includes(code)).length;
+                const activeInGroup = options.filter(({ code }) => modules.data.modules.includes(code)).length;
                 return (
                     <fieldset key={group.key} className="min-w-0 overflow-hidden rounded-xl border border-border">
                         <legend className="sr-only">{group.label}</legend>
@@ -45,7 +45,7 @@ function ModulesStatus({ organizationId }: { organizationId: string }) {
                         </div>
                         <ul className="divide-y divide-border">
                             {options.map(({ code, description }) => {
-                                const active = modules.data.includes(code);
+                                const active = modules.data.modules.includes(code);
                                 return (
                                     <li key={code} className="flex items-start justify-between gap-4 px-3 py-3">
                                         <div className="grid min-w-0 gap-0.5">

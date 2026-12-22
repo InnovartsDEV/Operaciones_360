@@ -164,7 +164,7 @@ export function RoleForm({ onDone, role }: { onDone: () => void; role?: Role | n
         ...organizationModulesQueryOptions(organizationId),
         enabled: !!organizationId,
     });
-    const enabledModules = useMemo(() => modulesQuery.data ?? [], [modulesQuery.data]);
+    const enabledModules = useMemo(() => modulesQuery.data?.modules ?? [], [modulesQuery.data]);
     const isEdit = !!role;
     const isBuiltIn = isEdit && !role.isCustom;
     const [roleName, setRoleName] = useState(role?.name ?? '');

@@ -86,7 +86,7 @@ async function homePathForOrganization(
                   queryClient.fetchQuery(modulesOptions),
               ],
     );
-    const granted = resolvePermissions(roles, activeMember?.role, modules);
+    const granted = resolvePermissions(roles, activeMember?.role, modules.modules);
 
     const hasResource = (resource: string) => [...granted].some((key) => key.startsWith(`${resource}:`));
 

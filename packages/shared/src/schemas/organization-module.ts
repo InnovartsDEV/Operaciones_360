@@ -13,4 +13,5 @@ export type UpdateOrganizationModules = z.infer<typeof updateOrganizationModules
 
 export type OrganizationModules = {
     modules: (typeof ORGANIZATION_MODULES)[number][];
+    siesaEnabled: boolean;
 };

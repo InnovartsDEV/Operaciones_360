@@ -22,7 +22,7 @@ export function organizationModulesQueryKey(organizationId: string | undefined) 
 export function organizationModulesQueryOptions(organizationId: string | undefined) {
     return queryOptions({
         queryKey: organizationModulesQueryKey(organizationId),
-        queryFn: async () => (await apiClient.get<OrganizationModules>('/api/organization/modules')).modules,
+        queryFn: async () => await apiClient.get<OrganizationModules>('/api/organization/modules'),
         staleTime: STALE.session,
     });
 }
@@ -63,7 +63,7 @@ export function useHasModule(module: OrganizationModuleCode, enabled = true) {
         ...organizationModulesQueryOptions(organizationId),
         enabled: enabled && !!organizationId,
     });
-    return enabled && (modules.data?.includes(module) ?? false);
+    return enabled && (modules.data?.modules.includes(module) ?? false);
 }
 
 export function usePermissions() {
@@ -83,7 +83,7 @@ export function usePermissions() {
     });
 
     const granted = useMemo(
-        () => resolvePermissions(rolesQuery.data, activeMemberQuery.data?.role, modulesQuery.data),
+        () => resolvePermissions(rolesQuery.data, activeMemberQuery.data?.role, modulesQuery.data?.modules),
         [rolesQuery.data, activeMemberQuery.data, modulesQuery.data],
     );
 
@@ -99,13 +99,14 @@ export function usePermissions() {
     }
 
     function hasModule(module: OrganizationModuleCode) {
-        return modulesQuery.data?.includes(module) ?? false;
+        return modulesQuery.data?.modules.includes(module) ?? false;
     }
 
     return {
         can,
         canAny,
         hasModule,
+        siesaEnabled: modulesQuery.data?.siesaEnabled ?? false,
         role: activeMemberQuery.data?.role,
         memberId: activeMemberQuery.data?.id,
         isSuperAdmin: isSuperAdmin(session?.user.role),

@@ -23,10 +23,18 @@ export class OrganizationModulesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async find(organizationId: string): Promise<OrganizationModules> {
+    const [modules, integration] = await Promise.all([
+      getEnabledModules(this.prisma, organizationId),
+      this.prisma.organizationIntegration.findUnique({
+        where: {
+          organizationId_provider: { organizationId, provider: 'SIESA' },
+        },
+        select: { enabled: true },
+      }),
+    ]);
     return {
-      modules: sortModules(
-        await getEnabledModules(this.prisma, organizationId),
-      ),
+      modules: sortModules(modules),
+      siesaEnabled: integration?.enabled ?? false,
     };
   }
 
