@@ -38,6 +38,7 @@ const flows = [
   ['bascula', [['07-bascula', 'pesaje en báscula']]],
   ['cierre', [['08-cierre', 'avance y cierre']]],
   ['portal', [['09-cliente-resultado', 'el cliente consulta el resultado']]],
+  ['notificaciones-tiempo-real', [['11-notificaciones-sse', 'notificaciones en tiempo real']]],
 ];
 
 for (const [id, list] of flows) {

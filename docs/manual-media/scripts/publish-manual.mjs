@@ -50,7 +50,12 @@ for (const r of refs) fs.copyFileSync(path.join(docs, r), path.join(tmp, r));
 for (const f of fonts) fs.copyFileSync(path.join(fontDir, f.file), path.join(tmp, 'fonts', f.file));
 
 fs.rmSync(dest, { recursive: true, force: true });
-fs.renameSync(tmp, dest);
+try {
+  fs.renameSync(tmp, dest);
+} catch {
+  fs.cpSync(tmp, dest, { recursive: true });
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
 
 const count = (sub) => fs.readdirSync(path.join(dest, sub)).length;
 const size = (dir) =>

@@ -14,6 +14,7 @@ const FLOWS = [
   { id: '09-cliente-resultado', title: 'Lo que ve el cliente al final', who: 'Cliente · portal', color: '#2f5f9e', outro: 'El cliente consulta sus pesajes cuando quiera.' },
   { id: '00a-autorregistro', kicker: 'Cliente nuevo', title: 'El cliente se registra solo', who: 'Cliente nuevo', color: '#2f5f9e', outro: 'Ya puede pedir su primer servicio.' },
   { id: '00b-invitacion', kicker: 'Cliente nuevo', title: 'El comercial invita al cliente', who: 'Comercial y cliente', color: '#1f6b34', outro: 'Ya puede pedir su primer servicio.' },
+  { id: '11-notificaciones-sse', kicker: 'Tiempo real', title: 'Notificaciones en tiempo real', who: 'Comercial y operación', color: '#5d8a1e', outro: 'Los cambios aparecen solos, sin recargar la página.' },
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -195,6 +196,7 @@ const SUBS = {
   '09-cliente-resultado': 'Línea de tiempo, servicios e informe de pesajes.',
   '00a-autorregistro': 'Registro en el portal, verificación del correo y primera entrada.',
   '00b-invitacion': 'Crear el cliente, darle acceso y que cree su contraseña.',
+  '11-notificaciones-sse': 'La campana, el toast y la bandeja se actualizan solos con cada cambio del cliente.',
 };
 
 const only = process.argv.slice(2);
