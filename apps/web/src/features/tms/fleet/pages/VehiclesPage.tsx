@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/empty-state';
 import { vehicleLabel, vehicleNeedsTare, type ClientFleetVehicle, type Driver, type FleetOwnerFilter, type FixedRoute, type Vehicle, type VehicleAssignment } from '@repo/shared';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2, AlertCircle, IdCard, Gauge, FileText } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, IdCard, Gauge, FileText, Truck, CheckCircle, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -166,9 +166,9 @@ export function VehiclesPage() {
     const stats = useMemo(() => {
         if (!vehicles) return null;
         return [
-            { value: vehicles.length, label: 'Vehículos totales' },
-            { value: vehicles.filter((v) => v.isActive).length, label: 'Activos' },
-            { value: routesByVehicle.size, label: 'Con ruta asignada' },
+            { value: vehicles.length, label: 'Vehículos totales', icon: <Truck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> },
+            { value: vehicles.filter((v) => v.isActive).length, label: 'Activos', icon: <CheckCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> },
+            { value: routesByVehicle.size, label: 'Con ruta asignada', icon: <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> },
         ];
     }, [vehicles, routesByVehicle]);
 
@@ -278,55 +278,55 @@ export function VehiclesPage() {
                     },
                     ...(canEditClientVehicle
                         ? [
-                              {
-                                  label: weighingEnabled ? 'Editar tara y pesaje' : 'Editar',
-                                  icon: Pencil,
-                                  onSelect: () => startEdit(vehicle),
-                              },
-                          ]
+                            {
+                                label: weighingEnabled ? 'Editar tara y pesaje' : 'Editar',
+                                icon: Pencil,
+                                onSelect: () => startEdit(vehicle),
+                            },
+                        ]
                         : []),
                 ]}
             />
         ) : (
-        <RowActions
-            label="Acciones del vehículo"
-            items={[
-                {
-                    label: 'Detalle y documentos',
-                    icon: FileText,
-                    onSelect: () => setDetailVehicle(vehicle),
-                },
-                {
-                    label: 'Disponibilidad',
-                    icon: Gauge,
-                    onSelect: () => setCheckingAvailability(vehicle),
-                },
-                {
-                    label: 'Conductores asignados',
-                    icon: IdCard,
-                    onSelect: () => setAssigningVehicle(vehicle),
-                },
-                ...(can('vehicle', 'update')
-                    ? [
-                          {
-                              label: 'Editar',
-                              icon: Pencil,
-                              onSelect: () => startEdit(vehicle),
-                          },
-                      ]
-                    : []),
-                ...(can('vehicle', 'delete')
-                    ? [
-                          {
-                              label: 'Eliminar',
-                              icon: Trash2,
-                              destructive: true,
-                              onSelect: () => setDeleteTarget(vehicle),
-                          },
-                      ]
-                    : []),
-            ]}
-        />
+            <RowActions
+                label="Acciones del vehículo"
+                items={[
+                    {
+                        label: 'Detalle y documentos',
+                        icon: FileText,
+                        onSelect: () => setDetailVehicle(vehicle),
+                    },
+                    {
+                        label: 'Disponibilidad',
+                        icon: Gauge,
+                        onSelect: () => setCheckingAvailability(vehicle),
+                    },
+                    {
+                        label: 'Conductores asignados',
+                        icon: IdCard,
+                        onSelect: () => setAssigningVehicle(vehicle),
+                    },
+                    ...(can('vehicle', 'update')
+                        ? [
+                            {
+                                label: 'Editar',
+                                icon: Pencil,
+                                onSelect: () => startEdit(vehicle),
+                            },
+                        ]
+                        : []),
+                    ...(can('vehicle', 'delete')
+                        ? [
+                            {
+                                label: 'Eliminar',
+                                icon: Trash2,
+                                destructive: true,
+                                onSelect: () => setDeleteTarget(vehicle),
+                            },
+                        ]
+                        : []),
+                ]}
+            />
         );
 
     return (

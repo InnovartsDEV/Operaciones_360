@@ -10,10 +10,12 @@ import {
     AlertCircle,
     AlertTriangle,
     CalendarRange,
+    CheckCircle,
     Factory,
     Pencil,
     Plus,
     Recycle,
+    Route,
     Trash2,
     Truck,
     User,
@@ -206,9 +208,21 @@ export function FixedRoutesPage() {
     const stats = useMemo(() => {
         if (!fixedRoutes) return null;
         return [
-            { value: fixedRoutes.length, label: 'Rutas totales' },
-            { value: fixedRoutes.filter((r) => r.isActive).length, label: 'Activas' },
-            { value: new Set(fixedRoutes.map((r) => r.vehicleId)).size, label: 'Vehículos con ruta' },
+            {
+                value: fixedRoutes.length,
+                label: 'Rutas totales',
+                icon: <Route className="size-3.5 shrink-0" />,
+            },
+            {
+                value: fixedRoutes.filter((r) => r.isActive).length,
+                label: 'Activas',
+                icon: <CheckCircle className="size-3.5 shrink-0" />,
+            },
+            {
+                value: new Set(fixedRoutes.map((r) => r.vehicleId)).size,
+                label: 'Vehículos con ruta',
+                icon: <Truck className="size-3.5 shrink-0" />,
+            },
         ];
     }, [fixedRoutes]);
 

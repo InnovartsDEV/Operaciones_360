@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { SystemSettings } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ShieldCheck, LogIn, Palette } from 'lucide-react';
 import { authClient } from '../../../../lib/auth-client';
 import { usePermissions } from '../../../../lib/permissions';
 import { isOrgAdmin } from '../../../../lib/roles';
@@ -74,12 +74,23 @@ export function SystemSettingsPage() {
 
             <Tabs value={activeTab} onValueChange={setSelectedTab} className="mt-2 flex flex-col gap-6">
                 <TabsList variant="line">
-                    {canManageSystem && <TabsTrigger value="security">Seguridad</TabsTrigger>}
                     {canManageSystem && (
-                        <TabsTrigger value="login">Personalización de inicio de sesión</TabsTrigger>
+                        <TabsTrigger value="security">
+                            <ShieldCheck />
+                            Seguridad
+                        </TabsTrigger>
+                    )}
+                    {canManageSystem && (
+                        <TabsTrigger value="login">
+                            <LogIn />
+                            Personalización de inicio de sesión
+                        </TabsTrigger>
                     )}
                     {canManageAppearance && (
-                        <TabsTrigger value="appearance">Apariencia de la organización</TabsTrigger>
+                        <TabsTrigger value="appearance">
+                            <Palette />
+                            Apariencia de la organización
+                        </TabsTrigger>
                     )}
                 </TabsList>
 

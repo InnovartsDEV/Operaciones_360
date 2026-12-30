@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Area, Member } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Network, CheckCircle, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -60,9 +60,21 @@ export function AreasPage() {
         if (!areas) return null;
         const parentIds = new Set(areas.map((a) => a.parentId).filter((id): id is string => !!id));
         return [
-            { value: areas.length, label: 'Áreas totales' },
-            { value: areas.filter((a) => a.active).length, label: 'Activas' },
-            { value: parentIds.size, label: 'Con sub-áreas' },
+            {
+                value: areas.length,
+                label: 'Áreas totales',
+                icon: <Network className="size-3.5 shrink-0" />,
+            },
+            {
+                value: areas.filter((a) => a.active).length,
+                label: 'Activas',
+                icon: <CheckCircle className="size-3.5 shrink-0" />,
+            },
+            {
+                value: parentIds.size,
+                label: 'Con sub-áreas',
+                icon: <Layers className="size-3.5 shrink-0" />,
+            },
         ];
     }, [areas]);
 

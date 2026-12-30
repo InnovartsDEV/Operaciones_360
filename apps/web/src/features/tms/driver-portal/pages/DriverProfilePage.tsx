@@ -51,7 +51,7 @@ export function DriverProfilePage() {
           : 'Sin zona asignada';
 
     return (
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 md:gap-6">
+        <div className="flex w-full min-w-0 flex-col gap-5 md:gap-6">
             <h1 className="sr-only">Perfil</h1>
 
             {error && !profile && (

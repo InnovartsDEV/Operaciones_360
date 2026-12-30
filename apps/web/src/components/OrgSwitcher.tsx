@@ -8,18 +8,48 @@ import { authClient } from '../lib/auth-client';
 import { apiClient } from '../lib/api-client';
 import { switchOrganization } from '../lib/organization';
 import { usePermissions } from '../lib/permissions';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuGroup,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from './ui/dropdown-menu';
+import { Button } from './ui/button';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from './ui/sidebar';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { OrganizationForm } from './forms/OrganizationForm';
+
+function OrganizationOption({
+    org,
+    active,
+    disabled,
+    onSelect,
+}: {
+    org: Organization;
+    active?: boolean;
+    disabled: boolean;
+    onSelect: () => void;
+}) {
+    const detail = [org.slug, org.nit ? `NIT ${org.nit}` : null].filter(Boolean).join(' · ');
+    return (
+        <CommandItem
+            value={`${org.name} ${detail} ${org.id}`}
+            disabled={disabled}
+            data-checked={active ? 'true' : undefined}
+            onSelect={onSelect}
+            className="items-start gap-2.5 py-2"
+        >
+            <Building2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-sm font-medium text-foreground">{org.name}</span>
+                {detail && (
+                    <span className="truncate text-xs text-muted-foreground">{detail}</span>
+                )}
+            </span>
+            {active && (
+                <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                    Activa
+                </span>
+            )}
+        </CommandItem>
+    );
+}
 
 export function OrgSwitcher() {
     const { isMobile } = useSidebar();
@@ -35,6 +65,7 @@ export function OrgSwitcher() {
         enabled: isSuperAdmin,
     });
     const [showCreate, setShowCreate] = useState(false);
+    const [open, setOpen] = useState(false);
 
     const supportOnlyOrganizations = useMemo(() => {
         const memberOrgIds = new Set((organizations ?? []).map((org) => org.id));
@@ -44,6 +75,7 @@ export function OrgSwitcher() {
     const switchMutation = useMutation({
         mutationFn: (variables: { organizationId: string; support?: boolean }) =>
             switchOrganization(queryClient, router, variables),
+        onSuccess: () => setOpen(false),
         onError: (error) => {
             toast.error((error as { message?: string }).message ?? 'No se pudo cambiar de organización.');
         },
@@ -53,9 +85,9 @@ export function OrgSwitcher() {
         <>
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <SidebarMenuButton size="lg">
+                    <Popover open={open} onOpenChange={setOpen}>
+                        <PopoverTrigger asChild>
+                            <SidebarMenuButton size="lg" aria-label="Cambiar organización">
                                 <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
                                     {activeOrganization?.logo ? (
                                         <img
@@ -66,9 +98,9 @@ export function OrgSwitcher() {
                                     ) : (
                                         <img
                                             src="/logo-icon-128.webp"
-                                width={128}
-                                height={128}
-                                loading="lazy"
+                                            width={128}
+                                            height={128}
+                                            loading="lazy"
                                             alt=""
                                             className="size-full object-contain"
                                         />
@@ -88,77 +120,101 @@ export function OrgSwitcher() {
                                     <ChevronsUpDown className="ml-auto group-data-[collapsible=icon]:hidden" />
                                 )}
                             </SidebarMenuButton>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
+                        </PopoverTrigger>
+                        <PopoverContent
+                            className="w-[min(22rem,calc(100vw-2rem))] p-0"
                             align="start"
                             side={isMobile ? 'bottom' : 'right'}
+                            sideOffset={8}
                         >
-                            <DropdownMenuLabel className="text-xs text-muted-foreground">
-                                Organizaciones
-                            </DropdownMenuLabel>
-                            <DropdownMenuGroup>
-                                {organizations?.map((org) => (
-                                    <DropdownMenuItem
-                                        key={org.id}
-                                        disabled={switchMutation.isPending}
-                                        onSelect={() => switchMutation.mutate({ organizationId: org.id })}
-                                    >
-                                        <Building2 />
-                                        <span className="truncate">{org.name}</span>
-                                        {org.id === activeOrganization?.id && (
-                                            <span className="ml-auto text-xs text-muted-foreground">Activa</span>
-                                        )}
-                                    </DropdownMenuItem>
-                                ))}
-                                {!organizations?.length && (
-                                    <DropdownMenuItem disabled>Sin organizaciones</DropdownMenuItem>
-                                )}
-                            </DropdownMenuGroup>
-
-                            {isSuperAdmin && (
-                                <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                        <LifeBuoy className="size-3.5" aria-hidden="true" />
-                                        Modo soporte
-                                    </DropdownMenuLabel>
-                                    <DropdownMenuGroup className="max-h-64 overflow-y-auto">
-                                        {supportOnlyOrganizations.map((org) => (
-                                            <DropdownMenuItem
+                            <Command>
+                                <CommandInput placeholder="Buscar organización…" aria-label="Buscar organización" />
+                                <CommandList className="max-h-80">
+                                    <CommandEmpty>Sin organizaciones que coincidan.</CommandEmpty>
+                                    <CommandGroup heading="Mis organizaciones">
+                                        {organizations?.map((org) => (
+                                            <OrganizationOption
                                                 key={org.id}
+                                                org={org}
+                                                active={org.id === activeOrganization?.id}
                                                 disabled={switchMutation.isPending}
                                                 onSelect={() =>
-                                                    switchMutation.mutate({ organizationId: org.id, support: true })
+                                                    switchMutation.mutate({ organizationId: org.id })
+                                                }
+                                            />
+                                        ))}
+                                        {organizations && organizations.length === 0 && (
+                                            <CommandItem disabled value="__sin-organizaciones__">
+                                                Sin organizaciones
+                                            </CommandItem>
+                                        )}
+                                    </CommandGroup>
+
+                                    {isSuperAdmin && (
+                                        <>
+                                            <CommandGroup
+                                                heading={
+                                                    <span className="flex items-center gap-1.5">
+                                                        <LifeBuoy className="size-3.5" aria-hidden="true" />
+                                                        Modo soporte
+                                                    </span>
                                                 }
                                             >
-                                                <Building2 />
-                                                <span className="truncate">{org.name}</span>
-                                            </DropdownMenuItem>
-                                        ))}
-                                        {!supportOnlyOrganizations.length && (
-                                            <DropdownMenuItem disabled>No hay otras organizaciones</DropdownMenuItem>
-                                        )}
-                                    </DropdownMenuGroup>
-                                </>
-                            )}
-
-                            {isSuperAdmin && (
-                                <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onSelect={() => setShowCreate(true)}>
+                                                {supportOnlyOrganizations.map((org) => (
+                                                    <OrganizationOption
+                                                        key={org.id}
+                                                        org={org}
+                                                        disabled={switchMutation.isPending}
+                                                        onSelect={() =>
+                                                            switchMutation.mutate({
+                                                                organizationId: org.id,
+                                                                support: true,
+                                                            })
+                                                        }
+                                                    />
+                                                ))}
+                                                {supportOnlyOrganizations.length === 0 && (
+                                                    <CommandItem disabled value="__sin-soporte__">
+                                                        No hay otras organizaciones
+                                                    </CommandItem>
+                                                )}
+                                            </CommandGroup>
+                                        </>
+                                    )}
+                                </CommandList>
+                            </Command>
+                            <div className="flex flex-col gap-0.5 border-t border-border p-1">
+                                {isSuperAdmin && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="w-full justify-start"
+                                        onClick={() => {
+                                            setOpen(false);
+                                            setShowCreate(true);
+                                        }}
+                                    >
                                         <Plus />
                                         Crear organización
-                                    </DropdownMenuItem>
-                                </>
-                            )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => navigate({ to: '/organizations' })}>
-                                <Settings2 />
-                                Gestionar organizaciones
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                                    </Button>
+                                )}
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="w-full justify-start"
+                                    onClick={() => {
+                                        setOpen(false);
+                                        void navigate({ to: '/organizations' });
+                                    }}
+                                >
+                                    <Settings2 />
+                                    Gestionar organizaciones
+                                </Button>
+                            </div>
+                        </PopoverContent>
+                    </Popover>
                 </SidebarMenuItem>
             </SidebarMenu>
 

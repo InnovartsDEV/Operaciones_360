@@ -1,5 +1,6 @@
 import { statusBadgeClass } from '@/lib/tone-colors';
 import { EmptyState } from '@/components/empty-state';
+import { TruncatedText } from '@/components/truncated-text';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WasteType } from '@repo/shared';
@@ -283,7 +284,13 @@ export function ItemsPage() {
                             <RecordCard
                                 key={wasteType.id}
                                 title={wasteType.name}
-                                subtitle={<span className="font-mono text-xs">{wasteType.code}</span>}
+                                subtitle={
+                                    <TruncatedText
+                                        value={wasteType.code}
+                                        width="max-w-full"
+                                        className="font-mono text-xs"
+                                    />
+                                }
                                 badge={renderStatus(wasteType)}
                                 fields={[
                                     ...(terms.wasteEnabled
@@ -315,7 +322,13 @@ export function ItemsPage() {
                                 {wasteTypes.map((wasteType) => (
                                     <MotionTableRow variants={rowFade} key={wasteType.id}>
                                         <TableCell>{renderActions(wasteType)}</TableCell>
-                                        <TableCell className="font-mono text-xs">{wasteType.code}</TableCell>
+                                        <TableCell>
+                                            <TruncatedText
+                                                value={wasteType.code}
+                                                width="max-w-56"
+                                                className="font-mono text-xs"
+                                            />
+                                        </TableCell>
                                         <TableCell>{wasteType.name}</TableCell>
                                         {terms.wasteEnabled && (
                                             <TableCell className="text-muted-foreground">

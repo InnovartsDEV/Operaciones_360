@@ -17,6 +17,7 @@ import { OrganizationConfigForm } from '../components/OrganizationConfigForm';
 import { OrganizationForm, type OrganizationTarget } from '../../../../components/forms/OrganizationForm';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../components/ui/tooltip';
 import { SearchInput } from '../../../../components/search-input';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
@@ -38,14 +39,28 @@ function ConfigSummary({ config, failed }: ConfigState) {
     if (!config) return <Skeleton className="h-5 w-32" />;
     const active = MODULE_OPTIONS.filter(({ code }) => config.modules.includes(code));
     if (!active.length) return <span className="text-muted-foreground">Ninguno</span>;
+    if (active.length === 1) {
+        return (
+            <Badge variant="outline" className="font-normal">
+                {ORGANIZATION_MODULE_LABELS[active[0].code]}
+            </Badge>
+        );
+    }
     return (
-        <span className="flex flex-wrap gap-1">
-            {active.map(({ code }) => (
-                <Badge key={code} variant="outline">
-                    {ORGANIZATION_MODULE_LABELS[code]}
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Badge variant="outline" tabIndex={0} className="cursor-default font-normal">
+                    {active.length} módulos
                 </Badge>
-            ))}
-        </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs">
+                <ul className="flex flex-col gap-0.5">
+                    {active.map(({ code }) => (
+                        <li key={code}>{ORGANIZATION_MODULE_LABELS[code]}</li>
+                    ))}
+                </ul>
+            </TooltipContent>
+        </Tooltip>
     );
 }
 

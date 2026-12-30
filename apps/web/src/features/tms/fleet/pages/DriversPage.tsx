@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, DriverCrewMember, FleetOwnerFilter, TransportationCompany } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, Mail, KeyRound } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Mail, KeyRound, Users, CheckCircle, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -66,9 +66,21 @@ export function DriversPage() {
     const stats = useMemo(() => {
         if (!drivers) return null;
         return [
-            { value: drivers.length, label: 'Conductores totales' },
-            { value: drivers.filter((d) => d.isActive).length, label: 'Activos' },
-            { value: drivers.filter((d) => d.companyId).length, label: 'Con empresa asociada' },
+            {
+                value: drivers.length,
+                label: 'Conductores totales',
+                icon: <Users className="size-3.5 shrink-0" />,
+            },
+            {
+                value: drivers.filter((d) => d.isActive).length,
+                label: 'Activos',
+                icon: <CheckCircle className="size-3.5 shrink-0" />,
+            },
+            {
+                value: drivers.filter((d) => d.companyId).length,
+                label: 'Con empresa asociada',
+                icon: <Building2 className="size-3.5 shrink-0" />,
+            },
         ];
     }, [drivers]);
 

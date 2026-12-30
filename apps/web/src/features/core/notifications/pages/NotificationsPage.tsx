@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/empty-state';
+import { TruncatedText } from '@/components/truncated-text';
 import { formatDate, formatTime } from '@/lib/date-time';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -182,7 +183,21 @@ export function NotificationsPage() {
                                     subtitle={templateLabel(entry.template)}
                                     badge={<Badge variant="outline" className={info.className}>{info.label}</Badge>}
                                     fields={[
-                                        { label: 'Destinatarios', value: entry.to.join(', ') || '—' },
+                                        {
+                                            label: 'Destinatarios',
+                                            value:
+                                                entry.to.length === 0 ? (
+                                                    '—'
+                                                ) : (
+                                                    <div className="flex flex-col gap-0.5">
+                                                        {entry.to.map((email, index) => (
+                                                            <span key={`${email}-${index}`} className="break-all">
+                                                                {email}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                ),
+                                        },
                                         { label: 'Fecha de envío', value: formatDateTime(entry.queuedAt) },
                                         ...(entry.status === 'FAILED' && entry.error
                                             ? [{ label: 'Error', value: entry.error }]
@@ -196,11 +211,11 @@ export function NotificationsPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Cliente</TableHead>
-                                    <TableHead>Plantilla</TableHead>
+                                    <TableHead className="w-48">Cliente</TableHead>
+                                    <TableHead className="w-56">Plantilla</TableHead>
                                     <TableHead>Destinatarios</TableHead>
-                                    <TableHead>Fecha y hora de envío</TableHead>
-                                    <TableHead className="text-right">Estado</TableHead>
+                                    <TableHead className="w-44">Fecha y hora de envío</TableHead>
+                                    <TableHead className="w-24 text-right">Estado</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <MotionTableBody
@@ -214,20 +229,40 @@ export function NotificationsPage() {
                                     return (
                                         <MotionTableRow variants={rowFade} key={entry.id}>
                                             <TableCell className="font-medium text-foreground">
-                                                {entry.clientName ?? (
+                                                {entry.clientName ? (
+                                                    <TruncatedText
+                                                        value={entry.clientName}
+                                                        width="max-w-48"
+                                                    />
+                                                ) : (
                                                     <span className="text-muted-foreground">Correo de sistema</span>
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
-                                                {templateLabel(entry.template)}
+                                                <TruncatedText
+                                                    value={templateLabel(entry.template)}
+                                                    width="max-w-56"
+                                                />
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
-                                                {entry.to.join(', ') || '—'}
+                                                {entry.to.length === 0 ? (
+                                                    '—'
+                                                ) : (
+                                                    <div className="flex max-w-64 flex-col gap-0.5">
+                                                        {entry.to.map((email, index) => (
+                                                            <TruncatedText
+                                                                key={`${email}-${index}`}
+                                                                value={email}
+                                                                width="max-w-64"
+                                                            />
+                                                        ))}
+                                                    </div>
+                                                )}
                                             </TableCell>
-                                            <TableCell className="whitespace-nowrap text-muted-foreground">
+                                            <TableCell className="w-44 whitespace-nowrap tabular-nums text-muted-foreground">
                                                 {formatDateTime(entry.queuedAt)}
                                             </TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="w-24 text-right">
                                                 <Badge variant="outline" className={info.className}>{info.label}</Badge>
                                             </TableCell>
                                         </MotionTableRow>

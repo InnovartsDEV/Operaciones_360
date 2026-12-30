@@ -2,14 +2,14 @@ import { statusBadgeClass } from '@/lib/tone-colors';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Scale } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, PlugZap } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, PlugZap,CheckCircle, ScaleIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
 import { AppLayout } from '../../../../components/AppLayout';
 import { ScaleForm, scalesQueryKey } from '../components/ScaleForm';
 import { ScaleAgentSettingsForm } from '../../weighing-settings/components/ScaleAgentSettingsForm';
-import { StatStrip } from '../../../../components/StatStrip';
+import { StatStrip, type Stat } from '../../../../components/StatStrip';
 import { WeighingTab } from '../../weighing/components/WeighingTab';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
@@ -71,8 +71,16 @@ export function ScalesPage() {
     const stats = useMemo(() => {
         if (!scales) return null;
         return [
-            { value: scales.length, label: 'Básculas totales' },
-            { value: scales.filter((s) => s.active).length, label: 'Activas' },
+            {
+                value: scales.length,
+                label: 'Básculas totales',
+                icon: <ScaleIcon className="size-3.5 shrink-0" />,
+            },
+            {
+                value: scales.filter((s) => s.active).length,
+                label: 'Activas',
+                icon: <CheckCircle className="size-3.5 shrink-0" />,
+            },
         ];
     }, [scales]);
 
@@ -268,7 +276,7 @@ type ScalesContentProps = {
     scales: Scale[] | undefined;
     isPending: boolean;
     error: Error | null;
-    stats: { value: string | number; label: string }[] | null;
+    stats: Stat[] | null;
     renderScaleStatus: (scale: Scale) => React.ReactNode;
     renderScaleActions: (scale: Scale) => React.ReactNode;
 };

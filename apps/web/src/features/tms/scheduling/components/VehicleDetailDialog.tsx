@@ -1,4 +1,4 @@
-import { statusBadgeClass } from '@/lib/tone-colors';
+import { statusBadgeClass, TONE_BADGE_CLASS } from '@/lib/tone-colors';
 import { vehicleLabel } from '@repo/shared';
 import { vehicleNeedsTare, type Vehicle, type VehicleDocumentStatus } from '@repo/shared';
 import { AlertCircle, FileText, IdCard, Loader2 } from 'lucide-react';
@@ -58,8 +58,16 @@ export function VehicleDetailDialog({
                         <Badge variant="outline" className={statusBadgeClass(vehicle.isActive)}>
                             {vehicle.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
-                        {weighingEnabled && !vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
-                        {weighingEnabled && vehicle.kind === 'VEHICLE' && vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
+                        {weighingEnabled && !vehicle.requiresExitWeighing && (
+                            <Badge variant="outline" className={TONE_BADGE_CLASS.zinc}>
+                                Sin pesaje de salida
+                            </Badge>
+                        )}
+                        {weighingEnabled && vehicle.kind === 'VEHICLE' && vehicleNeedsTare(vehicle) && (
+                            <Badge variant="outline" className={TONE_BADGE_CLASS.red}>
+                                Falta tara
+                            </Badge>
+                        )}
                     </DialogTitle>
                     <DialogDescription>
                         {[

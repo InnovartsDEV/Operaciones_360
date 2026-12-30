@@ -1,35 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
-import type { WasteRequestReportsSummary } from '@repo/shared';
+import { asOrderStageTone, type WasteRequestReportsSummary } from '@repo/shared';
 import { useOrderWorkflowStages } from '../api/workflow';
-import { AlertCircle, CheckCircle2, FileText, TrendingUp, XCircle } from 'lucide-react';
+import {
+    AlertCircle,
+    CheckCircle2,
+    FileText,
+    Send,
+    TrendingUp,
+    Users,
+    XCircle,
+} from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { AppLayout } from '../../../../components/AppLayout';
+import { StatStrip } from '../../../../components/StatStrip';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
-import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../../../../components/ui/table';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
+import { TONE_DOT_CLASS } from '../../../../lib/tone-colors';
 
-function StatCard({
-    icon: Icon,
-    label,
-    value,
-}: {
-    icon: React.ComponentType<{ className?: string }>;
-    label: string;
-    value: string;
-}) {
-    return (
-        <Card size="sm">
-            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                <CardDescription>{label}</CardDescription>
-                <Icon className="size-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-                <span className="text-2xl font-semibold text-foreground">{value}</span>
-            </CardContent>
-        </Card>
-    );
+function initials(name: string) {
+    return name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase())
+        .join('');
 }
 
 export function ReportsPage() {
@@ -41,13 +35,90 @@ export function ReportsPage() {
     const stages = useOrderWorkflowStages();
     const byStatus: Record<string, number | undefined> = data?.byStatus ?? {};
 
+    const conversionPct = data ? Math.round(data.conversionRate * 100) : 0;
+
+    const stageByCode = new Map((stages.data?.states ?? []).map((stage) => [stage.code, stage]));
+    const statusRows = Object.entries(byStatus)
+        .filter(([, count]) => (count ?? 0) > 0)
+        .map(([code, count]) => {
+            const stage = stageByCode.get(code);
+            return {
+                code,
+                name: stage?.name ?? code,
+                tone: asOrderStageTone(stage?.color),
+                count: count ?? 0,
+            };
+        })
+        .sort((a, b) => b.count - a.count);
+    const statusMax = Math.max(1, ...statusRows.map((row) => row.count));
+
+    const members = [...(data?.byMember ?? [])].sort((a, b) => b.count - a.count);
+    const memberMax = Math.max(1, ...members.map((row) => row.count));
+    const assignedTotal = members.reduce((sum, row) => sum + row.count, 0);
+
+    const funnel = data
+        ? [
+              {
+                  label: 'Solicitudes totales',
+                  value: data.total,
+                  barClass: 'bg-muted-foreground/40',
+              },
+              {
+                  label: 'Propuestas enviadas',
+                  value: data.proposalsSent,
+                  barClass: 'bg-sky-500',
+              },
+              {
+                  label: 'Propuestas aceptadas',
+                  value: data.proposalsAccepted,
+                  barClass: 'bg-emerald-500',
+              },
+              {
+                  label: 'Convertidas a contrato',
+                  value: data.convertedToContract,
+                  barClass: 'bg-teal-500',
+              },
+          ]
+        : [];
+    const funnelMax = Math.max(1, ...funnel.map((step) => step.value));
+
+    const stats = data
+        ? [
+              {
+                  value: data.total,
+                  label: 'Solicitudes totales',
+                  icon: <FileText className="size-3.5 shrink-0" />,
+              },
+              {
+                  value: data.proposalsSent,
+                  label: 'Propuestas enviadas',
+                  icon: <Send className="size-3.5 shrink-0" />,
+              },
+              {
+                  value: data.proposalsAccepted,
+                  label: 'Aceptadas',
+                  icon: <CheckCircle2 className="size-3.5 shrink-0" />,
+              },
+              {
+                  value: data.proposalsRejected,
+                  label: 'Rechazadas',
+                  icon: <XCircle className="size-3.5 shrink-0" />,
+              },
+              {
+                  value: `${conversionPct}%`,
+                  label: 'Conversión a contrato',
+                  icon: <TrendingUp className="size-3.5 shrink-0" />,
+              },
+          ]
+        : null;
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Reportes' }]}>
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-semibold text-foreground">Reportes</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Indicadores de solicitudes, propuestas y conversión a contratos.
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Panorama de solicitudes, propuestas y conversión a contratos.
                     </p>
                 </div>
             </div>
@@ -63,90 +134,213 @@ export function ReportsPage() {
 
             {isPending && (
                 <OfflineOrSkeleton>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        {Array.from({ length: 4 }).map((_, i) => (
-                            <Skeleton key={i} className="h-24 w-full" />
-                        ))}
+                    <div className="flex flex-col gap-4">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <Skeleton key={i} className="h-20 w-full" />
+                            ))}
+                        </div>
+                        <div className="grid gap-4 lg:grid-cols-2">
+                            <Skeleton className="h-64 w-full" />
+                            <Skeleton className="h-64 w-full" />
+                        </div>
                     </div>
                 </OfflineOrSkeleton>
             )}
 
             {data && (
                 <>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <StatCard icon={FileText} label="Propuestas enviadas" value={String(data.proposalsSent)} />
-                        <StatCard
-                            icon={CheckCircle2}
-                            label="Propuestas aceptadas"
-                            value={String(data.proposalsAccepted)}
-                        />
-                        <StatCard icon={XCircle} label="Propuestas rechazadas" value={String(data.proposalsRejected)} />
-                        <StatCard
-                            icon={TrendingUp}
-                            label="Conversión a contrato"
-                            value={`${Math.round(data.conversionRate * 100)}%`}
-                        />
-                    </div>
+                    {stats && <StatStrip stats={stats} />}
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <Card size="sm">
-                            <CardHeader>
-                                <CardTitle>Solicitudes por estado</CardTitle>
-                                <CardDescription>Total: {data.total}</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Estado</TableHead>
-                                            <TableHead className="text-right">Cantidad</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {(stages.data?.states ?? [])
-                                            .filter((stage) => (byStatus[stage.code] ?? 0) > 0)
-                                            .map((stage) => (
-                                                <TableRow key={stage.code}>
-                                                    <TableCell>{stage.name}</TableCell>
-                                                    <TableCell className="text-right">{byStatus[stage.code]}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-
-                        <Card size="sm">
-                            <CardHeader>
-                                <CardTitle>Solicitudes por comercial</CardTitle>
-                                <CardDescription>Asignadas actualmente</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {data.byMember.length === 0 ? (
-                                    <p className="text-sm text-muted-foreground">
-                                        No hay solicitudes asignadas todavía.
+                    <div className="grid gap-4 lg:grid-cols-2">
+                        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <h2 className="text-sm font-semibold text-foreground">
+                                        Embudo de conversión
+                                    </h2>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        De la solicitud al contrato.
                                     </p>
-                                ) : (
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Comercial</TableHead>
-                                                <TableHead className="text-right">Cantidad</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {data.byMember.map((row) => (
-                                                <TableRow key={row.memberId}>
-                                                    <TableCell>{row.memberName}</TableCell>
-                                                    <TableCell className="text-right">{row.count}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                )}
-                            </CardContent>
-                        </Card>
+                                </div>
+                                <div className="flex flex-col items-end">
+                                    <span className="text-2xl font-semibold tabular-nums text-foreground">
+                                        {conversionPct}%
+                                    </span>
+                                    <span className="text-[11px] text-muted-foreground">
+                                        conversión
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col gap-3">
+                                {funnel.map((step) => {
+                                    const pct =
+                                        data.total > 0
+                                            ? Math.round((step.value / data.total) * 100)
+                                            : 0;
+                                    return (
+                                        <div key={step.label} className="flex flex-col gap-1.5">
+                                            <div className="flex items-center justify-between gap-2 text-sm">
+                                                <span className="text-muted-foreground">
+                                                    {step.label}
+                                                </span>
+                                                <span className="flex items-baseline gap-1.5">
+                                                    <span className="font-semibold tabular-nums text-foreground">
+                                                        {step.value}
+                                                    </span>
+                                                    <span className="text-xs tabular-nums text-muted-foreground">
+                                                        {pct}%
+                                                    </span>
+                                                </span>
+                                            </div>
+                                            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                                <div
+                                                    className={`h-full rounded-full ${step.barClass}`}
+                                                    style={{
+                                                        width: `${Math.max(
+                                                            0,
+                                                            Math.min(
+                                                                100,
+                                                                (step.value / funnelMax) * 100,
+                                                            ),
+                                                        )}%`,
+                                                    }}
+                                                    aria-hidden="true"
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </section>
+
+                        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+                            <div className="flex items-start justify-between gap-3">
+                                <div>
+                                    <h2 className="text-sm font-semibold text-foreground">
+                                        Solicitudes por estado
+                                    </h2>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        Distribución actual de las {data.total} solicitudes.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {statusRows.length === 0 ? (
+                                <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                                    Todavía no hay solicitudes para mostrar.
+                                </p>
+                            ) : (
+                                <ul className="flex flex-col gap-3">
+                                    {statusRows.map((row) => {
+                                        const pct = data.total
+                                            ? Math.round((row.count / data.total) * 100)
+                                            : 0;
+                                        return (
+                                            <li key={row.code} className="flex flex-col gap-1.5">
+                                                <div className="flex items-center justify-between gap-2 text-sm">
+                                                    <span className="flex min-w-0 items-center gap-2">
+                                                        <span
+                                                            className={`size-2 shrink-0 rounded-full ${TONE_DOT_CLASS[row.tone]}`}
+                                                            aria-hidden="true"
+                                                        />
+                                                        <span className="truncate text-foreground">
+                                                            {row.name}
+                                                        </span>
+                                                    </span>
+                                                    <span className="flex shrink-0 items-baseline gap-1.5">
+                                                        <span className="font-semibold tabular-nums text-foreground">
+                                                            {row.count}
+                                                        </span>
+                                                        <span className="text-xs tabular-nums text-muted-foreground">
+                                                            {pct}%
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                                    <div
+                                                        className={`h-full rounded-full ${TONE_DOT_CLASS[row.tone]}`}
+                                                        style={{
+                                                            width: `${(row.count / statusMax) * 100}%`,
+                                                        }}
+                                                        aria-hidden="true"
+                                                    />
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </section>
                     </div>
+
+                    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                                <Users className="size-4 text-primary" aria-hidden="true" />
+                                <div>
+                                    <h2 className="text-sm font-semibold text-foreground">
+                                        Solicitudes por comercial
+                                    </h2>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        Carga actual por responsable asignado.
+                                    </p>
+                                </div>
+                            </div>
+                            {members.length > 0 && (
+                                <span className="text-xs text-muted-foreground">
+                                    {assignedTotal} asignadas a {members.length}{' '}
+                                    {members.length === 1 ? 'comercial' : 'comerciales'}
+                                </span>
+                            )}
+                        </div>
+
+                        {members.length === 0 ? (
+                            <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                                No hay solicitudes asignadas todavía.
+                            </p>
+                        ) : (
+                            <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
+                                {members.map((row) => {
+                                    const pct = data.total
+                                        ? Math.round((row.count / data.total) * 100)
+                                        : 0;
+                                    return (
+                                        <li key={row.memberId} className="flex flex-col gap-1.5">
+                                            <div className="flex items-center justify-between gap-2 text-sm">
+                                                <span className="flex min-w-0 items-center gap-2">
+                                                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+                                                        {initials(row.memberName)}
+                                                    </span>
+                                                    <span className="truncate text-foreground">
+                                                        {row.memberName}
+                                                    </span>
+                                                </span>
+                                                <span className="flex shrink-0 items-baseline gap-1.5">
+                                                    <span className="font-semibold tabular-nums text-foreground">
+                                                        {row.count}
+                                                    </span>
+                                                    <span className="text-xs tabular-nums text-muted-foreground">
+                                                        {pct}%
+                                                    </span>
+                                                </span>
+                                            </div>
+                                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                                <div
+                                                    className="h-full rounded-full bg-primary"
+                                                    style={{
+                                                        width: `${(row.count / memberMax) * 100}%`,
+                                                    }}
+                                                    aria-hidden="true"
+                                                />
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </section>
                 </>
             )}
         </AppLayout>

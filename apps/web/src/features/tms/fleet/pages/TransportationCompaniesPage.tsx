@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TransportationCompany } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Building2, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -45,8 +45,16 @@ export function TransportationCompaniesPage() {
     const stats = useMemo(() => {
         if (!companies) return null;
         return [
-            { value: companies.length, label: 'Empresas totales' },
-            { value: companies.filter((c) => c.isActive).length, label: 'Activas' },
+            {
+                value: companies.length,
+                label: 'Empresas totales',
+                icon: <Building2 className="size-3.5 shrink-0" />,
+            },
+            {
+                value: companies.filter((c) => c.isActive).length,
+                label: 'Activas',
+                icon: <CheckCircle className="size-3.5 shrink-0" />,
+            },
         ];
     }, [companies]);
 

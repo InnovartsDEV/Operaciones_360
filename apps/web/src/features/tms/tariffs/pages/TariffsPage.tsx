@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { TarifaResiduo, TarifaVehiculo, TariffStatus } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, RecycleIcon, CarIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { truncateText } from '../../../../lib/utils';
@@ -580,9 +580,15 @@ export function TariffsPage() {
                 value={prefill ? 'residuo' : vehiculoPrefill ? 'vehiculo' : tab}
                 onValueChange={(value) => setTab(value as TarifaKind)}
             >
-                <TabsList>
-                    <TabsTrigger value="residuo">{terms.itemTitle}</TabsTrigger>
-                    <TabsTrigger value="vehiculo">Vehículo</TabsTrigger>
+                <TabsList variant="line" className="mt-4">
+                    <TabsTrigger value="residuo">
+                        <RecycleIcon/>
+                        {terms.itemTitle}
+                    </TabsTrigger>
+                    <TabsTrigger value="vehiculo">
+                        <CarIcon/>
+                        Vehículo
+                    </TabsTrigger>
                 </TabsList>
                 <TabsContent value="residuo" className="flex flex-col gap-4">
                     <ResiduoTab

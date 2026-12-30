@@ -1,4 +1,4 @@
-import { Outlet, useRouterState } from '@tanstack/react-router';
+import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { pageFade } from '../../../../lib/motion';
@@ -11,6 +11,14 @@ import { DriverFailedActions } from '../components/DriverFailedActions';
 import { Separator } from '../../../../components/ui/separator';
 import { HelpButton } from '../../../../components/HelpButton';
 import { SidebarProvider, Sidebar, SidebarInset, SidebarTrigger } from '../../../../components/ui/sidebar';
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '../../../../components/ui/breadcrumb';
 
 function breadcrumbFor(pathname: string): string {
     if (pathname.startsWith('/conductor/rutas/')) return 'Detalle de ruta';
@@ -38,13 +46,21 @@ export function DriverShell() {
                 <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 pt-[env(safe-area-inset-top)]">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mr-2" />
-                    <p className="min-w-0 truncate text-sm font-medium">
-                        <span className="text-muted-foreground">Portal de conductores</span>
-                        <span className="mx-2 text-muted-foreground/50" aria-hidden="true">
-                            /
-                        </span>
-                        {breadcrumbFor(pathname)}
-                    </p>
+                    <Breadcrumb className="min-w-0">
+                        <BreadcrumbList className="flex-nowrap">
+                            <span className="hidden items-center gap-1.5 sm:flex">
+                                <BreadcrumbItem>
+                                    <BreadcrumbLink asChild>
+                                        <Link to="/conductor/hoy">Inicio</Link>
+                                    </BreadcrumbLink>
+                                </BreadcrumbItem>
+                                <BreadcrumbSeparator />
+                            </span>
+                            <BreadcrumbItem className="min-w-0">
+                                <BreadcrumbPage className="truncate">{breadcrumbFor(pathname)}</BreadcrumbPage>
+                            </BreadcrumbItem>
+                        </BreadcrumbList>
+                    </Breadcrumb>
                     <div className="ml-auto">
                         <HelpButton visible={profile?.organization.wasteEnabled ?? false} />
                     </div>

@@ -156,7 +156,11 @@ export function AuditLogPage() {
                                     key={entry.id}
                                     title={entityLabel(entry.entityType)}
                                     subtitle={entityName ?? undefined}
-                                    badge={<Badge variant={info.variant}>{info.label}</Badge>}
+                                    badge={
+                                        <Badge variant="outline" className={info.className}>
+                                            {info.label}
+                                        </Badge>
+                                    }
                                     fields={[
                                         {
                                             label: 'Fecha',
@@ -199,7 +203,7 @@ export function AuditLogPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Acciones</TableHead>
+                                    <TableHead>Opciones</TableHead>
                                     <TableHead>Acción</TableHead>
                                     <TableHead>Entidad</TableHead>
                                     <TableHead>Resumen</TableHead>
@@ -232,7 +236,9 @@ export function AuditLogPage() {
                                                 />
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={info.variant}>{info.label}</Badge>
+                                                <Badge variant="outline" className={info.className}>
+                                                    {info.label}
+                                                </Badge>
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex flex-col">

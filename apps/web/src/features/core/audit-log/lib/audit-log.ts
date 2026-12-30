@@ -1,7 +1,6 @@
 import { formatDateTime } from '@/lib/date-time';
+import { TONE_BADGE_CLASS } from '@/lib/tone-colors';
 import type { AuditLog } from '@repo/shared';
-
-export type AuditBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
 
 export type AuditChange = { from: unknown; to: unknown };
 
@@ -62,25 +61,25 @@ const ENTITY_TYPE_LABEL: Record<string, string> = {
     Workflow: 'Flujo de trabajo',
 };
 
-const ACTION_LABEL: Record<string, { label: string; variant: AuditBadgeVariant }> = {
-    created: { label: 'Creación', variant: 'default' },
-    updated: { label: 'Actualización', variant: 'secondary' },
-    deleted: { label: 'Eliminación', variant: 'destructive' },
-    vehicleReassigned: { label: 'Cambio de vehículo', variant: 'secondary' },
-    entryRegistered: { label: 'Pesaje lleno', variant: 'secondary' },
-    exitRegistered: { label: 'Salida de báscula', variant: 'secondary' },
-    weighingEnabled: { label: 'Pesaje activado', variant: 'default' },
-    weighingDisabled: { label: 'Pesaje desactivado', variant: 'destructive' },
-    scaleAgentUpdated: { label: 'Conexión de báscula', variant: 'secondary' },
-    ticketHeaderUpdated: { label: 'Encabezado del tiquete', variant: 'secondary' },
-    allocationAdjusted: { label: 'Ajuste de reparto', variant: 'secondary' },
-    unloadConfirmed: { label: 'Descarga confirmada', variant: 'secondary' },
-    finalizedByUnload: { label: 'Finalizado por descarga', variant: 'default' },
-    finalizedOnEntry: { label: 'Finalizado al ingreso', variant: 'default' },
-    clientArrivalRegistered: { label: 'Llegada de cliente', variant: 'secondary' },
-    negotiatedFromQuote: { label: 'Tarifa negociada en cotización', variant: 'secondary' },
-    executionStarted: { label: 'Inicio de ejecución', variant: 'default' },
-    mutated: { label: 'Sincronización', variant: 'secondary' },
+const ACTION_LABEL: Record<string, { label: string; tone: keyof typeof TONE_BADGE_CLASS }> = {
+    created: { label: 'Creación', tone: 'emerald' },
+    updated: { label: 'Actualización', tone: 'sky' },
+    deleted: { label: 'Eliminación', tone: 'red' },
+    vehicleReassigned: { label: 'Cambio de vehículo', tone: 'amber' },
+    entryRegistered: { label: 'Pesaje lleno', tone: 'sky' },
+    exitRegistered: { label: 'Salida de báscula', tone: 'sky' },
+    weighingEnabled: { label: 'Pesaje activado', tone: 'emerald' },
+    weighingDisabled: { label: 'Pesaje desactivado', tone: 'red' },
+    scaleAgentUpdated: { label: 'Conexión de báscula', tone: 'sky' },
+    ticketHeaderUpdated: { label: 'Encabezado del tiquete', tone: 'sky' },
+    allocationAdjusted: { label: 'Ajuste de reparto', tone: 'amber' },
+    unloadConfirmed: { label: 'Descarga confirmada', tone: 'emerald' },
+    finalizedByUnload: { label: 'Finalizado por descarga', tone: 'emerald' },
+    finalizedOnEntry: { label: 'Finalizado al ingreso', tone: 'emerald' },
+    clientArrivalRegistered: { label: 'Llegada de cliente', tone: 'sky' },
+    negotiatedFromQuote: { label: 'Tarifa negociada en cotización', tone: 'amber' },
+    executionStarted: { label: 'Inicio de ejecución', tone: 'emerald' },
+    mutated: { label: 'Sincronización', tone: 'sky' },
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -599,10 +598,12 @@ export function entityLabel(entityType: string): string {
     return ENTITY_TYPE_LABEL[entityType] ?? entityType;
 }
 
-export function actionInfo(action: string): { label: string; variant: AuditBadgeVariant } {
+export function actionInfo(action: string): { label: string; className: string } {
     const parts = action.split('.');
     const verb = parts[parts.length - 1] ?? action;
-    return ACTION_LABEL[verb] ?? { label: action, variant: 'outline' };
+    const info = ACTION_LABEL[verb];
+    if (!info) return { label: action, className: TONE_BADGE_CLASS.zinc };
+    return { label: info.label, className: TONE_BADGE_CLASS[info.tone] };
 }
 
 export function fieldLabel(field: string): string {

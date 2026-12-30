@@ -35,7 +35,7 @@ export function DriverVehiclePage() {
     const showDocumentsColumn = isPending || !!vehicle;
 
     return (
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 md:gap-6">
+        <div className="flex w-full min-w-0 flex-col gap-5 md:gap-6">
             <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-semibold text-foreground">Mi vehículo</h1>
                 <p className="text-sm text-muted-foreground">

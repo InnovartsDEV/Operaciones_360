@@ -307,7 +307,9 @@ export function AuditLogDetailDialog({
         <>
             <DialogHeader className="shrink-0 gap-1 border-b border-border px-4 pt-4 pr-12 pb-3">
                 <DialogTitle className="flex flex-wrap items-center gap-2">
-                    <Badge variant={info.variant}>{info.label}</Badge>
+                    <Badge variant="outline" className={info.className}>
+                        {info.label}
+                    </Badge>
                     <span>{entityLabel(entry.entityType)}</span>
                 </DialogTitle>
                 <DialogDescription className="flex flex-col gap-0.5">
