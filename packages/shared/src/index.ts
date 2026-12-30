@@ -105,6 +105,7 @@ export * from './schemas/schedule-services';
 export * from './schemas/scheduling';
 export * from './schemas/disposal-trip';
 export * from './schemas/client-portal-report';
+export * from './schemas/organization';
 export * from './schemas/organization-branding';
 export * from './schemas/organization-module';
 export * from './schemas/organization-weighing';

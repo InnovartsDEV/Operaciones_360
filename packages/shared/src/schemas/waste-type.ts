@@ -41,6 +41,8 @@ export const wasteTypeListQuerySchema = z.object({
         .transform((value) => value === 'true')
         .optional(),
     search: z.string().trim().max(100).optional(),
+    respelCode: z.string().trim().max(50).optional(),
+    classification: z.enum(['RESPEL', 'ORDINARIO', 'UNCLASSIFIED']).optional(),
     ids: wasteTypeIdsSchema.optional(),
     sort: z.enum(['name', 'createdAt']).default('name'),
     limit: z.coerce.number().int().min(1).max(PARAMETER_LIST_MAX_PAGE_SIZE).default(WASTE_TYPE_LIST_DEFAULT_LIMIT),

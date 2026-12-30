@@ -7,3 +7,8 @@ export type Organization = {
     metadata?: string | null;
     createdAt: Date;
 };
+
+export type OrganizationPage = {
+    items: Organization[];
+    total: number;
+};
