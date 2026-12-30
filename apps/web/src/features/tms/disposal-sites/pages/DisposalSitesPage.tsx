@@ -5,7 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, FixedRoute } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, Clock } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Clock, MapPin, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -70,8 +70,16 @@ export function DisposalSitesPage() {
     const stats = useMemo(() => {
         if (!sites) return null;
         return [
-            { value: sites.length, label: terms.wasteEnabled ? 'Sitios totales' : 'Lugares totales' },
-            { value: sites.filter((s) => s.active).length, label: 'Activos' },
+            {
+                value: sites.length,
+                label: terms.wasteEnabled ? 'Sitios totales' : 'Lugares totales',
+                icon: <MapPin className="size-3.5 shrink-0" />,
+            },
+            {
+                value: sites.filter((s) => s.active).length,
+                label: 'Activos',
+                icon: <CheckCircle className="size-3.5 shrink-0" />,
+            },
         ];
     }, [sites, terms.wasteEnabled]);
 

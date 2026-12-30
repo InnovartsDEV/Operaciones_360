@@ -103,6 +103,7 @@ export function useWasteRequestWizard(
     isChecking: boolean,
     requireAxleConfiguration = true,
     wasteEnabled = true,
+    weighingEnabled = true,
 ) {
     const [stepIndex, setStepIndex] = useState(0);
 
@@ -140,9 +141,10 @@ export function useWasteRequestWizard(
                 precheck,
                 isChecking,
                 requireAxleConfiguration,
+                weighingEnabled,
                 wasteEnabled,
             }),
-        [stepId, form, catalogs, precheck, isChecking, requireAxleConfiguration, wasteEnabled],
+        [stepId, form, catalogs, precheck, isChecking, requireAxleConfiguration, wasteEnabled, weighingEnabled],
     );
     const canAdvance = missingFields.length === 0;
 

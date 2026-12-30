@@ -785,7 +785,7 @@ function EditorCanvas({
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-                <div ref={wrapper} className="relative min-w-0 flex-1">
+                <div ref={wrapper} className="relative min-w-0 flex-1 bg-white">
                     {view === 'fases' ? (
                         <>
                             <PhasesView
@@ -803,6 +803,8 @@ function EditorCanvas({
                         </>
                     ) : (
                         <ReactFlow<FlowNode, ExitEdgeType>
+                            forceColorMode="light"
+                            style={{ backgroundColor: '#ffffff' }}
                             nodes={displayNodes}
                             edges={edges}
                             nodeTypes={nodeTypes}
@@ -822,7 +824,13 @@ function EditorCanvas({
                             maxZoom={1.6}
                             ariaLabelConfig={FLOW_ARIA_LABELS}
                         >
-                            <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+                            <Background
+                                variant={BackgroundVariant.Dots}
+                                gap={20}
+                                size={1}
+                                color="#cbd5e1"
+                                bgColor="#ffffff"
+                            />
                             <Controls showInteractive={false} />
                             {!readOnly && (
                                 <Panel position="top-left" className="flex gap-2">

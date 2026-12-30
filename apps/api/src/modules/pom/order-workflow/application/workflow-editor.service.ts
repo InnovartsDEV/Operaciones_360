@@ -34,6 +34,7 @@ import {
 } from '../infrastructure/order-workflow-provisioning';
 import { OrderTransitions } from './order-transitions.service';
 import { BUILT_IN_ROLE_NAMES } from '../../../../lib/role-permissions';
+import { getEnabledModules } from '../../../../lib/organization-modules';
 
 export type WorkflowActor = {
   readonly userId: string;
@@ -54,13 +55,47 @@ function codeActions(definition: WorkflowDefinition): Set<string> {
   );
 }
 
+type CodeActionContext = {
+  readonly modules: ReadonlySet<string>;
+  readonly siesaEnabled: boolean;
+};
+
+const CODE_ACTION_MODULE: Record<string, string> = {
+  QUOTE_SEND: 'QUOTES',
+  CLIENT_ACCEPT: 'QUOTES',
+  CLIENT_REJECT: 'QUOTES',
+  CREDIT_APPROVE: 'CREDIT_CHECK',
+};
+
+function codeActionApplies(
+  action: string,
+  draft: WorkflowDefinition,
+  context: CodeActionContext | undefined,
+): boolean {
+  if (!context) return true;
+  if (action === 'ERP_CLIENT_CREATED') return context.siesaEnabled;
+  const module = CODE_ACTION_MODULE[action];
+  if (module) return context.modules.has(module);
+  if (action === 'START_EXECUTION') {
+    return draft.states.some(
+      (state) =>
+        state.category === 'SCHEDULED' || state.category === 'IN_PROGRESS',
+    );
+  }
+  return true;
+}
+
 export function missingCodeActions(
   published: WorkflowDefinition | null,
   draft: WorkflowDefinition,
+  context?: CodeActionContext,
 ): string[] {
   if (!published) return [];
   const present = new Set(draft.transitions.map((t) => t.action));
-  return [...codeActions(published)].filter((action) => !present.has(action));
+  return [...codeActions(published)].filter(
+    (action) =>
+      !present.has(action) && codeActionApplies(action, draft, context),
+  );
 }
 
 @Injectable()
@@ -378,9 +413,21 @@ export class WorkflowEditor {
       published && published.id !== versionId
         ? await this.reader.forVersion(organizationId, published.id)
         : null;
+    const [modules, siesa] = await Promise.all([
+      getEnabledModules(this.prisma, organizationId),
+      this.prisma.organizationIntegration.findUnique({
+        where: {
+          organizationId_provider: { organizationId, provider: 'SIESA' },
+        },
+        select: { enabled: true },
+      }),
+    ]);
     const issues = [
       ...validateWorkflow(definition, ORDER_WORKFLOW_CATALOG),
-      ...missingCodeActions(publishedDefinition, definition).map((action) => ({
+      ...missingCodeActions(publishedDefinition, definition, {
+        modules,
+        siesaEnabled: siesa?.enabled ?? false,
+      }).map((action) => ({
         code: 'missing-code-action',
         message: `Falta la acción "${
           ORDER_WORKFLOW_ACTIONS[action as OrderWorkflowAction]?.label ?? action

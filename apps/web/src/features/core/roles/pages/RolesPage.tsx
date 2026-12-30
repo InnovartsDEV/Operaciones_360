@@ -1,14 +1,15 @@
-import { statusBadgeClass } from '@/lib/tone-colors';
+import { FLAT_BADGE_CLASS, statusBadgeClass } from '@/lib/tone-colors';
 import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
-import { AlertCircle, Check, Info, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, Info, KeyRound, LockKeyhole, Minus, Pencil, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { authClient } from '../../../../lib/auth-client';
 import { rolesQueryKey, rolesQueryOptions, usePermissions } from '../../../../lib/permissions';
 import { AppLayout } from '../../../../components/AppLayout';
+import { SearchInput } from '../../../../components/search-input';
 import { RoleForm, RESOURCE_LABELS, ACTION_LABELS } from '../components/RoleForm';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
@@ -33,6 +34,24 @@ function permissionEntries(permission: Record<string, string[]> | null) {
 
 function countPermissions(permission: Record<string, string[]> | null): number {
     return permissionEntries(permission).reduce((sum, [, actions]) => sum + actions.length, 0);
+}
+
+function RoleTypeBadge({ isCustom }: { isCustom: boolean }) {
+    return (
+        <Badge
+            variant="outline"
+            className={`gap-1 border-transparent font-medium ${
+                isCustom ? FLAT_BADGE_CLASS.violet : FLAT_BADGE_CLASS.neutral
+            }`}
+        >
+            {isCustom ? (
+                <Sparkles className="size-3" aria-hidden="true" />
+            ) : (
+                <LockKeyhole className="size-3" aria-hidden="true" />
+            )}
+            {isCustom ? 'Personalizado' : 'Del sistema'}
+        </Badge>
+    );
 }
 
 function RolePermissionsList({ permission }: { permission: Record<string, string[]> | null }) {
@@ -63,6 +82,12 @@ function RolePermissionsList({ permission }: { permission: Record<string, string
 type PermissionMatrixRow = {
     resource: string;
     action: string;
+};
+
+type PermissionGroup = {
+    resource: string;
+    label: string;
+    rows: PermissionMatrixRow[];
 };
 
 function buildPermissionMatrix(roles: Role[] | undefined): PermissionMatrixRow[] {
@@ -112,8 +137,62 @@ export function RolesPage() {
     const [showForm, setShowForm] = useState(false);
     const [editTarget, setEditTarget] = useState<Role | null>(null);
     const [detailTarget, setDetailTarget] = useState<Role | null>(null);
-    const permissionMatrix = useMemo(() => buildPermissionMatrix(roles), [roles]);
-    const matrixRoles = roles ?? [];
+    const [permissionSearch, setPermissionSearch] = useState('');
+    const [collapsedResources, setCollapsedResources] = useState<Set<string>>(new Set());
+    const orderedRoles = useMemo(
+        () =>
+            [...(roles ?? [])].sort((a, b) => {
+                if (a.isCustom !== b.isCustom) return a.isCustom ? 1 : -1;
+                return a.name.localeCompare(b.name);
+            }),
+        [roles],
+    );
+    const permissionMatrix = useMemo(() => buildPermissionMatrix(orderedRoles), [orderedRoles]);
+    const matrixRoles = orderedRoles;
+    const permissionGroups = useMemo<PermissionGroup[]>(() => {
+        const query = permissionSearch.trim().toLowerCase();
+        const groups: PermissionGroup[] = [];
+        for (const row of permissionMatrix) {
+            const label = RESOURCE_LABELS[row.resource] ?? row.resource;
+            const actionLabel = ACTION_LABELS[row.action] ?? row.action;
+            if (
+                query &&
+                ![row.resource, label, row.action, actionLabel].some((value) =>
+                    value.toLowerCase().includes(query),
+                )
+            ) {
+                continue;
+            }
+            const last = groups[groups.length - 1];
+            if (last && last.resource === row.resource) {
+                last.rows.push(row);
+            } else {
+                groups.push({ resource: row.resource, label, rows: [row] });
+            }
+        }
+        return groups;
+    }, [permissionMatrix, permissionSearch]);
+    const filteredPermissionCount = permissionGroups.reduce((sum, group) => sum + group.rows.length, 0);
+    const hasPermissionQuery = permissionSearch.trim().length > 0;
+    const permissionGridStyle = {
+        gridTemplateColumns: `minmax(0, 1fr) repeat(${matrixRoles.length}, minmax(84px, 104px))`,
+    };
+    const allResourcesExpanded = permissionGroups.every((group) => !collapsedResources.has(group.resource));
+    function toggleResource(resource: string) {
+        setCollapsedResources((prev) => {
+            const next = new Set(prev);
+            if (next.has(resource)) next.delete(resource);
+            else next.add(resource);
+            return next;
+        });
+    }
+    function toggleAllResources() {
+        if (allResourcesExpanded) {
+            setCollapsedResources(new Set(permissionGroups.map((group) => group.resource)));
+        } else {
+            setCollapsedResources(new Set());
+        }
+    }
     const [mobileMatrixRole, setMobileMatrixRole] = useState('');
     const activeMatrixRole = matrixRoles.find((role) => role.name === mobileMatrixRole) ?? matrixRoles[0];
 
@@ -220,9 +299,7 @@ export function RolesPage() {
                             <SheetHeader>
                                 <SheetTitle>{detailTarget.name}</SheetTitle>
                                 <SheetDescription className="flex flex-wrap items-center gap-2">
-                                    <Badge variant={detailTarget.isCustom ? 'secondary' : 'default'}>
-                                        {detailTarget.isCustom ? 'Custom' : 'Built-in'}
-                                    </Badge>
+                                    <RoleTypeBadge isCustom={detailTarget.isCustom} />
                                     <Badge variant="outline" className={statusBadgeClass(detailTarget.active)}>
                                         {detailTarget.active ? 'Activo' : 'Inactivo'}
                                     </Badge>
@@ -258,8 +335,14 @@ export function RolesPage() {
             {!isPending && !error && (
                 <Tabs defaultValue="roles">
                     <TabsList variant={"line"}>
-                        <TabsTrigger value="roles">Roles</TabsTrigger>
-                        <TabsTrigger value="permissions">Permisos</TabsTrigger>
+                        <TabsTrigger value="roles">
+                            <ShieldCheck className="size-3.5" aria-hidden="true" />
+                            Roles
+                        </TabsTrigger>
+                        <TabsTrigger value="permissions">
+                            <KeyRound className="size-3.5" aria-hidden="true" />
+                            Permisos
+                        </TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="roles">
@@ -271,15 +354,11 @@ export function RolesPage() {
                         ) : (
                             <>
                                 <RecordCardList>
-                                    {roles.map((role) => (
+                                    {orderedRoles.map((role) => (
                                         <RecordCard
                                             key={role.id ?? role.name}
                                             title={role.name}
-                                            badge={
-                                                <Badge variant={role.isCustom ? 'secondary' : 'default'}>
-                                                    {role.isCustom ? 'Custom' : 'Built-in'}
-                                                </Badge>
-                                            }
+                                            badge={<RoleTypeBadge isCustom={role.isCustom} />}
                                             fields={[
                                                 { label: 'Estado', value: renderRoleStatus(role) },
                                                 { label: 'Permisos', value: renderRolePermissionsButton(role) },
@@ -300,14 +379,12 @@ export function RolesPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                                            {roles.map((role) => (
+                                            {orderedRoles.map((role) => (
                                                 <MotionTableRow variants={rowFade} key={role.id ?? role.name}>
                                                     <TableCell>{renderRoleActions(role)}</TableCell>
                                                     <TableCell className="whitespace-nowrap">{role.name}</TableCell>
                                                     <TableCell className="whitespace-nowrap">
-                                                        <Badge variant={role.isCustom ? 'secondary' : 'default'}>
-                                                            {role.isCustom ? 'Custom' : 'Built-in'}
-                                                        </Badge>
+                                                        <RoleTypeBadge isCustom={role.isCustom} />
                                                     </TableCell>
                                                     <TableCell className="whitespace-nowrap">{renderRoleStatus(role)}</TableCell>
                                                     <TableCell className="whitespace-nowrap">
@@ -322,7 +399,7 @@ export function RolesPage() {
                         )}
                     </TabsContent>
 
-                    <TabsContent value="permissions">
+                    <TabsContent value="permissions" className="flex flex-col gap-4 pt-2">
                         {permissionMatrix.length === 0 ? (
                             <EmptyState
                                 title="Sin permisos asignados"
@@ -330,65 +407,158 @@ export function RolesPage() {
                             />
                         ) : (
                             <>
-                            <div className="flex flex-col gap-3 md:hidden">
-                                <Select value={activeMatrixRole?.name ?? ''} onValueChange={setMobileMatrixRole}>
-                                    <SelectTrigger className="w-full" aria-label="Rol">
-                                        <SelectValue placeholder="Selecciona un rol" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {matrixRoles.map((role) => (
-                                            <SelectItem key={role.id ?? role.name} value={role.name}>
-                                                {role.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                {activeMatrixRole && <RolePermissionsList permission={activeMatrixRole.permission} />}
-                            </div>
-                            <DesktopOnly className="max-h-[60vh] overflow-auto rounded-lg border border-border">
-                                <Table>
-                                    <TableHeader className="sticky top-0 z-20 bg-card">
-                                        <TableRow>
-                                            <TableHead className="sticky left-0 top-0 z-20 bg-card">Recurso</TableHead>
-                                            <TableHead className="top-0 z-20 bg-card">Acción</TableHead>
+                                <div className="flex flex-col gap-3 md:hidden">
+                                    <Select value={activeMatrixRole?.name ?? ''} onValueChange={setMobileMatrixRole}>
+                                        <SelectTrigger className="w-full" aria-label="Rol">
+                                            <SelectValue placeholder="Selecciona un rol" />
+                                        </SelectTrigger>
+                                        <SelectContent>
                                             {matrixRoles.map((role) => (
-                                                <TableHead
-                                                    key={role.id ?? role.name}
-                                                    className="top-0 z-20 bg-card text-center"
-                                                >
+                                                <SelectItem key={role.id ?? role.name} value={role.name}>
                                                     {role.name}
-                                                </TableHead>
+                                                </SelectItem>
                                             ))}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                                        {permissionMatrix.map((row) => (
-                                            <MotionTableRow variants={rowFade} key={`${row.resource}-${row.action}`}>
-                                                <TableCell className="sticky left-0 z-10 bg-card">
-                                                    {RESOURCE_LABELS[row.resource] ?? row.resource}
-                                                </TableCell>
-                                                <TableCell className="text-muted-foreground">
-                                                    {ACTION_LABELS[row.action] ?? row.action}
-                                                </TableCell>
-                                                {matrixRoles.map((role) => {
-                                                    const granted = role.permission?.[row.resource]?.includes(
-                                                        row.action,
-                                                    );
-                                                    return (
-                                                        <TableCell key={role.id ?? role.name} className="text-center">
-                                                            {granted ? (
-                                                                <Check className="mx-auto size-4 text-primary" />
-                                                            ) : (
-                                                                <span className="text-muted-foreground">—</span>
-                                                            )}
-                                                        </TableCell>
-                                                    );
-                                                })}
-                                            </MotionTableRow>
-                                        ))}
-                                    </MotionTableBody>
-                                </Table>
-                            </DesktopOnly>
+                                        </SelectContent>
+                                    </Select>
+                                    {activeMatrixRole && <RolePermissionsList permission={activeMatrixRole.permission} />}
+                                </div>
+                                <div className="hidden flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2 md:flex">
+                                    <SearchInput
+                                        value={permissionSearch}
+                                        onValueChange={setPermissionSearch}
+                                        placeholder="Buscar recurso o acción"
+                                        aria-label="Buscar permiso"
+                                        maxLength={100}
+                                        autoComplete="off"
+                                    />
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-xs tabular-nums text-muted-foreground">
+                                            {filteredPermissionCount} de {permissionMatrix.length} permisos
+                                        </span>
+                                        {!hasPermissionQuery && (
+                                            <Button variant="outline" size="sm" onClick={toggleAllResources}>
+                                                {allResourcesExpanded ? 'Contraer todo' : 'Expandir todo'}
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+                                {permissionGroups.length === 0 ? (
+                                    <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
+                                        No hay permisos que coincidan con la búsqueda.
+                                    </div>
+                                ) : (
+                                    <DesktopOnly className="max-h-[68vh] overflow-auto rounded-xl border border-border bg-muted/20 p-3">
+                                        <div className="flex flex-col gap-3">
+                                            {permissionGroups.map((group) => {
+                                                const open =
+                                                    hasPermissionQuery || !collapsedResources.has(group.resource);
+                                                return (
+                                                    <section
+                                                        key={group.resource}
+                                                        className="overflow-hidden rounded-lg border border-border bg-card"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            aria-expanded={open}
+                                                            onClick={() => toggleResource(group.resource)}
+                                                            className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
+                                                        >
+                                                            <span className="flex min-w-0 items-center gap-2">
+                                                                <ChevronRight
+                                                                    className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                                                                        open ? 'rotate-90' : ''
+                                                                    }`}
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span className="truncate text-sm font-semibold text-foreground">
+                                                                    {group.label}
+                                                                </span>
+                                                                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+                                                                    {group.rows.length}
+                                                                </span>
+                                                            </span>
+                                                            <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                                                                {group.rows.length}{' '}
+                                                                {group.rows.length === 1 ? 'acción' : 'acciones'}
+                                                            </span>
+                                                        </button>
+                                                        {open && (
+                                                            <div className="border-t border-border">
+                                                                <div
+                                                                    className="grid items-center border-b border-border bg-muted/20"
+                                                                    style={permissionGridStyle}
+                                                                >
+                                                                    <span className="px-4 py-2 text-xs font-medium text-muted-foreground">
+                                                                        Acción
+                                                                    </span>
+                                                                    {matrixRoles.map((role) => (
+                                                                        <span
+                                                                            key={role.id ?? role.name}
+                                                                            className="px-2 py-1.5 text-center text-xs font-semibold text-foreground"
+                                                                        >
+                                                                            {role.name}
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
+                                                                {group.rows.map((row) => (
+                                                                    <div
+                                                                        key={`${row.resource}-${row.action}`}
+                                                                        className="grid items-center border-b border-border/60 last:border-b-0 hover:bg-muted/30"
+                                                                        style={permissionGridStyle}
+                                                                    >
+                                                                        <span className="px-4 py-2.5 text-sm font-medium text-foreground">
+                                                                            {ACTION_LABELS[row.action] ?? row.action}
+                                                                        </span>
+                                                                        {matrixRoles.map((role) => {
+                                                                            const granted = role.permission?.[
+                                                                                row.resource
+                                                                            ]?.includes(row.action);
+                                                                            return (
+                                                                                <span
+                                                                                    key={role.id ?? role.name}
+                                                                                    className="flex justify-center px-2 py-2.5"
+                                                                                >
+                                                                                    {granted ? (
+                                                                                        <span
+                                                                                            className="inline-flex size-6 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300"
+                                                                                            title="Permitido"
+                                                                                        >
+                                                                                            <Check
+                                                                                                className="size-3.5"
+                                                                                                strokeWidth={2.5}
+                                                                                                aria-hidden="true"
+                                                                                            />
+                                                                                            <span className="sr-only">
+                                                                                                Permitido
+                                                                                            </span>
+                                                                                        </span>
+                                                                                    ) : (
+                                                                                        <span
+                                                                                            className="inline-flex size-6 items-center justify-center text-muted-foreground/35"
+                                                                                            title="Sin permiso"
+                                                                                        >
+                                                                                            <Minus
+                                                                                                className="size-3.5"
+                                                                                                aria-hidden="true"
+                                                                                            />
+                                                                                            <span className="sr-only">
+                                                                                                Sin permiso
+                                                                                            </span>
+                                                                                        </span>
+                                                                                    )}
+                                                                                </span>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </section>
+                                                );
+                                            })}
+                                        </div>
+                                    </DesktopOnly>
+                                )}
                             </>
                         )}
                     </TabsContent>

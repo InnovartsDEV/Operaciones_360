@@ -41,12 +41,17 @@ export type ClientPortalOrganization = {
 };
 
 export function newRequestLabel(organizations?: ClientPortalOrganization[]): string {
-    if (!organizations?.some((organization) => organization.clientSiesaVerified)) {
+    if (!organizations?.length) return 'Nueva solicitud';
+    if (!organizations.every((organization) => organization.wasteEnabled)) {
+        return 'Nueva solicitud';
+    }
+    const quotesEnabled = organizations.every((organization) =>
+        organization.enabledModules.includes('QUOTES'),
+    );
+    if (quotesEnabled && organizations.some((organization) => !organization.clientSiesaVerified)) {
         return 'Nueva solicitud de cotización';
     }
-    return organizations.some((organization) => organization.wasteEnabled)
-        ? 'Nueva solicitud de recolección'
-        : 'Nueva solicitud';
+    return 'Nueva solicitud de recolección';
 }
 
 export function wasteSummary(

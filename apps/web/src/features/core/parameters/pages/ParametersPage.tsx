@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/empty-state';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, SlidersHorizontal, Tags } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
@@ -231,8 +231,14 @@ export function ParametersPage() {
 
             <Tabs defaultValue="parameters" className="mt-2 flex flex-col gap-6">
                 <TabsList variant={"line"}>
-                    <TabsTrigger value="parameters">Parámetros</TabsTrigger>
-                    <TabsTrigger value="parameter-types">Tipos de parámetro</TabsTrigger>
+                    <TabsTrigger value="parameters">
+                        <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                        Parámetros
+                    </TabsTrigger>
+                    <TabsTrigger value="parameter-types">
+                        <Tags className="size-3.5" aria-hidden="true" />
+                        Tipos de parámetro
+                    </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="parameters" className="flex flex-col gap-4">

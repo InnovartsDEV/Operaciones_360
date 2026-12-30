@@ -136,10 +136,12 @@ function ClientWizard({
         [queryClient, client.id],
     );
     const wasteEnabled = useHasModule('WASTE');
+    const weighingEnabled = useHasModule('WEIGHING');
 
     return (
         <WasteRequestWizard
             wasteEnabled={wasteEnabled}
+            weighingEnabled={weighingEnabled}
             chrome={chrome}
             catalogs={catalogs}
             onDone={onDone}

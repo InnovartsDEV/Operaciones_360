@@ -104,9 +104,11 @@ export function WasteRequestWizard({
     subjectKey,
     fleet,
     wasteEnabled = true,
+    weighingEnabled = true,
 }: {
     fleet?: ClientFleetSource;
     wasteEnabled?: boolean;
+    weighingEnabled?: boolean;
     catalogs: Catalogs;
     onDone: () => void;
     chrome: 'dialog' | 'standalone';
@@ -157,6 +159,7 @@ export function WasteRequestWizard({
         precheck.isChecking,
         showPricing,
         wasteEnabled,
+        weighingEnabled,
     );
 
     const queryClient = useQueryClient();
@@ -445,6 +448,7 @@ export function WasteRequestWizard({
                         catalogsByWasteType={catalogsByWasteType}
                         isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}
+                        weighingEnabled={weighingEnabled}
                         wasteTypePortalOrgId={wasteTypePortalOrgId}
                         fleet={fleet}
                         wasteEnabled={wasteEnabled}

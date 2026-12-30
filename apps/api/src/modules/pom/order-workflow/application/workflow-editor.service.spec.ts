@@ -44,6 +44,79 @@ describe('missingCodeActions', () => {
     };
     expect(missingCodeActions(template, draft)).toEqual([]);
   });
+
+  it('no exige acciones de cotización si el módulo QUOTES está apagado', () => {
+    const draft: WorkflowDefinition = {
+      ...template,
+      transitions: template.transitions.filter(
+        (transition) =>
+          !['QUOTE_SEND', 'CLIENT_ACCEPT', 'CLIENT_REJECT'].includes(
+            transition.action,
+          ),
+      ),
+    };
+    expect(
+      missingCodeActions(template, draft, {
+        modules: new Set(['ORDERS']),
+        siesaEnabled: false,
+      }),
+    ).toEqual([]);
+  });
+
+  it('no exige aprobar mora si CREDIT_CHECK está apagado', () => {
+    const draft: WorkflowDefinition = {
+      ...template,
+      transitions: template.transitions.filter(
+        (transition) => transition.action !== 'CREDIT_APPROVE',
+      ),
+    };
+    expect(
+      missingCodeActions(template, draft, {
+        modules: new Set(['ORDERS']),
+        siesaEnabled: false,
+      }),
+    ).toEqual([]);
+  });
+
+  it('no exige ERP_CLIENT_CREATED sin integración Siesa', () => {
+    const draft: WorkflowDefinition = {
+      ...template,
+      transitions: template.transitions.filter(
+        (transition) => transition.action !== 'ERP_CLIENT_CREATED',
+      ),
+    };
+    expect(
+      missingCodeActions(template, draft, {
+        modules: new Set(['ORDERS', 'QUOTES', 'CREDIT_CHECK']),
+        siesaEnabled: false,
+      }),
+    ).toEqual([]);
+    expect(
+      missingCodeActions(template, draft, {
+        modules: new Set(['ORDERS', 'QUOTES', 'CREDIT_CHECK']),
+        siesaEnabled: true,
+      }),
+    ).toEqual(['ERP_CLIENT_CREATED']);
+  });
+
+  it('no exige START_EXECUTION si el borrador no tiene etapas de programación o ejecución', () => {
+    const draft: WorkflowDefinition = {
+      ...template,
+      states: template.states.filter(
+        (state) =>
+          state.category !== 'SCHEDULED' && state.category !== 'IN_PROGRESS',
+      ),
+      transitions: template.transitions.filter(
+        (transition) => transition.action !== 'START_EXECUTION',
+      ),
+    };
+    expect(
+      missingCodeActions(template, draft, {
+        modules: new Set(['ORDERS']),
+        siesaEnabled: false,
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe('WorkflowEditor.assertCan', () => {

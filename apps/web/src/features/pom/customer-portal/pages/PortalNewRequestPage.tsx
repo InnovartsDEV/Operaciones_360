@@ -59,7 +59,12 @@ export function PortalNewRequestPage() {
                 <OrganizationChooser organizations={organizations} />
             )}
 
-            {selected && <PortalWizard organizationId={selected.organizationId} />}
+            {selected && (
+                <PortalWizard
+                    organizationId={selected.organizationId}
+                    weighingEnabled={selected.enabledModules?.includes('WEIGHING') ?? true}
+                />
+            )}
         </div>
     );
 }
@@ -86,7 +91,13 @@ function OrganizationChooser({ organizations }: { organizations: ClientPortalOrg
     );
 }
 
-function PortalWizard({ organizationId }: { organizationId: string }) {
+function PortalWizard({
+    organizationId,
+    weighingEnabled,
+}: {
+    organizationId: string;
+    weighingEnabled: boolean;
+}) {
     const { wasteEnabled } = usePortalTerms(organizationId);
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -174,6 +185,7 @@ function PortalWizard({ organizationId }: { organizationId: string }) {
             initialValues={initialValues}
             wasteTypePortalOrgId={organizationId}
             wasteEnabled={wasteEnabled}
+            weighingEnabled={weighingEnabled}
             subjectKey={`portal:${organizationId}`}
             fleet={{
                 basePath: `/api/customer-portal/organizations/${organizationId}/fleet`,

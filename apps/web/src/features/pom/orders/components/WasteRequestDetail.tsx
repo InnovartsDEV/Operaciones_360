@@ -51,9 +51,10 @@ export function WasteRequestDetail({
     openQuoteOnMount?: boolean;
     onDeleted: () => void;
 }) {
-    const { can, role, memberId } = usePermissions();
+    const { can, role, memberId, hasModule, siesaEnabled } = usePermissions();
     const terms = useBusinessTerms();
     const quotesEnabled = useHasModule('QUOTES');
+    const carteraEnabled = siesaEnabled && hasModule('CREDIT_CHECK');
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
     const [statusPreset, setStatusPreset] = useState<string | undefined>(undefined);
@@ -137,6 +138,7 @@ export function WasteRequestDetail({
 
     const carteraAutoRefreshedFor = useRef<string | null>(null);
     const canRefreshCartera =
+        carteraEnabled &&
         !!wasteRequest &&
         wasteRequest.clientSiesaVerified &&
         !isOrderClosedCategory(wasteRequest.workflowState.category) &&
@@ -190,7 +192,8 @@ export function WasteRequestDetail({
 
     const offeredActions = transitions.data?.offeredActions ?? [];
     const offers = (action: string) => offeredActions.includes(action);
-    const isCarteraPending = offers('CREDIT_APPROVE') && wasteRequest.carteraHasOverdue === true;
+    const isCarteraPending =
+        carteraEnabled && offers('CREDIT_APPROVE') && wasteRequest.carteraHasOverdue === true;
     const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
     const workflowActions = transitions.data?.actions ?? [];
     const canChangeStatus =
@@ -494,9 +497,10 @@ export function WasteRequestDetail({
                 (() => {
                     const showLogistics = wasteRequest.requiresTransport || wasteRequest.services.length > 0;
                     const showCartera =
-                        wasteRequest.carteraHasOverdue !== null ||
-                        wasteRequest.carteraCheckFailed === true ||
-                        !!wasteRequest.carteraCheckedAt;
+                        carteraEnabled &&
+                        (wasteRequest.carteraHasOverdue !== null ||
+                            wasteRequest.carteraCheckFailed === true ||
+                            !!wasteRequest.carteraCheckedAt);
                     const carteraFailed = wasteRequest.carteraCheckFailed === true;
                     const showHistorial = true;
 

@@ -4,7 +4,7 @@ import { Link, getRouteApi } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { ORDER_STAGE_CATEGORY_ORDER, orderDisplayStages, orderStageDisplay, type Member, type OrderWorkflowStateRef, type TreatmentWithWasteTypes, type WasteRequest } from '@repo/shared';
-import { Plus, AlertCircle, Download, Truck, Settings, Columns3 } from 'lucide-react';
+import { Plus, AlertCircle, Download, Truck, Settings, Columns3, List, SquareKanban, Map } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { useHasModule, usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
@@ -272,13 +272,13 @@ export function WasteRequestsPage() {
                             <Button asChild>
                                 <Link to="/orders/new">
                                     <Plus />
-                                    Nueva solicitud
+                                    {terms.newRequest}
                                 </Link>
                             </Button>
                         ) : (
                             <Button disabled>
                                 <Plus />
-                                Nueva solicitud
+                                {terms.newRequest}
                             </Button>
                         ))}
                 </div>
@@ -286,9 +286,18 @@ export function WasteRequestsPage() {
 
             <Tabs value={tab} onValueChange={(v) => setTab(v as 'listado' | 'tablero' | 'mapa')}>
                 <TabsList variant={"line"}>
-                    <TabsTrigger value="listado">Listado</TabsTrigger>
-                    <TabsTrigger value="tablero">Tablero</TabsTrigger>
-                    <TabsTrigger value="mapa">Mapa</TabsTrigger>
+                    <TabsTrigger value="listado">
+                        <List className="size-3.5" aria-hidden="true" />
+                        Listado
+                    </TabsTrigger>
+                    <TabsTrigger value="tablero">
+                        <SquareKanban className="size-3.5" aria-hidden="true" />
+                        Tablero
+                    </TabsTrigger>
+                    <TabsTrigger value="mapa">
+                        <Map className="size-3.5" aria-hidden="true" />
+                        Mapa
+                    </TabsTrigger>
                 </TabsList>
                 
 

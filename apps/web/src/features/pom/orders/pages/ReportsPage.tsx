@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { AppLayout } from '../../../../components/AppLayout';
-import { StatStrip } from '../../../../components/StatStrip';
+import { StatStrip, type Stat } from '../../../../components/StatStrip';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
@@ -82,32 +82,37 @@ export function ReportsPage() {
         : [];
     const funnelMax = Math.max(1, ...funnel.map((step) => step.value));
 
-    const stats = data
+    const stats: Stat[] | null = data
         ? [
               {
                   value: data.total,
                   label: 'Solicitudes totales',
                   icon: <FileText className="size-3.5 shrink-0" />,
+                  tone: 'sky',
               },
               {
                   value: data.proposalsSent,
                   label: 'Propuestas enviadas',
                   icon: <Send className="size-3.5 shrink-0" />,
+                  tone: 'violet',
               },
               {
                   value: data.proposalsAccepted,
                   label: 'Aceptadas',
                   icon: <CheckCircle2 className="size-3.5 shrink-0" />,
+                  tone: 'emerald',
               },
               {
                   value: data.proposalsRejected,
                   label: 'Rechazadas',
                   icon: <XCircle className="size-3.5 shrink-0" />,
+                  tone: 'rose',
               },
               {
                   value: `${conversionPct}%`,
                   label: 'Conversión a contrato',
                   icon: <TrendingUp className="size-3.5 shrink-0" />,
+                  tone: 'amber',
               },
           ]
         : null;
