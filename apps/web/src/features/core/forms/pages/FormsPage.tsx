@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -73,7 +75,7 @@ export function FormsPage() {
 
     const renderFormStatus = (form: Form) =>
         can('form', 'toggleActive') ? (
-            <Badge variant={form.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(form.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -83,7 +85,7 @@ export function FormsPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={form.active ? 'default' : 'outline'}>{form.active ? 'Activo' : 'Inactivo'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(form.active)}>{form.active ? 'Activo' : 'Inactivo'}</Badge>
         );
 
     const renderFormActions = (form: Form) => (
@@ -184,7 +186,10 @@ export function FormsPage() {
             )}
 
             {!isPending && (!forms || forms.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay formularios.</p>
+                <EmptyState
+                    title="Todavía no hay formularios"
+                    description="Crea tu primer formulario para recopilar información."
+                />
             )}
 
             {!!forms?.length && (

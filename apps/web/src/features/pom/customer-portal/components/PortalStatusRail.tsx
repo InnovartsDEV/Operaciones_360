@@ -4,12 +4,13 @@ import { useOrganizationName } from '../../../../lib/organization-name';
 import { buildPortalTimeline, type TimelineStepState } from '../lib/portal-timeline';
 import { cn } from '../../../../lib/utils';
 import { usePortalTerms } from '../lib/portal-terms';
+import { SOFT_TINT_CLASS } from '../../../../lib/tone-colors';
 
 const STATE_MARKER: Record<TimelineStepState, string> = {
     done: 'bg-primary text-primary-foreground',
     current: 'bg-primary/15 text-primary ring-4 ring-primary/15',
     pending: 'bg-muted text-muted-foreground',
-    warning: 'bg-amber-500/15 text-amber-700 ring-4 ring-amber-500/15 dark:text-amber-400',
+    warning: `${SOFT_TINT_CLASS.warning} ring-4 ring-amber-500/15`,
     error: 'bg-destructive/12 text-destructive ring-4 ring-destructive/10',
 };
 
@@ -17,8 +18,7 @@ const STEP_MARKER: Record<TimelineStepState, string> = {
     done: 'border-primary bg-primary text-primary-foreground',
     current: 'border-primary bg-background text-primary ring-4 ring-primary/15',
     pending: 'border-border bg-background text-muted-foreground',
-    warning:
-        'border-amber-500/40 bg-amber-500/15 text-amber-700 ring-4 ring-amber-500/15 dark:text-amber-400',
+    warning: `border-amber-500/40 ${SOFT_TINT_CLASS.warning} ring-4 ring-amber-500/15`,
     error: 'border-destructive/40 bg-destructive/12 text-destructive ring-4 ring-destructive/10',
 };
 

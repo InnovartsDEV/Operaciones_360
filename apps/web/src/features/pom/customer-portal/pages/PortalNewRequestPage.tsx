@@ -134,6 +134,8 @@ function PortalWizard({ organizationId }: { organizationId: string }) {
                     formData,
                 );
             },
+            onDeleteDraftDocument: (draftId, documentId) =>
+                apiClient.delete<void>(`${base}/drafts/${draftId}/documents/${documentId}`),
             onSubmit: async (dto: CreateWasteRequest, opts) => {
                 const result = opts.draftId
                     ? await apiClient.post<WasteRequest>(`${base}/drafts/${opts.draftId}/submit`, dto)

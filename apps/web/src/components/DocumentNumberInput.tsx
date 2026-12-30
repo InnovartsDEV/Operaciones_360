@@ -111,6 +111,7 @@ export function DocumentNumberInput({
             ref={inputRef}
             type="text"
             inputMode={documentTypeCode === PASSPORT_DOCUMENT_TYPE_CODE ? 'text' : 'numeric'}
+            aria-label="Número de documento"
             value={text}
             onChange={handleChange}
             {...props}

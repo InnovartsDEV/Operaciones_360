@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { DELIVERY_PROPOSAL_KIND_LABELS, DELIVERY_PROPOSAL_KINDS, DELIVERY_PROPOSAL_STATUS_LABELS, DELIVERY_PROPOSAL_STATUSES, type DeliveryProposal, type DeliveryProposalKind, type DeliveryProposalPage, type DeliveryProposalPendingCount, type DeliveryProposalSort, type DeliveryProposalStatus } from '@repo/shared';
-import { AlertCircle, Ban, Check, ChevronRight, CircleCheck, CircleDot, CircleX, History, Inbox, Repeat, Search, type LucideIcon } from 'lucide-react';
+import { AlertCircle, Ban, Check, ChevronRight, CircleCheck, CircleDot, CircleX, History, Inbox, Repeat, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { useDebouncedValue } from '../../../../hooks/use-debounced-value';
@@ -16,7 +16,7 @@ import { DeliveryProposalReviewForm } from '../../../../components/forms/Deliver
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { Separator } from '../../../../components/ui/separator';
@@ -227,19 +227,16 @@ export function DeliveryProposalsPage() {
 
                 <section className="flex min-w-0 flex-col gap-3">
                     <div className="flex flex-wrap items-end gap-2">
-                        <div className="relative min-w-48 flex-1">
-                            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                value={search}
-                                className="pl-8"
-                                placeholder="Buscar por cliente, folio de programación o de solicitud"
-                                aria-label="Buscar notificaciones"
-                                onChange={(event) => {
-                                    setSearch(event.target.value);
-                                    setPage(1);
-                                }}
-                            />
-                        </div>
+                        <SearchInput
+                            className="min-w-48 flex-1"
+                            value={search}
+                            placeholder="Buscar por cliente, folio de programación o de solicitud"
+                            aria-label="Buscar notificaciones"
+                            onValueChange={(value) => {
+                                setSearch(value);
+                                setPage(1);
+                            }}
+                        />
                         <Select value={sort} onValueChange={(value) => setSort(value as DeliveryProposalSort)}>
                             <SelectTrigger className="w-full sm:w-52" aria-label="Ordenar notificaciones">
                                 <SelectValue />

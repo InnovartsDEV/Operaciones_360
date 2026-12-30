@@ -8,6 +8,7 @@ import { Badge } from '../../../../components/ui/badge';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { DriverServiceCard } from '../components/DriverServiceCard';
+import { SOLID_BADGE_CLASS, TONE_BADGE_CLASS } from '@/lib/tone-colors';
 
 export function DriverRoutesPage() {
     const { data: routes, isPending, error } = useQuery(driverRoutesQueryOptions());
@@ -60,16 +61,11 @@ export function DriverRoutesPage() {
                                 </h3>
                                 <div className="flex shrink-0 items-center gap-1.5">
                                     {route.startedToday && (
-                                        <Badge className="border-transparent bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300">
-                                            Iniciada
-                                        </Badge>
+                                        <Badge className={SOLID_BADGE_CLASS.green}>Iniciada</Badge>
                                     )}
                                     {route.runsToday && <Badge>Hoy</Badge>}
                                     {route.rescheduledToday && (
-                                        <Badge
-                                            variant="outline"
-                                            className="border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
-                                        >
+                                        <Badge variant="outline" className={TONE_BADGE_CLASS.amber}>
                                             Reprogramada
                                         </Badge>
                                     )}

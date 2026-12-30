@@ -2,6 +2,7 @@ import { CalendarClock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatDateOnly } from '@/lib/date-only';
 import { cn } from '@/lib/utils';
+import { FLAT_BADGE_CLASS } from '@/lib/tone-colors';
 
 export function RescheduledBadge({
     from,
@@ -19,7 +20,7 @@ export function RescheduledBadge({
             variant="outline"
             title={compact ? label : undefined}
             aria-label={compact ? label : undefined}
-            className={cn('border-transparent bg-sky-500/10 font-normal text-sky-700 dark:text-sky-400', className)}
+            className={cn('border-transparent font-normal', FLAT_BADGE_CLASS.info, className)}
         >
             <CalendarClock aria-hidden="true" />
             {compact ? 'Reprogramado' : label}

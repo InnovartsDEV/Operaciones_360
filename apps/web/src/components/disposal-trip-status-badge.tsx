@@ -2,20 +2,18 @@ import type { DisposalTripStatus } from '@repo/shared';
 import { Badge } from './ui/badge';
 import { cn } from '@/lib/utils';
 import { DISPOSAL_TRIP_STATUS_LABEL } from '@/lib/weighing';
+import { TONE_BADGE_CLASS, TONE_DOT_CLASS } from '@/lib/tone-colors';
 
 const STATUS_BADGE_CLASS: Record<DisposalTripStatus, string> = {
-    PENDIENTE_INGRESO:
-        'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300',
-    EN_PLANTA:
-        'border-sky-500/30 bg-sky-500/12 text-sky-700 dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-300',
-    FINALIZADO:
-        'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-300',
+    PENDIENTE_INGRESO: TONE_BADGE_CLASS.amber,
+    EN_PLANTA: TONE_BADGE_CLASS.sky,
+    FINALIZADO: TONE_BADGE_CLASS.emerald,
 };
 
 const STATUS_DOT_CLASS: Record<DisposalTripStatus, string> = {
-    PENDIENTE_INGRESO: 'bg-amber-500',
-    EN_PLANTA: 'bg-sky-500',
-    FINALIZADO: 'bg-emerald-500',
+    PENDIENTE_INGRESO: TONE_DOT_CLASS.amber,
+    EN_PLANTA: TONE_DOT_CLASS.sky,
+    FINALIZADO: TONE_DOT_CLASS.emerald,
 };
 
 export function UnloadPendingBadge({
@@ -33,10 +31,7 @@ export function UnloadPendingBadge({
     return (
         <Badge
             variant="outline"
-            className={cn(
-                'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300',
-                className,
-            )}
+            className={cn(TONE_BADGE_CLASS.amber, className)}
         >
             Esperando descarga
         </Badge>

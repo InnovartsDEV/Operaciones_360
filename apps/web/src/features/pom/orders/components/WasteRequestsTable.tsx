@@ -5,7 +5,7 @@ import type { ColumnDef, RowSelectionState, VisibilityState } from '@tanstack/re
 import { scheduledVehicleCount, isOrderInProgress, type WasteRequest } from '@repo/shared';
 import { useOrderWorkflowStages } from '../api/workflow';
 import { usePermissionString } from './OrderNextStepPanel';
-import { CheckCircle2, Columns3, CalendarCheck, Eye, Pencil, UserRound, ListChecks } from 'lucide-react';
+import { CheckCircle2, Columns3, CalendarCheck, Eye, Pencil, UserRound, ListChecks, X } from 'lucide-react';
 import { usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { DataTable } from '../../../../components/data-table';
@@ -315,71 +315,19 @@ export function WasteRequestsTable({
     return (
         <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="outline" size="sm">
-                            <Columns3 />
-                            Columnas{hiddenCount > 0 ? ` (${hiddenCount} ocultas)` : ''}
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-56">
-                        <DropdownMenuLabel>Columnas visibles</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {hideableColumns.map((column) => {
-                            const key = columnKey(column);
-                            return (
-                                <DropdownMenuCheckboxItem
-                                    key={key}
-                                    checked={columnVisibility[key] !== false}
-                                    onSelect={(e) => e.preventDefault()}
-                                    onCheckedChange={(checked) =>
-                                        setColumnVisibility((prev) => ({ ...prev, [key]: checked === true }))
-                                    }
-                                >
-                                    {column.header}
-                                </DropdownMenuCheckboxItem>
-                            );
-                        })}
-                        {hiddenCount > 0 && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onSelect={() => setColumnVisibility({})}>
-                                    Mostrar todas
-                                </DropdownMenuItem>
-                            </>
-                        )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            {canBulkAssign && (
-                <>
-                    <Button
-                        type="button"
-                        variant={selectionMode ? 'secondary' : 'outline'}
-                        size="sm"
-                        onClick={() => {
-                            setSelectionMode((v) => !v);
-                            setRowSelection({});
-                        }}
-                    >
-                        <ListChecks />
-                        {selectionMode ? 'Salir de selección' : 'Seleccionar solicitudes'}
-                    </Button>
-                    {selectionMode && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <span>
-                                {selectedIds.length === 1
-                                    ? '1 solicitud seleccionada'
-                                    : `${selectedIds.length} solicitudes seleccionadas`}
+                {selectionMode ? (
+                    <div className="flex w-full flex-wrap items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <ListChecks className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                            <span className="text-sm font-medium text-foreground">
+                                {selectedIds.length === 0
+                                    ? 'Selecciona una o más solicitudes'
+                                    : selectedIds.length === 1
+                                      ? '1 solicitud seleccionada'
+                                      : `${selectedIds.length} solicitudes seleccionadas`}
                             </span>
-                            <Button
-                                type="button"
-                                size="sm"
-                                disabled={selectedIds.length === 0}
-                                onClick={() => onBulkAssign(selectedIds)}
-                            >
-                                <UserRound />
-                                Asignar responsable
-                            </Button>
+                        </div>
+                        <div className="ml-auto flex flex-wrap items-center gap-2">
                             <Button
                                 type="button"
                                 variant="ghost"
@@ -389,12 +337,78 @@ export function WasteRequestsTable({
                                     setRowSelection({});
                                 }}
                             >
+                                <X />
                                 Cancelar
                             </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={selectedIds.length === 0}
+                                onClick={() => onBulkAssign(selectedIds)}
+                            >
+                                <UserRound />
+                                Asignar responsable
+                            </Button>
                         </div>
-                    )}
-                </>
-            )}
+                    </div>
+                ) : (
+                    <>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button type="button" variant="outline" size="sm">
+                                    <Columns3 />
+                                    Columnas
+                                    {hiddenCount > 0 && (
+                                        <Badge variant="secondary" className="ml-1 font-normal">
+                                            {hiddenCount} ocultas
+                                        </Badge>
+                                    )}
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-56">
+                                <DropdownMenuLabel>Columnas visibles</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                {hideableColumns.map((column) => {
+                                    const key = columnKey(column);
+                                    return (
+                                        <DropdownMenuCheckboxItem
+                                            key={key}
+                                            checked={columnVisibility[key] !== false}
+                                            onSelect={(e) => e.preventDefault()}
+                                            onCheckedChange={(checked) =>
+                                                setColumnVisibility((prev) => ({ ...prev, [key]: checked === true }))
+                                            }
+                                        >
+                                            {column.header}
+                                        </DropdownMenuCheckboxItem>
+                                    );
+                                })}
+                                {hiddenCount > 0 && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onSelect={() => setColumnVisibility({})}>
+                                            Mostrar todas
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                        {canBulkAssign && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setSelectionMode(true);
+                                    setRowSelection({});
+                                }}
+                            >
+                                <ListChecks />
+                                Seleccionar solicitudes
+                            </Button>
+                        )}
+                    </>
+                )}
             </div>
             <DataTable
                 columns={columns}

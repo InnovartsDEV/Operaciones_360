@@ -1,50 +1,65 @@
-import { formatDateTime } from '@/lib/date-time';
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import type { User } from '@repo/shared';
+import { useState } from 'react';
 import { AlertCircle, KeyRound, Lock, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
-import { authClient } from '../../../../lib/auth-client';
+import { formatDateTime } from '@/lib/date-time';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { apiClient, ApiError } from '../../../../lib/api-client';
 import { AppLayout } from '../../../../components/AppLayout';
 import { BanUserForm, adminUsersQueryKey } from '../components/BanUserForm';
 import { UserSessionsDialog } from '../components/UserSessionsDialog';
-import { apiClient, ApiError } from '../../../../lib/api-client';
+import { DataTable } from '../../../../components/data-table';
+import { SearchInput } from '../../../../components/search-input';
+import { TruncatedText } from '../../../../components/truncated-text';
 import { Badge } from '../../../../components/ui/badge';
-import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
-import { Table, TableHeader, TableRow, TableHead, TableCell } from '../../../../components/ui/table';
-import { MotionTableBody, MotionTableRow } from '../../../../components/motion-table';
-import { DesktopOnly, RecordCard, RecordCardList } from '../../../../components/record-card';
-import { rowFade, rowStagger } from '../../../../lib/motion';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../components/ui/tooltip';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
+import { Skeleton } from '../../../../components/ui/skeleton';
 import { RowActions } from '../../../../components/row-actions';
+
+type AdminUser = User & {
+    createdAt?: string;
+    organizations: { id: string; name: string }[];
+};
+
+type UsersResponse = {
+    items: AdminUser[];
+    total: number;
+    limit: number;
+    offset: number;
+};
 
 export function UsersPage() {
     const queryClient = useQueryClient();
+    const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search);
+    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
+
     const {
         data: usersResult,
         isPending,
         error,
     } = useQuery({
-        queryKey: adminUsersQueryKey,
-        queryFn: async () => {
-            const { data, error } = await authClient.admin.listUsers({ query: { limit: 100 } });
-            if (error) throw error;
-            return data as unknown as { users: User[] };
+        queryKey: [
+            ...adminUsersQueryKey,
+            debouncedSearch,
+            pagination.pageIndex,
+            pagination.pageSize,
+        ],
+        queryFn: () => {
+            const params = new URLSearchParams({
+                limit: String(pagination.pageSize),
+                offset: String(pagination.pageIndex * pagination.pageSize),
+            });
+            if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
+            return apiClient.get<UsersResponse>(`/api/admin/users?${params.toString()}`);
         },
+        placeholderData: keepPreviousData,
     });
-
-    const { data: organizationsByUser } = useQuery({
-        queryKey: ['admin-users-organizations'],
-        queryFn: () =>
-            apiClient.get<Record<string, { id: string; name: string }[]>>(
-                '/api/admin/users/organizations',
-            ),
-    });
-
-    const orgNamesFor = (userId: string) =>
-        organizationsByUser?.[userId]?.map((org) => org.name).join(', ') || '—';
 
     const [banTarget, setBanTarget] = useState<User | null>(null);
     const [sessionsTarget, setSessionsTarget] = useState<User | null>(null);
@@ -60,20 +75,56 @@ export function UsersPage() {
         },
     });
 
-    const users = usersResult?.users ?? [];
+    const users = usersResult?.items ?? [];
+    const total = usersResult?.total ?? 0;
+    const hasSearch = debouncedSearch.trim() !== '';
 
     const renderUserStatus = (user: User) => (
-        <>
-            <Badge variant={user.banned ? 'destructive' : 'default'}>
+        <div className="flex flex-col gap-0.5">
+            <Badge variant={user.banned ? 'destructive' : 'default'} className="w-fit">
                 {user.banned ? 'Desactivado' : 'Activo'}
             </Badge>
             {user.banned && user.banExpires && (
-                <span className="ml-2 text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                     hasta {formatDateTime(user.banExpires)}
                 </span>
             )}
-        </>
+        </div>
     );
+
+    const renderOrganizations = (user: AdminUser) => {
+        const organizations = user.organizations ?? [];
+        if (organizations.length === 0) {
+            return <span className="text-muted-foreground">Sin organización</span>;
+        }
+        const visible = organizations.slice(0, 2);
+        const hidden = organizations.slice(2);
+        return (
+            <div className="flex flex-wrap items-center gap-1">
+                {visible.map((org) => (
+                    <Badge key={org.id} variant="outline" className="max-w-40">
+                        <span className="truncate">{org.name}</span>
+                    </Badge>
+                ))}
+                {hidden.length > 0 && (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Badge variant="secondary" tabIndex={0} className="cursor-default">
+                                +{hidden.length}
+                            </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs">
+                            <ul className="flex flex-col gap-0.5">
+                                {hidden.map((org) => (
+                                    <li key={org.id}>{org.name}</li>
+                                ))}
+                            </ul>
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+            </div>
+        );
+    };
 
     const renderUserActions = (user: User) => (
         <RowActions
@@ -105,6 +156,45 @@ export function UsersPage() {
         />
     );
 
+    const columns: ColumnDef<AdminUser>[] = [
+        {
+            id: 'actions',
+            header: 'Acciones',
+            enableSorting: false,
+            cell: ({ row }) => renderUserActions(row.original),
+        },
+        {
+            id: 'name',
+            header: 'Nombre',
+            meta: { mobile: 'title' },
+            cell: ({ row }) => (
+                <TruncatedText value={row.original.name} width="max-w-64" className="font-medium" />
+            ),
+        },
+        {
+            id: 'email',
+            header: 'Correo',
+            meta: { mobile: 'subtitle' },
+            cell: ({ row }) => (
+                <TruncatedText
+                    value={row.original.email}
+                    width="max-w-64"
+                    className="text-muted-foreground"
+                />
+            ),
+        },
+        {
+            id: 'organizations',
+            header: 'Organizaciones',
+            cell: ({ row }) => renderOrganizations(row.original),
+        },
+        {
+            id: 'status',
+            header: 'Estado',
+            cell: ({ row }) => renderUserStatus(row.original),
+        },
+    ];
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Usuarios' }]}>
             <div>
@@ -135,7 +225,7 @@ export function UsersPage() {
                 </Alert>
             )}
 
-            {isPending && (
+            {isPending && !usersResult && (
                 <OfflineOrSkeleton>
                     <div className="flex flex-col gap-2">
                         <Skeleton className="h-10 w-full" />
@@ -145,52 +235,39 @@ export function UsersPage() {
                 </OfflineOrSkeleton>
             )}
 
-            {!isPending && !error && users.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">No hay usuarios.</p>
-            )}
-
-            {!!users.length && (
-                <RecordCardList>
-                    {users.map((user) => (
-                        <RecordCard
-                            key={user.id}
-                            title={user.name}
-                            subtitle={user.email}
-                            fields={[
-                                { label: 'Organización', value: orgNamesFor(user.id) },
-                                { label: 'Estado', value: renderUserStatus(user) },
-                            ]}
-                            actions={renderUserActions(user)}
+            {!isPending && !error && (
+                <DataTable
+                    columns={columns}
+                    data={users}
+                    enableColumnFilters={false}
+                    manualPagination
+                    rowCount={total}
+                    pagination={pagination}
+                    onPaginationChange={(updater) => {
+                        const next =
+                            typeof updater === 'function' ? updater(pagination) : updater;
+                        setPagination(next);
+                    }}
+                    toolbar={
+                        <SearchInput
+                            id="filter-search-users"
+                            value={search}
+                            onValueChange={(value) => {
+                                setSearch(value);
+                                setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                            }}
+                            placeholder="Buscar por nombre o correo…"
+                            aria-label="Buscar usuarios"
+                            className="w-full max-w-sm"
                         />
-                    ))}
-                </RecordCardList>
-            )}
-
-            {!!users.length && (
-                <DesktopOnly className="rounded-lg border border-border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Acciones</TableHead>
-                                <TableHead>Nombre</TableHead>
-                                <TableHead>Correo</TableHead>
-                                <TableHead>Organización</TableHead>
-                                <TableHead>Estado</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {users.map((user) => (
-                                <MotionTableRow variants={rowFade} key={user.id}>
-                                    <TableCell>{renderUserActions(user)}</TableCell>
-                                    <TableCell>{user.name}</TableCell>
-                                    <TableCell className="text-muted-foreground">{user.email}</TableCell>
-                                    <TableCell className="text-muted-foreground">{orgNamesFor(user.id)}</TableCell>
-                                    <TableCell>{renderUserStatus(user)}</TableCell>
-                                </MotionTableRow>
-                            ))}
-                        </MotionTableBody>
-                    </Table>
-                </DesktopOnly>
+                    }
+                    emptyTitle={hasSearch ? 'Sin coincidencias' : 'No hay usuarios'}
+                    emptyMessage={
+                        hasSearch
+                            ? 'No hay usuarios que coincidan con la búsqueda.'
+                            : 'Los usuarios aparecerán aquí cuando se registren.'
+                    }
+                />
             )}
         </AppLayout>
     );

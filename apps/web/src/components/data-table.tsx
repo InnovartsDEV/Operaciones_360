@@ -9,6 +9,8 @@ import {
     type RowSelectionState,
     flexRender,
     getCoreRowModel,
+    getFacetedRowModel,
+    getFacetedUniqueValues,
     getFilteredRowModel,
     getPaginationRowModel,
     getSortedRowModel,
@@ -18,23 +20,27 @@ import {
     useReactTable,
 } from '@tanstack/react-table';
 import {
-    ArrowDown,
-    ArrowUp,
-    ArrowUpDown,
-    ChevronDown,
+    Check,
     ChevronLeft,
     ChevronRight,
-    SlidersHorizontal,
+    ListFilter,
+    X,
+    type LucideIcon,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { EmptyState } from '@/components/empty-state';
 import { pageItems } from '@/lib/pagination';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import {
+    Command,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from '@/components/ui/command';
 import {
     Card,
     CardAction,
@@ -66,8 +72,6 @@ export type DataTableMeta = {
     mobileLabel?: string;
 };
 
-const CLEAR_FILTER_VALUE = '__all__';
-
 type DataTableProps<TData, TV> = {
     columns: ColumnDef<TData, TV>[];
     data: TData[];
@@ -76,6 +80,9 @@ type DataTableProps<TData, TV> = {
     enableColumnFilters?: boolean;
     toolbar?: React.ReactNode;
     emptyMessage?: string;
+    emptyTitle?: string;
+    emptyAction?: React.ReactNode;
+    emptyIcon?: LucideIcon;
     className?: string;
     enableRowSelection?: boolean;
     rowSelection?: RowSelectionState;
@@ -101,57 +108,152 @@ function isFilterableColumn<TData>(column: Column<TData, unknown>, enabled: bool
     return enabled && column.getCanFilter() && column.id !== 'actions' && column.id !== 'select';
 }
 
-function ColumnFilter<TData>({
-    column,
-    className,
-}: {
-    column: Column<TData, unknown>;
-    className?: string;
-}) {
-    const meta = columnMeta(column);
-    if (meta?.filterType === 'select') {
-        return (
-            <Select
-                value={(column.getFilterValue() as string | undefined) ?? CLEAR_FILTER_VALUE}
-                onValueChange={(value) =>
-                    column.setFilterValue(value === CLEAR_FILTER_VALUE ? undefined : value)
-                }
-            >
-                <SelectTrigger
-                    className={cn('w-full text-xs', className)}
-                    aria-label={`Filtrar por ${column.id}`}
-                >
-                    <SelectValue placeholder={meta.filterPlaceholder ?? 'Todos'} />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value={CLEAR_FILTER_VALUE}>Todos</SelectItem>
-                    {meta.filterOptions?.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-        );
+function normalizeText(value: string) {
+    return value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function globalTextFilter<TData>(row: Row<TData>, _columnId: string, filterValue: unknown) {
+    const query = normalizeText(String(filterValue ?? ''));
+    if (!query) return true;
+    const texts: string[] = [];
+    for (const cell of row.getVisibleCells()) {
+        const value = cell.getValue();
+        if (
+            value === null ||
+            value === undefined ||
+            (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean')
+        ) {
+            continue;
+        }
+        const text = String(value);
+        texts.push(text);
+        const option = columnMeta(cell.column)?.filterOptions?.find((item) => item.value === text);
+        if (option) texts.push(option.label);
     }
+    const visit = (value: unknown, depth: number) => {
+        if (depth > 3 || value === null || value === undefined) return;
+        if (typeof value === 'string' || typeof value === 'number') {
+            texts.push(String(value));
+            return;
+        }
+        if (Array.isArray(value)) {
+            for (const item of value) visit(item, depth + 1);
+            return;
+        }
+        if (typeof value === 'object') {
+            for (const item of Object.values(value)) visit(item, depth + 1);
+        }
+    };
+    visit(row.original, 0);
+    return texts.some((text) => normalizeText(text).includes(query));
+}
+
+function TableTextFilter<TData>({ table }: { table: TanstackTable<TData> }) {
+    const rawValue = table.getState().globalFilter;
+    const value = typeof rawValue === 'string' ? rawValue : '';
+    const normalized = normalizeText(value);
+
+    const uniqueSuggestions = new Map<string, string>();
+    for (const column of table.getAllLeafColumns()) {
+        if (!isFilterableColumn(column, true)) continue;
+        const meta = columnMeta(column);
+        if (meta?.filterOptions?.length) {
+            for (const option of meta.filterOptions) {
+                const key = normalizeText(option.label);
+                if (key && !uniqueSuggestions.has(key)) uniqueSuggestions.set(key, option.label);
+            }
+            continue;
+        }
+        for (const key of column.getFacetedUniqueValues().keys()) {
+            if (key === null || key === undefined || typeof key === 'object') continue;
+            const label = String(key).trim();
+            if (!label) continue;
+            const normalizedKey = normalizeText(label);
+            if (normalizedKey && !uniqueSuggestions.has(normalizedKey)) {
+                uniqueSuggestions.set(normalizedKey, label);
+            }
+        }
+    }
+    const suggestions = [...uniqueSuggestions.values()]
+        .sort((a, b) => a.localeCompare(b, 'es'))
+        .slice(0, 100);
+
+    const filteredSuggestions = normalized
+        ? suggestions.filter((suggestion) => normalizeText(suggestion).includes(normalized))
+        : suggestions;
+    const showList = normalized.length > 0;
+
+    function setValue(next: string) {
+        table.setGlobalFilter(next);
+    }
+
     return (
-        <Input
-            value={(column.getFilterValue() as string) ?? ''}
-            onChange={(event) => column.setFilterValue(event.target.value || undefined)}
-            placeholder={meta?.filterPlaceholder ?? 'Filtrar…'}
-            className={cn('text-xs', className)}
-            aria-label={`Filtrar por ${column.id}`}
-        />
+        <div className="relative w-full max-w-sm">
+            <Command
+                shouldFilter={false}
+                className="h-auto w-full gap-1 rounded-lg! bg-transparent p-0"
+            >
+                <CommandInput
+                    placeholder="Filtrar por texto…"
+                    value={value}
+                    onValueChange={setValue}
+                    aria-label="Filtrar tabla"
+                />
+                {showList && (
+                    <div className="absolute top-full left-0 z-30 mt-1 w-full rounded-lg bg-popover p-1 shadow-md ring-1 ring-foreground/10">
+                        <CommandList className="max-h-56">
+                            <CommandGroup heading="Sugerencias">
+                                {filteredSuggestions.length === 0 && (
+                                    <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+                                        Sin sugerencias
+                                    </p>
+                                )}
+                                {filteredSuggestions.map((suggestion) => (
+                                    <CommandItem
+                                        key={suggestion}
+                                        value={suggestion}
+                                        onSelect={() => setValue(suggestion)}
+                                    >
+                                        <Check
+                                            className={cn(
+                                                'size-3.5',
+                                                normalizeText(suggestion) === normalized
+                                                    ? 'opacity-100'
+                                                    : 'opacity-0',
+                                            )}
+                                        />
+                                        <span className="truncate">{suggestion}</span>
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                            <CommandGroup>
+                                <CommandItem value="__clear__" onSelect={() => setValue('')}>
+                                    <X className="size-3.5" />
+                                    Limpiar filtro
+                                </CommandItem>
+                            </CommandGroup>
+                        </CommandList>
+                    </div>
+                )}
+            </Command>
+        </div>
     );
 }
 
-function headerLabel<TData>(table: TanstackTable<TData>, column: Column<TData, unknown>) {
+function headerLabel<TData>(table: TanstackTable<TData>, column: Column<TData, unknown>): string {
     const meta = columnMeta(column);
     if (meta?.mobileLabel) return meta.mobileLabel;
     const header = column.columnDef.header;
     if (typeof header === 'string') return header;
     const flatHeader = table.getFlatHeaders().find((h) => h.column.id === column.id);
-    return flatHeader ? flexRender(header, flatHeader.getContext()) : column.id;
+    const rendered = flatHeader ? flexRender(header, flatHeader.getContext()) : column.id;
+    return typeof rendered === 'string' || typeof rendered === 'number'
+        ? String(rendered)
+        : column.id;
 }
 
 function DefaultMobileCard<TData>({
@@ -231,6 +333,9 @@ export function DataTable<TData, TV = unknown>({
     enableColumnFilters = true,
     toolbar,
     emptyMessage = 'Sin resultados.',
+    emptyTitle = 'Sin resultados',
+    emptyAction,
+    emptyIcon,
     className,
     enableRowSelection = false,
     rowSelection,
@@ -248,7 +353,7 @@ export function DataTable<TData, TV = unknown>({
     const isMobile = useIsMobile();
     const [sorting, setSorting] = React.useState<SortingState>([]);
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
-    const [mobileFiltersOpen, setMobileFiltersOpen] = React.useState(false);
+    const [globalFilter, setGlobalFilter] = React.useState('');
     const [internalPagination, setInternalPagination] = React.useState({
         pageIndex: 0,
         pageSize: defaultPageSize,
@@ -295,6 +400,7 @@ export function DataTable<TData, TV = unknown>({
         state: {
             sorting,
             columnFilters,
+            globalFilter,
             pagination,
             ...(rowSelection ? { rowSelection } : {}),
             ...(columnVisibility ? { columnVisibility } : {}),
@@ -302,6 +408,12 @@ export function DataTable<TData, TV = unknown>({
         onColumnVisibilityChange,
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
+        onGlobalFilterChange: (updater) =>
+            setGlobalFilter((prev) => {
+                const next = typeof updater === 'function' ? updater(prev) : updater;
+                return typeof next === 'string' ? next : '';
+            }),
+        globalFilterFn: globalTextFilter,
         onPaginationChange: setPagination,
         onRowSelectionChange,
         enableRowSelection,
@@ -309,6 +421,8 @@ export function DataTable<TData, TV = unknown>({
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
+        getFacetedRowModel: getFacetedRowModel(),
+        getFacetedUniqueValues: getFacetedUniqueValues(),
         ...(manualPagination
             ? { manualPagination: true as const, rowCount: serverRowCount ?? 0 }
             : { getPaginationRowModel: getPaginationRowModel() }),
@@ -322,10 +436,8 @@ export function DataTable<TData, TV = unknown>({
     const from = rowCount === 0 ? 0 : pageIndex * pageSize + 1;
     const to = Math.min((pageIndex + 1) * pageSize, rowCount);
 
-    const filterCount = columnFilters.length;
-    const filterableColumns = table
-        .getAllLeafColumns()
-        .filter((column) => isFilterableColumn(column, enableColumnFilters));
+    const filterCount =
+        columnFilters.length + (typeof globalFilter === 'string' && globalFilter.trim() ? 1 : 0);
 
     const selectAllCheckbox =
         enableRowSelection && isMobile ? (
@@ -344,24 +456,10 @@ export function DataTable<TData, TV = unknown>({
 
     return (
         <div className={cn('flex flex-col gap-4', className)}>
-            {(toolbar || filterCount > 0 || (isMobile && filterableColumns.length > 0)) && (
+            {(toolbar || enableColumnFilters || filterCount > 0) && (
                 <div className="flex flex-wrap items-center gap-2">
                     {toolbar}
-                    {isMobile && filterableColumns.length > 0 && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setMobileFiltersOpen((open) => !open)}
-                            aria-expanded={mobileFiltersOpen}
-                        >
-                            <SlidersHorizontal />
-                            Filtros{filterCount > 0 ? ` (${filterCount})` : ''}
-                            <ChevronDown
-                                className={cn('transition-transform', mobileFiltersOpen && 'rotate-180')}
-                            />
-                        </Button>
-                    )}
+                    {enableColumnFilters && <TableTextFilter table={table} />}
                     {filterCount > 0 && (
                         <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
                             <span>
@@ -373,7 +471,10 @@ export function DataTable<TData, TV = unknown>({
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 px-2 text-xs"
-                                onClick={() => setColumnFilters([])}
+                                onClick={() => {
+                                    setGlobalFilter('');
+                                    setColumnFilters([]);
+                                }}
                             >
                                 Limpiar
                             </Button>
@@ -384,21 +485,6 @@ export function DataTable<TData, TV = unknown>({
 
             {isMobile ? (
                 <>
-                    {filterableColumns.length > 0 && (
-                        <Collapsible open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
-                            <CollapsibleTrigger className="sr-only">Filtros</CollapsibleTrigger>
-                            <CollapsibleContent>
-                                <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3">
-                                    {filterableColumns.map((column) => (
-                                        <div key={column.id} className="grid gap-1.5">
-                                            <Label className="text-xs">{headerLabel(table, column)}</Label>
-                                            <ColumnFilter column={column} />
-                                        </div>
-                                    ))}
-                                </div>
-                            </CollapsibleContent>
-                        </Collapsible>
-                    )}
                     {selectAllCheckbox}
                     {rows.length > 0 ? (
                         <motion.div
@@ -418,7 +504,12 @@ export function DataTable<TData, TV = unknown>({
                             ))}
                         </motion.div>
                     ) : (
-                        <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+                        <EmptyState
+                            icon={emptyIcon}
+                            title={emptyTitle}
+                            description={emptyMessage === 'Sin resultados.' ? undefined : emptyMessage}
+                            action={emptyAction}
+                        />
                     )}
                 </>
             ) : (
@@ -431,68 +522,54 @@ export function DataTable<TData, TV = unknown>({
                 >
                     <Table>
                         <TableHeader>
-                            {table.getHeaderGroups().map((headerGroup) => {
-                                const hasFilterRow = headerGroup.headers.some((header) =>
-                                    isFilterableColumn(header.column, enableColumnFilters),
-                                );
-                                return (
-                                    <React.Fragment key={headerGroup.id}>
-                                        <TableRow>
-                                            {headerGroup.headers.map((header) => (
-                                                <TableHead key={header.id} colSpan={header.colSpan}>
-                                                    {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                                                        <button
-                                                            type="button"
-                                                            className="flex cursor-pointer select-none items-center gap-1"
-                                                            onClick={header.column.getToggleSortingHandler()}
-                                                        >
-                                                            {flexRender(
-                                                                header.column.columnDef.header,
-                                                                header.getContext(),
-                                                            )}
-                                                            {header.column.getIsSorted() === 'asc' ? (
-                                                                <ArrowUp className="size-3.5" />
-                                                            ) : header.column.getIsSorted() ===
-                                                              'desc' ? (
-                                                                <ArrowDown className="size-3.5" />
-                                                            ) : (
-                                                                <ArrowUpDown className="size-3.5 opacity-50" />
-                                                            )}
-                                                        </button>
-                                                    ) : (
-                                                        <div className="flex items-center gap-1">
-                                                            {flexRender(
-                                                                header.column.columnDef.header,
-                                                                header.getContext(),
-                                                            )}
-                                                        </div>
+                            {table.getHeaderGroups().map((headerGroup) => (
+                                <TableRow key={headerGroup.id}>
+                                    {headerGroup.headers.map((header) => (
+                                        <TableHead
+                                            key={header.id}
+                                            colSpan={header.colSpan}
+                                            aria-sort={
+                                                header.column.getCanSort()
+                                                    ? header.column.getIsSorted() === 'asc'
+                                                        ? 'ascending'
+                                                        : header.column.getIsSorted() === 'desc'
+                                                          ? 'descending'
+                                                          : 'none'
+                                                    : undefined
+                                            }
+                                        >
+                                            {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                                                <button
+                                                    type="button"
+                                                    className="flex min-w-0 cursor-pointer select-none items-center gap-1 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                    onClick={header.column.getToggleSortingHandler()}
+                                                >
+                                                    {flexRender(
+                                                        header.column.columnDef.header,
+                                                        header.getContext(),
                                                     )}
-                                                </TableHead>
-                                            ))}
-                                        </TableRow>
-                                        {hasFilterRow && (
-                                            <TableRow className="border-border bg-muted hover:bg-muted">
-                                                {headerGroup.headers.map((header) => (
-                                                    <TableHead
-                                                        key={`${header.id}-filter`}
-                                                        className="top-24 h-auto bg-muted py-1.5 font-normal"
-                                                    >
-                                                        {isFilterableColumn(
-                                                            header.column,
-                                                            enableColumnFilters,
-                                                        ) && (
-                                                            <ColumnFilter
-                                                                column={header.column}
-                                                                className="h-7"
-                                                            />
+                                                    <ListFilter
+                                                        className={cn(
+                                                            'size-3.5 shrink-0',
+                                                            header.column.getIsSorted()
+                                                                ? 'text-primary'
+                                                                : 'opacity-50',
                                                         )}
-                                                    </TableHead>
-                                                ))}
-                                            </TableRow>
-                                        )}
-                                    </React.Fragment>
-                                );
-                            })}
+                                                        aria-hidden="true"
+                                                    />
+                                                </button>
+                                            ) : (
+                                                <div className="flex min-w-0 items-center gap-1">
+                                                    {flexRender(
+                                                        header.column.columnDef.header,
+                                                        header.getContext(),
+                                                    )}
+                                                </div>
+                                            )}
+                                        </TableHead>
+                                    ))}
+                                </TableRow>
+                            ))}
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                             {rows.map((row) => (
@@ -507,11 +584,18 @@ export function DataTable<TData, TV = unknown>({
                         </MotionTableBody>
                     </Table>
                     {rows.length === 0 && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+                        <EmptyState
+                            icon={emptyIcon}
+                            title={emptyTitle}
+                            description={emptyMessage === 'Sin resultados.' ? undefined : emptyMessage}
+                            action={emptyAction}
+                            className="rounded-none border-0 py-12"
+                        />
                     )}
                 </div>
             )}
 
+            {rowCount > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                 <div className="flex items-center gap-2">
                     <span>
@@ -523,7 +607,7 @@ export function DataTable<TData, TV = unknown>({
                             table.setPageSize(Number(value));
                         }}
                     >
-                        <SelectTrigger className="w-20">
+                        <SelectTrigger className="w-20" aria-label="Filas por página">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -539,6 +623,7 @@ export function DataTable<TData, TV = unknown>({
                     <Button
                         variant="outline"
                         size="icon-sm"
+                        className="size-10 sm:size-8"
                         disabled={!table.getCanPreviousPage()}
                         onClick={() => table.previousPage()}
                         aria-label="Página anterior"
@@ -555,6 +640,7 @@ export function DataTable<TData, TV = unknown>({
                                 key={item}
                                 variant={item === pageIndex ? 'default' : 'outline'}
                                 size="icon-sm"
+                                className="size-10 sm:size-8"
                                 onClick={() => table.setPageIndex(item)}
                                 aria-current={item === pageIndex ? 'page' : undefined}
                             >
@@ -565,6 +651,7 @@ export function DataTable<TData, TV = unknown>({
                     <Button
                         variant="outline"
                         size="icon-sm"
+                        className="size-10 sm:size-8"
                         disabled={!table.getCanNextPage()}
                         onClick={() => table.nextPage()}
                         aria-label="Página siguiente"
@@ -573,6 +660,7 @@ export function DataTable<TData, TV = unknown>({
                     </Button>
                 </div>
             </div>
+            )}
         </div>
     );
 }

@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { addDays, format } from 'date-fns';
 import type { ClientWeighingReport } from '@repo/shared';
-import { AlertCircle, Search, X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import { apiClient, type ApiError } from '../../../../lib/api-client';
 import type { ClientPortalOrganization } from '../../../../lib/portal';
 import { formatWeightKg } from '../../../../lib/weighing';
@@ -12,7 +12,7 @@ import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton'
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
 import { DateRangePicker, type DateRangeValue } from '../../../../components/ui/date-range-picker';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { Skeleton } from '../../../../components/ui/skeleton';
@@ -229,17 +229,14 @@ export function ReportsPage() {
                         />
                     </FilterField>
                     <FilterField label="N.º de ticket" htmlFor="report-ticket">
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                id="report-ticket"
-                                value={filters.ticket}
-                                onChange={(event) => setFilter('ticket')(event.target.value.replace(/\D/g, ''))}
-                                placeholder="Buscar"
-                                inputMode="numeric"
-                                className="pl-8"
-                            />
-                        </div>
+                        <SearchInput
+                            id="report-ticket"
+                            value={filters.ticket}
+                            onValueChange={(value) => setFilter('ticket')(value.replace(/\D/g, ''))}
+                            placeholder="Buscar"
+                            inputMode="numeric"
+                            aria-label="Buscar por número de ticket"
+                        />
                     </FilterField>
                 </div>
             </section>

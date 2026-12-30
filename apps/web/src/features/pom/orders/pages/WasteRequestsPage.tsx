@@ -11,6 +11,9 @@ import { useBusinessTerms } from '../../../../lib/business-terms';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../../../../lib/waste-request-catalogs';
 import { AppLayout } from '../../../../components/AppLayout';
+import { EmptyState } from '../../../../components/empty-state';
+import { SearchInput } from '../../../../components/search-input';
+import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { wasteRequestsQueryKey } from '../../../../lib/order-query-keys';
 import { WasteRequestStatusForm } from '../components/WasteRequestStatusForm';
 import { WasteRequestScheduleForm } from '../components/WasteRequestScheduleForm';
@@ -18,7 +21,6 @@ import { WasteRequestAssigneeForm } from '../components/WasteRequestAssigneeForm
 import { WasteRequestBulkAssigneeForm } from '../components/WasteRequestBulkAssigneeForm';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
-import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
@@ -229,7 +231,17 @@ export function WasteRequestsPage() {
                         (isOnline ? (
                             <Button variant="outline" size="sm" asChild>
                                 <a
-                                    href={buildExportPath(search, statusFilter)}
+                                    href={buildExportPath({
+                                        search,
+                                        statusFilter,
+                                        treatmentFilter,
+                                        wasteTypeFilter,
+                                        clientStatusFilter,
+                                        assignedMemberFilter,
+                                        requiresTransportFilter,
+                                        overdueOnly,
+                                        readyToCloseOnly,
+                                    })}
                                     target="_blank"
                                     rel="noreferrer"
                                 >
@@ -315,19 +327,47 @@ export function WasteRequestsPage() {
                     )}
 
                     {listQuery.isPending && (
-                        <div className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
+                        <OfflineOrSkeleton>
+                            <div className="flex flex-col gap-2">
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                        </OfflineOrSkeleton>
                     )}
 
                     {!listQuery.isPending && (!listRequests || listRequests.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">
-                            {search || statusFilter !== STATUS_FILTER_ALL
-                                ? 'Ninguna solicitud coincide con los filtros.'
-                                : 'Todavía no hay solicitudes.'}
-                        </p>
+                        <EmptyState
+                            title={
+                                search || statusFilter !== STATUS_FILTER_ALL
+                                    ? 'Sin coincidencias'
+                                    : `Todavía no hay ${terms.requests.toLowerCase()}`
+                            }
+                            description={
+                                search || statusFilter !== STATUS_FILTER_ALL
+                                    ? 'Ninguna coincide con los filtros aplicados.'
+                                    : 'Crea la primera para empezar.'
+                            }
+                            action={
+                                !search &&
+                                statusFilter === STATUS_FILTER_ALL &&
+                                can('wasteRequest', 'create') ? (
+                                    isOnline ? (
+                                        <Button asChild>
+                                            <Link to="/orders/new">
+                                                <Plus />
+                                                {terms.newRequest}
+                                            </Link>
+                                        </Button>
+                                    ) : (
+                                        <Button disabled>
+                                            <Plus />
+                                            {terms.newRequest}
+                                        </Button>
+                                    )
+                                ) : undefined
+                            }
+                        />
                     )}
 
                     {!!listRequests?.length && (
@@ -361,11 +401,12 @@ export function WasteRequestsPage() {
                 <TabsContent value="tablero" className="flex flex-col gap-4 py-2">
                     <div className="grid max-w-xs gap-2">
                         <Label htmlFor="filter-search-board">Buscar por folio o solicitante</Label>
-                        <Input
+                        <SearchInput
                             id="filter-search-board"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onValueChange={setSearch}
                             placeholder="Ej. RCH-00001"
+                            aria-label="Buscar por folio o solicitante"
                         />
                     </div>
 
@@ -379,18 +420,23 @@ export function WasteRequestsPage() {
                     )}
 
                     {boardQuery.isPending && (
-                        <div className="flex gap-4">
-                            <Skeleton className="h-96 w-72 shrink-0" />
-                            <Skeleton className="h-96 w-72 shrink-0" />
-                            <Skeleton className="h-96 w-72 shrink-0" />
-                            <Skeleton className="h-96 w-72 shrink-0" />
-                        </div>
+                        <OfflineOrSkeleton>
+                            <div className="flex gap-4">
+                                <Skeleton className="h-96 w-72 shrink-0" />
+                                <Skeleton className="h-96 w-72 shrink-0" />
+                                <Skeleton className="h-96 w-72 shrink-0" />
+                                <Skeleton className="h-96 w-72 shrink-0" />
+                            </div>
+                        </OfflineOrSkeleton>
                     )}
 
                     {!boardQuery.isPending && (!boardRequests || boardRequests.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">
-                            {search ? 'Ninguna solicitud coincide con la búsqueda.' : 'Todavía no hay solicitudes.'}
-                        </p>
+                        <EmptyState
+                            title={search ? 'Sin coincidencias' : `Todavía no hay ${terms.requests.toLowerCase()}`}
+                            description={
+                                search ? 'Ninguna coincide con la búsqueda.' : undefined
+                            }
+                        />
                     )}
 
                     {carteraPendingCount > 0 && (
@@ -520,11 +566,12 @@ export function WasteRequestsPage() {
                 <TabsContent value="mapa" className="flex flex-col gap-4 py-2">
                     <div className="grid gap-2 sm:max-w-sm">
                         <Label htmlFor="filter-search-map">Buscar por folio o solicitante</Label>
-                        <Input
+                        <SearchInput
                             id="filter-search-map"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onValueChange={setSearch}
                             placeholder="Ej. RCH-00001"
+                            aria-label="Buscar por folio o solicitante"
                         />
                     </div>
 
@@ -542,9 +589,10 @@ export function WasteRequestsPage() {
                     )}
 
                     {!mapQuery.isPending && mapPins.length === 0 && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">
-                            Ninguna solicitud con transporte tiene una ubicación marcada todavía.
-                        </p>
+                        <EmptyState
+                            title="Sin ubicaciones"
+                            description="Ninguna solicitud con transporte tiene una ubicación marcada todavía."
+                        />
                     )}
 
                     {mapPins.length > 0 && (

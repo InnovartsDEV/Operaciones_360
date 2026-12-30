@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -264,7 +265,7 @@ function DeliveryWindowsList({
                                     )}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <Badge variant={active ? 'default' : 'outline'}>
+                                    <Badge variant="outline" className={statusBadgeClass(active)}>
                                         {DELIVERY_WINDOW_STATUS_LABELS[window.status]}
                                     </Badge>
                                     {window.changeInReview && <Badge variant="outline">Cambio en revisión</Badge>}

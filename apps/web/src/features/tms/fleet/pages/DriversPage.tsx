@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, DriverCrewMember, FleetOwnerFilter, TransportationCompany } from '@repo/shared';
@@ -137,7 +139,7 @@ export function DriversPage() {
 
     const renderDriverStatus = (driver: Driver) =>
         can('driver', 'toggleActive') ? (
-            <Badge variant={driver.isActive ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(driver.isActive)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -152,7 +154,7 @@ export function DriversPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={driver.isActive ? 'default' : 'outline'}>{driver.isActive ? 'Activo' : 'Inactivo'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(driver.isActive)}>{driver.isActive ? 'Activo' : 'Inactivo'}</Badge>
         );
 
     const renderDriverActions = (driver: Driver) =>
@@ -287,7 +289,10 @@ export function DriversPage() {
                     )}
 
                     {!isPending && (!drivers || drivers.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay conductores.</p>
+                        <EmptyState
+                            title="Todavía no hay conductores"
+                            description="Crea el primer conductor para asignarlo a tus vehículos."
+                        />
                     )}
 
                     {!!drivers?.length && (
@@ -370,7 +375,7 @@ export function DriversPage() {
                                                 />
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={driver.userId ? 'default' : 'outline'}>
+                                                <Badge variant="outline" className={statusBadgeClass(Boolean(driver.userId))}>
                                                     {driver.userId ? 'Con acceso' : 'Sin acceso'}
                                                 </Badge>
                                             </TableCell>
@@ -464,9 +469,10 @@ export function DriversPage() {
                     )}
 
                     {!crewMembersPending && (!crewMembers || crewMembers.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">
-                            Todavía no hay miembros de tripulación.
-                        </p>
+                        <EmptyState
+                            title="Todavía no hay miembros de tripulación"
+                            description="Registra tripulantes para completar las rutas."
+                        />
                     )}
 
                     {!!crewMembers?.length && (

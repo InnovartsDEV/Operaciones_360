@@ -1,12 +1,14 @@
 import { type Member, type TreatmentWithWasteTypes } from '@repo/shared';
-import { X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { useWasteTypesByIds } from '../../../tms/items/lib/waste-types';
 import { WasteTypeSelect } from '../../../tms/items/components/WasteTypeSelect';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Button } from '../../../../components/ui/button';
-import { Checkbox } from '../../../../components/ui/checkbox';
+import { Badge } from '../../../../components/ui/badge';
+import { Switch } from '../../../../components/ui/switch';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../../components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { CLIENT_STATUS_FILTER_OPTIONS, type ClientStatusFilterValue, FILTER_ALL, REQUIRES_TRANSPORT_FILTER_OPTIONS, type RequiresTransportFilterValue, STATUS_FILTER_ALL, type StatusFilterValue } from '../lib/orders-list';
 
@@ -146,31 +148,44 @@ export function WasteRequestsListFilters({
         });
     }
 
-    const clearAllFilters = () => {
-        onSearchChange('');
-        onStatusFilterChange(STATUS_FILTER_ALL);
+    const clearSecondaryFilters = () => {
         if (terms.wasteEnabled) onTreatmentFilterChange(FILTER_ALL);
         onWasteTypeFilterChange(FILTER_ALL);
-        onClientStatusFilterChange(FILTER_ALL);
         onAssignedMemberFilterChange(FILTER_ALL);
         onRequiresTransportFilterChange(FILTER_ALL);
         onOverdueOnlyChange(false);
         onReadyToCloseOnlyChange(false);
     };
 
+    const clearAllFilters = () => {
+        onSearchChange('');
+        onStatusFilterChange(STATUS_FILTER_ALL);
+        onClientStatusFilterChange(FILTER_ALL);
+        clearSecondaryFilters();
+    };
+
+    const secondaryActiveCount =
+        (terms.wasteEnabled && treatmentFilter !== FILTER_ALL ? 1 : 0) +
+        (wasteTypeFilter !== FILTER_ALL ? 1 : 0) +
+        (assignedMemberFilter !== FILTER_ALL ? 1 : 0) +
+        (requiresTransportFilter !== FILTER_ALL ? 1 : 0) +
+        (overdueOnly ? 1 : 0) +
+        (readyToCloseOnly ? 1 : 0);
+
     return (
         <div className="@container w-full">
-            <div className="flex flex-col gap-4 @sm:grid @sm:grid-cols-3 @sm:items-end @7xl:flex @7xl:flex-row @7xl:flex-wrap @7xl:items-end">
-                <div className="grid gap-2 @sm:order-1 @sm:w-full @7xl:order-0 @7xl:w-auto @7xl:max-w-xs @7xl:grow">
+            <div className="flex flex-col gap-3 @sm:grid @sm:grid-cols-[minmax(0,1fr)_12rem_12rem_auto] @sm:items-end">
+                <div className="grid gap-2">
                     <Label htmlFor="filter-search-list">Buscar por ID, Solicitante o Documento</Label>
-                    <Input
+                    <SearchInput
                         id="filter-search-list"
                         value={search}
-                        onChange={(e) => onSearchChange(e.target.value)}
+                        onValueChange={onSearchChange}
                         placeholder="Ej. RCH-00001"
+                        aria-label="Buscar por ID, solicitante o documento"
                     />
                 </div>
-                <div className="grid gap-2 @sm:order-4 @sm:w-full @7xl:order-0 @7xl:w-56">
+                <div className="grid gap-2">
                     <Label htmlFor="filter-status">Estado</Label>
                     <Select
                         value={statusFilter}
@@ -188,36 +203,7 @@ export function WasteRequestsListFilters({
                         </SelectContent>
                     </Select>
                 </div>
-                {terms.wasteEnabled && (
-                <div className="grid gap-2 @sm:order-2 @sm:w-full @7xl:order-0 @7xl:w-56">
-                    <Label htmlFor="filter-treatment">Tratamiento</Label>
-                    <Select value={treatmentFilter} onValueChange={onTreatmentFilterChange}>
-                        <SelectTrigger id="filter-treatment" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={FILTER_ALL}>Todos los tratamientos</SelectItem>
-                            {treatments?.map((t) => (
-                                <SelectItem key={t.id} value={t.id}>
-                                    {t.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                )}
-                <div className="grid gap-2 @sm:order-5 @sm:w-full @7xl:order-0 @7xl:w-56">
-                    <Label htmlFor="filter-waste-type">Tipo de {terms.item}</Label>
-                    <WasteTypeSelect
-                        id="filter-waste-type"
-                        value={wasteTypeFilter === FILTER_ALL ? '' : wasteTypeFilter}
-                        onChange={(id) => onWasteTypeFilterChange(id || FILTER_ALL)}
-                        clearLabel={`Todos los tipos de ${terms.item}`}
-                        searchPlaceholder={`Buscar tipo de ${terms.item}…`}
-                        showClassification={terms.wasteEnabled}
-                    />
-                </div>
-                <div className="grid gap-2 @sm:order-3 @sm:w-full @7xl:order-0 @7xl:w-56">
+                <div className="grid gap-2">
                     <Label htmlFor="filter-client-status">Cliente</Label>
                     <Select
                         value={clientStatusFilter}
@@ -235,59 +221,121 @@ export function WasteRequestsListFilters({
                         </SelectContent>
                     </Select>
                 </div>
-                <div className="grid gap-2 @sm:order-6 @sm:w-full @7xl:order-0 @7xl:w-56">
-                    <Label htmlFor="filter-assigned-member">Comercial</Label>
-                    <Select
-                        value={assignedMemberFilter}
-                        onValueChange={onAssignedMemberFilterChange}
-                    >
-                        <SelectTrigger id="filter-assigned-member" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={FILTER_ALL}>Todos los comerciales</SelectItem>
-                            {members?.map((m) => (
-                                <SelectItem key={m.id} value={m.id}>
-                                    {m.user.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2 @sm:order-7 @sm:w-full @7xl:order-0 @7xl:w-44">
-                    <Label htmlFor="filter-requires-transport">Requiere vehículo</Label>
-                    <Select
-                        value={requiresTransportFilter}
-                        onValueChange={(v) => onRequiresTransportFilterChange(v as RequiresTransportFilterValue)}
-                    >
-                        <SelectTrigger id="filter-requires-transport" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {REQUIRES_TRANSPORT_FILTER_OPTIONS.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                    {option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="flex min-h-9 items-center gap-2 px-1 @sm:order-8 @7xl:order-0">
-                    <Checkbox
-                        id="filter-overdue"
-                        checked={overdueOnly}
-                        onCheckedChange={(checked) => onOverdueOnlyChange(checked === true)}
-                    />
-                    <Label htmlFor="filter-overdue">Solo atrasadas</Label>
-                </div>
-                <div className="flex min-h-9 items-center gap-2 px-1 @sm:order-9 @7xl:order-0">
-                    <Checkbox
-                        id="filter-ready-to-close"
-                        checked={readyToCloseOnly}
-                        onCheckedChange={(checked) => onReadyToCloseOnlyChange(checked === true)}
-                    />
-                    <Label htmlFor="filter-ready-to-close">Listas para cerrar</Label>
-                </div>
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button type="button" variant="outline" className="w-full @sm:w-auto">
+                            <SlidersHorizontal />
+                            Más filtros
+                            {secondaryActiveCount > 0 && (
+                                <Badge variant="default" className="ml-1">
+                                    {secondaryActiveCount}
+                                </Badge>
+                            )}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="w-[min(92vw,22rem)] p-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">Filtros adicionales</span>
+                            {secondaryActiveCount > 0 && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    onClick={clearSecondaryFilters}
+                                >
+                                    Limpiar
+                                </Button>
+                            )}
+                        </div>
+                        <div className="grid gap-3">
+                            {terms.wasteEnabled && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="filter-treatment">Tratamiento</Label>
+                                    <Select value={treatmentFilter} onValueChange={onTreatmentFilterChange}>
+                                        <SelectTrigger id="filter-treatment" className="w-full">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value={FILTER_ALL}>Todos los tratamientos</SelectItem>
+                                            {treatments?.map((t) => (
+                                                <SelectItem key={t.id} value={t.id}>
+                                                    {t.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                            <div className="grid gap-2">
+                                <Label htmlFor="filter-waste-type">Tipo de {terms.item}</Label>
+                                <WasteTypeSelect
+                                    id="filter-waste-type"
+                                    value={wasteTypeFilter === FILTER_ALL ? '' : wasteTypeFilter}
+                                    onChange={(id) => onWasteTypeFilterChange(id || FILTER_ALL)}
+                                    clearLabel={`Todos los tipos de ${terms.item}`}
+                                    searchPlaceholder={`Buscar tipo de ${terms.item}…`}
+                                    showClassification={terms.wasteEnabled}
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="filter-assigned-member">Comercial</Label>
+                                <Select
+                                    value={assignedMemberFilter}
+                                    onValueChange={onAssignedMemberFilterChange}
+                                >
+                                    <SelectTrigger id="filter-assigned-member" className="w-full">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={FILTER_ALL}>Todos los comerciales</SelectItem>
+                                        {members?.map((m) => (
+                                            <SelectItem key={m.id} value={m.id}>
+                                                {m.user.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="filter-requires-transport">Requiere vehículo</Label>
+                                <Select
+                                    value={requiresTransportFilter}
+                                    onValueChange={(v) =>
+                                        onRequiresTransportFilterChange(v as RequiresTransportFilterValue)
+                                    }
+                                >
+                                    <SelectTrigger id="filter-requires-transport" className="w-full">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {REQUIRES_TRANSPORT_FILTER_OPTIONS.map((option) => (
+                                            <SelectItem key={option.value} value={option.value}>
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="flex min-h-9 items-center justify-between gap-3 px-1">
+                                <Label htmlFor="filter-overdue">Solo atrasadas</Label>
+                                <Switch
+                                    id="filter-overdue"
+                                    checked={overdueOnly}
+                                    onCheckedChange={(checked) => onOverdueOnlyChange(checked === true)}
+                                />
+                            </div>
+                            <div className="flex min-h-9 items-center justify-between gap-3 px-1">
+                                <Label htmlFor="filter-ready-to-close">Listas para cerrar</Label>
+                                <Switch
+                                    id="filter-ready-to-close"
+                                    checked={readyToCloseOnly}
+                                    onCheckedChange={(checked) => onReadyToCloseOnlyChange(checked === true)}
+                                />
+                            </div>
+                        </div>
+                    </PopoverContent>
+                </Popover>
             </div>
             {activeFilters.length > 0 && (
                 <div

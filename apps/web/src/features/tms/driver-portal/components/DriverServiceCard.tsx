@@ -5,6 +5,7 @@ import { Clock, FileText, MapPin, Navigation, Route, Zap, type LucideIcon } from
 import { formatServiceDate, formatTime } from '../lib/driver-portal';
 import { cn } from '../../../../lib/utils';
 import { Badge } from '../../../../components/ui/badge';
+import { SOLID_BADGE_CLASS } from '@/lib/tone-colors';
 import { ServiceOverdueBadge, ServiceStatusBadge, ServiceTimeline } from './ServiceStatus';
 
 const ORIGIN_META: Record<DriverServiceItem['origin'], { label: string; icon: LucideIcon; className: string }> = {
@@ -16,12 +17,12 @@ const ORIGIN_META: Record<DriverServiceItem['origin'], { label: string; icon: Lu
     AD_HOC: {
         label: 'Puntual',
         icon: Zap,
-        className: 'border-transparent bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300',
+        className: SOLID_BADGE_CLASS.teal,
     },
     WASTE_REQUEST: {
         label: 'Solicitud',
         icon: FileText,
-        className: 'border-transparent bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+        className: SOLID_BADGE_CLASS.violet,
     },
 };
 

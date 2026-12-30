@@ -9,13 +9,14 @@ import {
     type OrganizationModuleCode,
     type Role,
 } from '@repo/shared';
-import { AlertCircle, Search, X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../../../../lib/auth-client';
 import { apiClient } from '../../../../lib/api-client';
 import { organizationModulesQueryOptions } from '../../../../lib/permissions';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Switch } from '../../../../components/ui/switch';
 import { Skeleton } from '../../../../components/ui/skeleton';
@@ -352,20 +353,17 @@ export function RoleForm({ onDone, role }: { onDone: () => void; role?: Role | n
                                 Buscar permiso
                             </Label>
                             <div className="relative">
-                                <Search
-                                    aria-hidden
-                                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                                />
-                                <Input
+                                <SearchInput
+                                    className="max-w-none"
                                     id="permission-search"
                                     value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
+                                    onValueChange={setSearch}
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter') e.preventDefault();
                                     }}
                                     placeholder="Ej. exportar, cliente, validar cartera"
                                     autoComplete="off"
-                                    className="pr-9 pl-8"
+                                    aria-label="Buscar permiso"
                                 />
                                 {search && (
                                     <Button

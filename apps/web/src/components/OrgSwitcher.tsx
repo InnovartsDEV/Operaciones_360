@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Organization } from '@repo/shared';
-import { Building2, ChevronsUpDown, LifeBuoy, Plus, Settings2 } from 'lucide-react';
+import { Building2, ChevronsUpDown, LifeBuoy, Loader2, Plus, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../lib/auth-client';
 import { apiClient } from '../lib/api-client';
@@ -78,9 +78,15 @@ export function OrgSwitcher() {
                                     <span className="truncate text-sm font-semibold text-foreground">
                                         {activeOrganization?.name ?? 'Elegir organización'}
                                     </span>
-                                    <span className="truncate text-xs text-muted-foreground">Panel operativo</span>
+                                    <span className="truncate text-xs text-muted-foreground">
+                                        {switchMutation.isPending ? 'Cambiando…' : 'Panel operativo'}
+                                    </span>
                                 </div>
-                                <ChevronsUpDown className="ml-auto group-data-[collapsible=icon]:hidden" />
+                                {switchMutation.isPending ? (
+                                    <Loader2 className="ml-auto size-4 animate-spin group-data-[collapsible=icon]:hidden" />
+                                ) : (
+                                    <ChevronsUpDown className="ml-auto group-data-[collapsible=icon]:hidden" />
+                                )}
                             </SidebarMenuButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent

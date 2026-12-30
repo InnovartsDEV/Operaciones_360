@@ -22,10 +22,14 @@ export async function switchOrganization(
     }
     const { error } = await authClient.organization.setActive({ organizationId });
     if (error) throw error;
-    await resetUserScopedCache(queryClient);
+    await queryClient.cancelQueries();
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
     queryClient.removeQueries({ queryKey: sessionQueryKey });
-    await queryClient.fetchQuery(sessionQueryOptions());
-    await router.invalidate();
+    void clearPersistedQueryData().catch(() => undefined);
+    await Promise.all([
+        queryClient.fetchQuery(sessionQueryOptions()),
+        router.invalidate(),
+    ]);
 }
 
 const FLAT_NAV_LINKS = NAV_GROUPS.flatMap((group) => group.items).filter((link) => link.resource);

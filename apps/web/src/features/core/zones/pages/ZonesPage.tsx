@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Zone } from '@repo/shared';
@@ -84,7 +86,7 @@ export function ZonesPage() {
 
     const renderZoneStatus = (zone: Zone) =>
         can('zone', 'toggleActive') ? (
-            <Badge variant={zone.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(zone.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -94,7 +96,7 @@ export function ZonesPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={zone.active ? 'default' : 'outline'}>{zone.active ? 'Activa' : 'Inactiva'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(zone.active)}>{zone.active ? 'Activa' : 'Inactiva'}</Badge>
         );
 
     const renderZoneActions = (zone: Zone) => (
@@ -171,7 +173,10 @@ export function ZonesPage() {
                 )}
 
                 {!isPending && (!zones || zones.length === 0) && (
-                    <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay zonas.</p>
+                    <EmptyState
+                        title="Todavía no hay zonas"
+                        description="Crea la primera zona o sector para empezar."
+                    />
                 )}
 
                 {!!zones?.length && (

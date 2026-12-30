@@ -1,4 +1,5 @@
 import type { ScheduledService, ScheduleServiceRow } from '@repo/shared';
+import { FLAT_BADGE_CLASS } from '@/lib/tone-colors';
 
 export function scheduleServiceTitle(service: ScheduleServiceRow): string {
     return service.clientName ?? service.label ?? `Servicio ${service.serviceNumber ?? service.id.slice(0, 8)}`;
@@ -15,13 +16,13 @@ export const STATUS_LABEL: Record<ScheduledService['status'], string> = {
 };
 
 export const STATUS_BADGE_CLASS: Record<ScheduledService['status'], string> = {
-    PROGRAMADO: 'bg-muted text-muted-foreground',
-    CONFIRMADO: 'bg-primary/10 text-primary',
-    EN_RUTA: 'bg-sky-500/10 text-sky-700 dark:text-sky-400',
-    RECOLECTANDO: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-    PENDIENTE_INGRESO: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
-    EJECUTADO: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-    CANCELADO: 'bg-destructive/10 text-destructive',
+    PROGRAMADO: FLAT_BADGE_CLASS.neutral,
+    CONFIRMADO: FLAT_BADGE_CLASS.primary,
+    EN_RUTA: FLAT_BADGE_CLASS.info,
+    RECOLECTANDO: FLAT_BADGE_CLASS.warning,
+    PENDIENTE_INGRESO: FLAT_BADGE_CLASS.violet,
+    EJECUTADO: FLAT_BADGE_CLASS.success,
+    CANCELADO: FLAT_BADGE_CLASS.danger,
 };
 
 export const PRIORITY_LABEL: Record<ScheduledService['priority'], string> = {
@@ -32,10 +33,10 @@ export const PRIORITY_LABEL: Record<ScheduledService['priority'], string> = {
 };
 
 export const PRIORITY_BADGE_CLASS: Record<ScheduledService['priority'], string> = {
-    BAJA: 'bg-muted text-muted-foreground',
-    MEDIA: 'bg-secondary text-secondary-foreground',
-    ALTA: 'bg-orange-500/10 text-orange-700 dark:text-orange-400',
-    URGENTE: 'bg-red-500/10 text-red-700 dark:text-red-400',
+    BAJA: FLAT_BADGE_CLASS.neutral,
+    MEDIA: FLAT_BADGE_CLASS.secondary,
+    ALTA: FLAT_BADGE_CLASS.orange,
+    URGENTE: FLAT_BADGE_CLASS.red,
 };
 
 export const EXECUTION_RESULT_LABEL: Record<NonNullable<ScheduledService['result']>['executionResult'], string> = {

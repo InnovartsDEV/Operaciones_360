@@ -18,11 +18,13 @@ import { DataTable } from '../../../../components/data-table';
 import { TruncatedText } from '../../../../components/truncated-text';
 import { Badge } from '../../../../components/ui/badge';
 import { Button } from '../../../../components/ui/button';
-import { Checkbox } from '../../../../components/ui/checkbox';
-import { Input } from '../../../../components/ui/input';
+import { Switch } from '../../../../components/ui/switch';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/textarea';
 import { Skeleton } from '../../../../components/ui/skeleton';
+import { EmptyState } from '../../../../components/empty-state';
+import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert';
 import { useDebouncedValue } from '../../../../hooks/use-debounced-value';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
@@ -30,6 +32,16 @@ import { OfflineEmptyState } from '../../../../components/pwa/OfflineEmptyState'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { DateRangePicker, formatDateRangeLabel, type DateRangeValue } from '../../../../components/ui/date-range-picker';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../../../../components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 
@@ -420,79 +432,90 @@ export function RouteSchedulePage() {
                 </div>
             </div>
 
-            <div className="flex flex-wrap items-end gap-3">
-                <div className="grid w-full gap-2 sm:max-w-xs">
-                    <Label htmlFor="schedule-search">Buscar</Label>
-                    <Input
-                        id="schedule-search"
-                        type="search"
-                        value={searchInput}
-                        onChange={(e) => {
-                            setSearchInput(e.target.value);
-                            resetPage();
-                        }}
-                        placeholder="Placa, conductor o n.º de servicio"
-                        autoComplete="off"
-                    />
-                </div>
-                <div className="grid w-full gap-2 sm:w-72">
-                    <Label htmlFor="schedule-range">Rango de fechas</Label>
-                    <DateRangePicker id="schedule-range" value={{ from: rangeFrom, to: rangeTo }} onChange={applyDateRange} />
-                </div>
-                <div className="grid w-full gap-2 sm:w-44">
-                    <Label htmlFor="schedule-vehicle">Vehículo</Label>
-                    <Select
-                        value={vehicleFilter ?? ALL}
-                        onValueChange={(value) => {
-                            setVehicleFilter(value === ALL ? null : value);
-                            resetPage();
-                        }}
-                    >
-                        <SelectTrigger id="schedule-vehicle" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={ALL}>Todos</SelectItem>
-                            {activeVehicles.map((vehicle) => (
-                                <SelectItem key={vehicle.id} value={vehicle.id}>
-                                    {vehicleLabel(vehicle)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid w-full gap-2 sm:w-44">
-                    <Label htmlFor="schedule-status">Estado</Label>
-                    <Select
-                        value={statusFilter ?? ALL}
-                        onValueChange={(value) => {
-                            setStatusFilter(value === ALL ? null : (value as ScheduledService['status']));
-                            resetPage();
-                        }}
-                    >
-                        <SelectTrigger id="schedule-status" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={ALL}>Todos</SelectItem>
-                            {STATUS_OPTIONS.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                    {option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="flex h-9 items-center gap-2">
-                    <Checkbox
-                        id="schedule-overdue"
-                        checked={overdueOnly}
-                        onCheckedChange={(checked) => {
-                            setOverdueOnly(checked === true);
-                            resetPage();
-                        }}
-                    />
-                    <Label htmlFor="schedule-overdue">Solo atrasados</Label>
+            <div className="@container w-full">
+                <div className="grid grid-cols-1 items-end gap-3 @md:grid-cols-2 @5xl:grid-cols-[minmax(15rem,1fr)_minmax(15rem,18rem)_12rem_11rem_auto]">
+                    <div className="grid min-w-0 gap-2 @md:col-span-2 @5xl:col-span-1">
+                        <Label htmlFor="schedule-search">Buscar</Label>
+                        <SearchInput
+                            className="max-w-none min-w-0"
+                            id="schedule-search"
+                            value={searchInput}
+                            onValueChange={(value) => {
+                                setSearchInput(value);
+                                resetPage();
+                            }}
+                            placeholder="Placa, conductor o n.º de servicio"
+                            autoComplete="off"
+                            aria-label="Buscar programación"
+                        />
+                    </div>
+                    <div className="grid min-w-0 gap-2">
+                        <Label htmlFor="schedule-range">Rango de fechas</Label>
+                        <DateRangePicker
+                            id="schedule-range"
+                            value={{ from: rangeFrom, to: rangeTo }}
+                            onChange={applyDateRange}
+                        />
+                    </div>
+                    <div className="grid min-w-0 gap-2">
+                        <Label htmlFor="schedule-vehicle">Vehículo</Label>
+                        <Select
+                            value={vehicleFilter ?? ALL}
+                            onValueChange={(value) => {
+                                setVehicleFilter(value === ALL ? null : value);
+                                resetPage();
+                            }}
+                        >
+                            <SelectTrigger id="schedule-vehicle" className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={ALL}>Todos</SelectItem>
+                                {activeVehicles.map((vehicle) => (
+                                    <SelectItem key={vehicle.id} value={vehicle.id}>
+                                        {vehicleLabel(vehicle)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="schedule-status">Estado</Label>
+                        <Select
+                            value={statusFilter ?? ALL}
+                            onValueChange={(value) => {
+                                setStatusFilter(
+                                    value === ALL ? null : (value as ScheduledService['status']),
+                                );
+                                resetPage();
+                            }}
+                        >
+                            <SelectTrigger id="schedule-status" className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={ALL}>Todos</SelectItem>
+                                {STATUS_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex h-8 items-center justify-between gap-2 rounded-lg border border-border px-3 @md:justify-start">
+                        <Label htmlFor="schedule-overdue" className="font-normal">
+                            Solo atrasados
+                        </Label>
+                        <Switch
+                            id="schedule-overdue"
+                            checked={overdueOnly}
+                            onCheckedChange={(checked) => {
+                                setOverdueOnly(checked);
+                                resetPage();
+                            }}
+                        />
+                    </div>
                 </div>
             </div>
 
@@ -518,7 +541,7 @@ export function RouteSchedulePage() {
                     <AlertTitle>Fuera de vigencia del contrato</AlertTitle>
                     <AlertDescription className="text-amber-900 dark:text-amber-200">
                         <p>Estas paradas de ruta fija no generaron servicio porque el contrato del cliente no cubre la fecha:</p>
-                        <ul className="mt-1 list-disc pl-5">
+                        <ul className="mt-1 max-h-36 list-disc overflow-y-auto pl-5 pr-2">
                             {outOfContract.map((stop) => (
                                 <li key={`${stop.date}:${stop.fixedRouteStopId}`}>
                                     {formatDateOnly(stop.date)} · {stop.clientName ?? 'Cliente'}
@@ -549,19 +572,24 @@ export function RouteSchedulePage() {
             )}
 
             {!showOfflineEmptyState && isLoading && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!showOfflineEmptyState && !isLoading && total === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    {hasFilters
-                        ? 'Ningún servicio coincide con los filtros.'
-                        : 'No hay servicios programados en este rango.'}
-                </p>
+                <EmptyState
+                    title={hasFilters ? 'Sin coincidencias' : 'Sin servicios programados'}
+                    description={
+                        hasFilters
+                            ? 'Ningún servicio coincide con los filtros aplicados.'
+                            : 'No hay servicios programados en este rango de fechas.'
+                    }
+                />
             )}
 
             {!showOfflineEmptyState && !isLoading && total > 0 && (
@@ -655,29 +683,27 @@ export function RouteSchedulePage() {
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
-            <ResponsiveDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
-                <ResponsiveDialogContent size="form">
-                    <DialogHeader>
-                        <DialogTitle>Cancelar servicio puntual</DialogTitle>
-                        <DialogDescription>
+            <AlertDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Cancelar servicio puntual</AlertDialogTitle>
+                        <AlertDialogDescription>
                             Esta acción elimina definitivamente el servicio {cancelTarget?.label ?? cancelTarget?.id}{' '}
                             programado para {cancelTarget?.serviceDate.slice(0, 10)}. No se puede deshacer.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="ghost" onClick={() => setCancelTarget(null)}>
-                            Volver
-                        </Button>
-                        <Button
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setCancelTarget(null)}>Volver</AlertDialogCancel>
+                        <AlertDialogAction
                             variant="destructive"
                             disabled={cancel.isPending && isOnline}
                             onClick={() => cancelTarget && cancelService(cancelTarget)}
                         >
                             {cancel.isPending && isOnline ? 'Cancelando…' : 'Cancelar servicio'}
-                        </Button>
-                    </DialogFooter>
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <ResponsiveDialog open={showCreateForm} onOpenChange={setShowCreateForm}>
                 <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">

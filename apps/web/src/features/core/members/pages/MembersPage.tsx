@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/empty-state';
 import { formatDate } from '@/lib/date-time';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -151,7 +152,11 @@ export function MembersPage() {
                 onValueChange={(role) => changeRole.mutate({ memberId: member.id, role })}
                 disabled={changeRole.isPending}
             >
-                <SelectTrigger size="sm" className="w-36">
+                <SelectTrigger
+                    size="sm"
+                    className="w-36"
+                    aria-label={`Rol de ${member.user.name}`}
+                >
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -318,7 +323,10 @@ export function MembersPage() {
             )}
 
             {!isPending && (!members || members.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay miembros.</p>
+                <EmptyState
+                    title="Todavía no hay miembros"
+                    description="Invita a tu equipo para que colabore en la organización."
+                />
             )}
 
             {!!members?.length && (

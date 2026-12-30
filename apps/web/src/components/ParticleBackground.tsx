@@ -25,20 +25,20 @@ function ParticleCanvas({ id, color }: { id: string; color: string }) {
             particles: {
                 number: {
                     density: { enable: true, width: 900, height: 900 },
-                    value: 70,
+                    value: 55,
                 },
                 color: { value: color },
                 paint: {
                     fill: { enable: true, color: { value: color } },
                 },
                 shape: { type: 'circle' },
-                opacity: { value: 1 },
-                size: { value: 2.8 },
+                opacity: { value: 0.55 },
+                size: { value: 2.4 },
                 links: {
                     enable: true,
                     distance: 130,
                     color,
-                    opacity: 1,
+                    opacity: 0.35,
                     width: 1,
                 },
                 move: {

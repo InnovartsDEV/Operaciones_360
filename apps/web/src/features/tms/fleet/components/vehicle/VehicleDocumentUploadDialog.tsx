@@ -10,7 +10,8 @@ import {
 import { Alert, AlertDescription } from '../../../../../components/ui/alert';
 import { Button } from '../../../../../components/ui/button';
 import { DatePicker } from '../../../../../components/ui/date-picker';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../../components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Input } from '../../../../../components/ui/input';
 import { Label } from '../../../../../components/ui/label';
 
@@ -24,8 +25,8 @@ export function VehicleDocumentUploadDialog({
     onSubmit: (input: VehicleDocumentUploadInput) => Promise<unknown>;
 }) {
     return (
-        <Dialog open={!!document} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-[40rem]">
+        <ResponsiveDialog open={!!document} onOpenChange={(open) => !open && onClose()}>
+            <ResponsiveDialogContent size="form">
                 {document && (
                     <VehicleDocumentUploadForm
                         key={document.type}
@@ -34,8 +35,8 @@ export function VehicleDocumentUploadDialog({
                         onSubmit={onSubmit}
                     />
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 

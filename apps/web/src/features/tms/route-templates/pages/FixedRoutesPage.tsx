@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/empty-state';
 import { bogotaNow } from '@/lib/date-time';
 import { vehicleLabel, type DisposalSite, type FixedRoute, type Vehicle, WEEKDAY_CODES } from '@repo/shared';
 import { Suspense, lazy, useMemo, useState } from 'react';
@@ -13,7 +14,6 @@ import {
     Pencil,
     Plus,
     Recycle,
-    Search,
     Trash2,
     Truck,
     User,
@@ -40,7 +40,7 @@ import {
 } from '../../scheduling';
 import { StatStrip } from '../../../../components/StatStrip';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Badge } from '../../../../components/ui/badge';
 import { ResponsiveDialog, ResponsiveDialogContent } from '../../../../components/responsive-dialog';
@@ -259,22 +259,16 @@ export function FixedRoutesPage() {
             {stats && <StatStrip stats={stats} />}
 
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2.5">
-                <div className="relative min-w-56 flex-1">
-                    <Label htmlFor="fixed-routes-search" className="sr-only">
-                        Buscar
-                    </Label>
-                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        id="fixed-routes-search"
-                        type="search"
-                        value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="Placa, conductor, tripulante o parada"
-                        className="w-full pl-8"
-                        maxLength={100}
-                        autoComplete="off"
-                    />
-                </div>
+                <SearchInput
+                    className="min-w-56 flex-1"
+                    id="fixed-routes-search"
+                    value={searchInput}
+                    onValueChange={setSearchInput}
+                    placeholder="Placa, conductor, tripulante o parada"
+                    maxLength={100}
+                    autoComplete="off"
+                    aria-label="Buscar rutas fijas"
+                />
                 <Select
                     value={vehicleFilter || 'all'}
                     onValueChange={(v) => setVehicleFilter(v === 'all' ? '' : v)}
@@ -359,9 +353,14 @@ export function FixedRoutesPage() {
             )}
 
             {!isPending && (!fixedRoutes || fixedRoutes.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    {hasFilters ? 'Ninguna ruta coincide con la búsqueda.' : 'Todavía no hay rutas fijas.'}
-                </p>
+                <EmptyState
+                    title={hasFilters ? 'Sin coincidencias' : 'Todavía no hay rutas fijas'}
+                    description={
+                        hasFilters
+                            ? 'Ninguna ruta coincide con la búsqueda o los filtros aplicados.'
+                            : 'Crea tu primera ruta fija para agilizar la programación.'
+                    }
+                />
             )}
 
             {!!fixedRoutes?.length && (

@@ -20,7 +20,7 @@ import type { WizardTransport } from './wizard/types';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Badge } from '../../../../components/ui/badge';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { wasteRequestsQueryKey } from '../../../../lib/order-query-keys';
@@ -117,6 +117,8 @@ function ClientWizard({
                     formData,
                 );
             },
+            onDeleteDraftDocument: (draftId, documentId) =>
+                apiClient.delete<void>(`/api/orders/drafts/${draftId}/documents/${documentId}`),
             onSubmit: async (dto: CreateWasteRequest, opts) => {
                 const result = opts.draftId
                     ? await apiClient.post<WasteRequest>(
@@ -200,16 +202,22 @@ function ClientStep({
     const body = (
         <div className="grid gap-2">
             <Label htmlFor="wr-client-search">Cliente</Label>
-            <Input
+            <SearchInput
                 id="wr-client-search"
                 placeholder="Buscar por nombre, código o documento…"
                 autoComplete="off"
                 autoFocus
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onValueChange={setSearch}
+                aria-label="Buscar cliente"
             />
+            {debouncedSearch.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                    Busca por nombre, código o documento para comenzar.
+                </p>
+            )}
             {debouncedSearch.length > 0 && (
-                <div className="max-h-72 overflow-y-auto rounded-lg border border-border" aria-live="polite">
+                <div className="max-h-[26rem] overflow-y-auto" aria-live="polite">
                     {isFetching && clients.length === 0 && (
                         <p className="p-3 text-sm text-muted-foreground">Buscando…</p>
                     )}
@@ -218,22 +226,26 @@ function ClientStep({
                             Sin resultados. Crea el cliente en Clientes si aún no existe.
                         </p>
                     )}
-                    {clients.map((client) => (
-                        <button
-                            key={client.id}
-                            type="button"
-                            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                            onClick={() => onSelect(client)}
-                        >
-                            <span className="flex min-w-0 flex-col">
-                                <span className="truncate text-foreground">{client.name}</span>
-                                <span className="font-mono text-xs text-muted-foreground">
-                                    {client.documentNumber ?? client.document}
-                                </span>
-                            </span>
-                            <SiesaBadge verified={client.siesaVerified} />
-                        </button>
-                    ))}
+                    {clients.length > 0 && (
+                        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                            {clients.map((client) => (
+                                <button
+                                    key={client.id}
+                                    type="button"
+                                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                                    onClick={() => onSelect(client)}
+                                >
+                                    <span className="flex min-w-0 flex-col">
+                                        <span className="truncate text-foreground">{client.name}</span>
+                                        <span className="font-mono text-xs text-muted-foreground">
+                                            {client.documentNumber ?? client.document}
+                                        </span>
+                                    </span>
+                                    <SiesaBadge verified={client.siesaVerified} />
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

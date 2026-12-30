@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +13,6 @@ import { AppLayout } from '../../../../components/AppLayout';
 import { DataTable } from '../../../../components/data-table';
 import { TruncatedText } from '../../../../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/ClientForm';
-import { PasswordRequirements } from '../../../../components/PasswordRequirements';
 import { ClientTariffsForm } from '../components/ClientTariffsForm';
 import { ClientOverdueCarteraActionsForm } from '../components/ClientOverdueCarteraActionsForm';
 import { ClientFleetDialogContent } from '../../../../components/client-fleet/ClientFleetDialogContent';
@@ -26,9 +26,8 @@ import { Badge } from '../../../../components/ui/badge';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
-import { Dialog, DialogContent } from '../../../../components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../../../components/ui/alert-dialog';
-import { Input } from '../../../../components/ui/input';
+import { Command, CommandInput } from '../../../../components/ui/command';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { useOnlineStatus } from '../../../../hooks/use-online-status';
 
@@ -332,7 +331,7 @@ export function ClientsPage() {
                 enableSorting: false,
                 cell: ({ row }) =>
                     can('client', 'toggleActive') ? (
-                        <Badge variant={row.original.isActive ? 'default' : 'outline'} asChild>
+                        <Badge variant="outline" className={statusBadgeClass(row.original.isActive)} asChild>
                             <button
                                 type="button"
                                 disabled={toggleActive.isPending}
@@ -347,7 +346,7 @@ export function ClientsPage() {
                             </button>
                         </Badge>
                     ) : (
-                        <Badge variant={row.original.isActive ? 'default' : 'outline'}>
+                        <Badge variant="outline" className={statusBadgeClass(row.original.isActive)}>
                             {row.original.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
                     ),
@@ -445,13 +444,19 @@ export function ClientsPage() {
                 </div>
             </div>
 
-            <div className="grid max-w-xs gap-2">
-                <Input
-                    id="filter-search-clients"
-                    value={search}
-                    onChange={(e) => changeSearch(e.target.value)}
-                    placeholder="Buscar por nombre, código o documento"
-                />
+            <div className="grid w-full max-w-sm gap-2">
+                <Command
+                    shouldFilter={false}
+                    className="h-auto w-full gap-1 rounded-lg! bg-transparent p-0"
+                >
+                    <CommandInput
+                        id="filter-search-clients"
+                        value={search}
+                        onValueChange={changeSearch}
+                        placeholder="Buscar por nombre, código o documento"
+                        aria-label="Buscar clientes"
+                    />
+                </Command>
                 {showCartera && facets?.stale && (
                     <p className="text-xs text-muted-foreground">
                         La cartera se está actualizando; algunos clientes pueden figurar como «Sin
@@ -486,7 +491,10 @@ export function ClientsPage() {
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
+                <ResponsiveDialogContent
+                    size="form"
+                    className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0"
+                >
                     <ClientForm
                         client={editingClient ?? undefined}
                         onDone={() => setShowForm(false)}
@@ -523,39 +531,51 @@ export function ClientsPage() {
                     pagination={pagination}
                     onPaginationChange={setPagination}
                     defaultPageSize={CLIENTS_PAGE_SIZE}
+                    emptyTitle={
+                        search || hasActiveFilters ? 'Sin coincidencias' : 'Todavía no hay clientes'
+                    }
                     emptyMessage={
                         search || hasActiveFilters
                             ? 'Ningún cliente coincide con los filtros aplicados. Ajusta el filtro para ver resultados.'
-                            : 'Todavía no hay clientes.'
+                            : 'Crea tu primer cliente para empezar a gestionar solicitudes.'
+                    }
+                    emptyAction={
+                        !search &&
+                        !hasActiveFilters &&
+                        can('client', 'create') ? (
+                            <Button disabled={!isOnline} onClick={startCreate}>
+                                <Plus />
+                                Crear cliente
+                            </Button>
+                        ) : undefined
                     }
                 />
             )}
 
-            <Dialog open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
-                <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden overflow-y-hidden p-0 sm:max-w-[90vw]">
+            <ResponsiveDialog open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
+                <ResponsiveDialogContent size="detail" fixedChrome>
                     {tariffsTarget && <ClientTariffsForm client={tariffsTarget} />}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {clientExtensions.dialogs}
 
-            <Dialog open={!!fleetTarget} onOpenChange={(open) => !open && setFleetTarget(null)}>
-                <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+            <ResponsiveDialog open={!!fleetTarget} onOpenChange={(open) => !open && setFleetTarget(null)}>
+                <ResponsiveDialogContent size="detail" fixedChrome>
                     {fleetTarget && <ClientFleetDialogContent client={fleetTarget} canEdit={can('client', 'update')} />}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-
-            <Dialog open={!!overdueCarteraTarget} onOpenChange={(open) => !open && setOverdueCarteraTarget(null)}>
-                <DialogContent className="sm:max-w-lg">
+            <ResponsiveDialog open={!!overdueCarteraTarget} onOpenChange={(open) => !open && setOverdueCarteraTarget(null)}>
+                <ResponsiveDialogContent size="form">
                     {overdueCarteraTarget && (
                         <ClientOverdueCarteraActionsForm
                             client={overdueCarteraTarget}
                             onDone={() => setOverdueCarteraTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <AlertDialog open={!!inviteTarget} onOpenChange={(open) => !open && setInviteTarget(null)}>
                 <AlertDialogContent>
@@ -566,7 +586,6 @@ export function ClientsPage() {
                             contraseña y entrar al portal de clientes.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <PasswordRequirements />
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
                         <AlertDialogAction

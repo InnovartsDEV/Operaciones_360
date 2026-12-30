@@ -6,16 +6,13 @@ import {
 } from '@repo/shared';
 import { Badge } from './ui/badge';
 import { cn } from '@/lib/utils';
+import { TONE_BADGE_CLASS } from '@/lib/tone-colors';
 
 const STATUS_CLASS: Record<DeliveryProposalStatus, string> = {
-    PENDIENTE:
-        'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300',
-    APROBADA:
-        'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-300',
-    RECHAZADA:
-        'border-red-500/30 bg-red-500/12 text-red-700 dark:border-red-400/35 dark:bg-red-400/15 dark:text-red-300',
-    CANCELADA:
-        'border-zinc-400/30 bg-zinc-500/10 text-zinc-600 dark:border-zinc-500/35 dark:bg-zinc-400/10 dark:text-zinc-400',
+    PENDIENTE: TONE_BADGE_CLASS.amber,
+    APROBADA: TONE_BADGE_CLASS.emerald,
+    RECHAZADA: TONE_BADGE_CLASS.red,
+    CANCELADA: TONE_BADGE_CLASS.zinc,
 };
 
 export function DeliveryProposalStatusBadge({

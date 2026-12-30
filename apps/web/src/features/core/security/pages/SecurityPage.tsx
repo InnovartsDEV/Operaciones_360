@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { formatDateTime } from '@/lib/date-time';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -484,7 +485,7 @@ function TwoFactorCard() {
                 </CardTitle>
                 <CardDescription>Protege tu cuenta con un segundo factor de autenticación.</CardDescription>
                 <CardAction>
-                    <Badge variant={twoFactorEnabled ? 'default' : 'outline'}>
+                    <Badge variant="outline" className={statusBadgeClass(twoFactorEnabled)}>
                         {twoFactorEnabled ? (
                             <>
                                 <ShieldCheck /> Activada

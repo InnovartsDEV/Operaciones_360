@@ -1,26 +1,31 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, FixedRoute } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { AppLayout } from '../../../../components/AppLayout';
-import { disposalSitesQueryKey } from '../components/DisposalSiteForm';
+import {
+    disposalSitesQueryKey,
+    formatDays,
+    parseSchedule,
+} from '../components/DisposalSiteForm';
 import { schedulingKeys } from '../../scheduling';
 import { StatStrip } from '../../../../components/StatStrip';
+import { DataTable } from '../../../../components/data-table';
+import { TruncatedText } from '../../../../components/truncated-text';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
-import { Table, TableHeader, TableRow, TableHead, TableCell } from '../../../../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
-import { MotionTableBody, MotionTableRow } from '../../../../components/motion-table';
-import { DesktopOnly, RecordCard, RecordCardList } from '../../../../components/record-card';
-import { rowFade, rowStagger } from '../../../../lib/motion';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../../../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { RowActions } from '../../../../components/row-actions';
@@ -99,7 +104,7 @@ export function DisposalSitesPage() {
 
     const renderSiteStatus = (site: DisposalSite) =>
         can('disposalSite', 'toggleActive') ? (
-            <Badge variant={site.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(site.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -109,8 +114,37 @@ export function DisposalSitesPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={site.active ? 'default' : 'outline'}>{site.active ? 'Activo' : 'Inactivo'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(site.active)}>{site.active ? 'Activo' : 'Inactivo'}</Badge>
         );
+
+    const renderSchedule = (schedule: string | null) => {
+        const trimmed = schedule?.trim();
+        if (!trimmed) {
+            return <span className="text-muted-foreground">Sin horario</span>;
+        }
+        const ranges = parseSchedule(trimmed);
+        if (ranges.length === 0) {
+            return (
+                <TruncatedText value={trimmed} width="max-w-64" className="text-muted-foreground" />
+            );
+        }
+        return (
+            <div className="flex max-w-80 flex-wrap gap-1.5">
+                {ranges.map((range) => (
+                    <span
+                        key={range.id}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-muted px-2.5 py-1 text-xs text-foreground"
+                    >
+                        <Clock className="size-3 shrink-0 text-primary" aria-hidden="true" />
+                        <span className="font-medium">{formatDays(range.days)}</span>
+                        <span className="tabular-nums text-muted-foreground">
+                            {range.from}–{range.to}
+                        </span>
+                    </span>
+                ))}
+            </div>
+        );
+    };
 
     const renderSiteActions = (site: DisposalSite) => (
         <RowActions
@@ -144,6 +178,82 @@ export function DisposalSitesPage() {
                     : []),
             ])}
         />
+    );
+
+    const columns = useMemo<ColumnDef<DisposalSite>[]>(
+        () => [
+            {
+                id: 'actions',
+                header: 'Acciones',
+                enableSorting: false,
+                cell: ({ row }) => renderSiteActions(row.original),
+            },
+            {
+                accessorKey: 'code',
+                header: 'Código',
+                cell: ({ row }) => (
+                    <span className="font-mono text-xs text-muted-foreground">{row.original.code}</span>
+                ),
+            },
+            {
+                accessorKey: 'name',
+                header: 'Nombre',
+                meta: { mobile: 'title' },
+                cell: ({ row }) => (
+                    <TruncatedText
+                        value={row.original.name}
+                        width="max-w-64"
+                        className="font-medium"
+                    />
+                ),
+            },
+            {
+                id: 'address',
+                accessorFn: (row) => row.address ?? '',
+                header: 'Dirección',
+                cell: ({ row }) => (
+                    <TruncatedText
+                        value={row.original.address || '—'}
+                        width="max-w-64"
+                        className="text-muted-foreground"
+                    />
+                ),
+            },
+            {
+                id: 'schedule',
+                accessorFn: (row) => row.schedule ?? '',
+                header: 'Horario',
+                cell: ({ row }) => renderSchedule(row.original.schedule),
+            },
+            {
+                accessorKey: 'capacity',
+                header: 'Capacidad',
+                cell: ({ row }) =>
+                    row.original.capacity == null ? (
+                        <span className="text-muted-foreground">Sin límite</span>
+                    ) : (
+                        <span className="tabular-nums text-foreground">{row.original.capacity}</span>
+                    ),
+            },
+            {
+                id: 'unload',
+                accessorFn: (row) => (row.requiresUnloadConfirmation ? 'Exige confirmar' : 'Sin confirmación'),
+                header: 'Descarga',
+                cell: ({ row }) => (
+                    <span className="whitespace-nowrap text-muted-foreground">
+                        {row.original.requiresUnloadConfirmation ? 'Exige confirmar' : 'Sin confirmación'}
+                    </span>
+                ),
+            },
+            {
+                id: 'active',
+                accessorFn: (row) => (row.active ? 'Activo' : 'Inactivo'),
+                header: 'Estado',
+                cell: ({ row }) => renderSiteStatus(row.original),
+            },
+        ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [can, siteExtensions, navigate, toggleActive.isPending, terms.siteActions],
     );
 
     return (
@@ -189,61 +299,22 @@ export function DisposalSitesPage() {
             )}
 
             {!isPending && (!sites || sites.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay {terms.wasteEnabled ? 'sitios' : 'lugares'}.</p>
+                <EmptyState
+                    title={`Todavía no hay ${terms.wasteEnabled ? 'sitios' : 'lugares'}`}
+                    description="Crea el primero para empezar a programar servicios."
+                />
             )}
 
             {!!sites?.length && (
                 <>
                 <TabsContent value="table">
-                <RecordCardList>
-                    {sites.map((site) => (
-                        <RecordCard
-                            key={site.id}
-                            title={site.name}
-                            subtitle={<span className="font-mono text-xs">{site.code}</span>}
-                            badge={renderSiteStatus(site)}
-                            fields={[
-                                { label: 'Dirección', value: site.address ?? '—' },
-                                { label: 'Horario', value: site.schedule ?? '—' },
-                                { label: 'Capacidad', value: site.capacity ?? '—' },
-                                { label: 'Descarga', value: unloadLabel(site) },
-                            ]}
-                            actions={renderSiteActions(site)}
-                        />
-                    ))}
-                </RecordCardList>
-                <DesktopOnly className="rounded-lg border border-border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Acciones</TableHead>
-                                <TableHead>Código</TableHead>
-                                <TableHead>Nombre</TableHead>
-                                <TableHead>Dirección</TableHead>
-                                <TableHead>Horario</TableHead>
-                                <TableHead>Capacidad</TableHead>
-                                <TableHead>Descarga</TableHead>
-                                <TableHead>Estado</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {sites.map((site) => (
-                                <MotionTableRow variants={rowFade} key={site.id}>
-                                    <TableCell>{renderSiteActions(site)}</TableCell>
-                                    <TableCell className="font-mono text-xs">{site.code}</TableCell>
-                                    <TableCell>{site.name}</TableCell>
-                                    <TableCell className="text-muted-foreground">{site.address ?? '—'}</TableCell>
-                                    <TableCell className="text-muted-foreground">{site.schedule ?? '—'}</TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {site.capacity ?? '—'}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">{unloadLabel(site)}</TableCell>
-                                    <TableCell>{renderSiteStatus(site)}</TableCell>
-                                </MotionTableRow>
-                            ))}
-                        </MotionTableBody>
-                    </Table>
-                </DesktopOnly>
+                    <DataTable
+                        columns={columns}
+                        data={sites}
+                        enableColumnFilters
+                        emptyTitle={`Todavía no hay ${terms.wasteEnabled ? 'sitios' : 'lugares'}`}
+                        emptyMessage="Crea el primero para empezar a programar servicios."
+                    />
                 </TabsContent>
 
                 <TabsContent value="cards" className="flex flex-wrap gap-3">
@@ -259,12 +330,13 @@ export function DisposalSitesPage() {
                                                 <CardDescription className="truncate">{site.address}</CardDescription>
                                             )}
                                         </div>
-                                        <Badge variant={site.active ? 'default' : 'outline'} className="shrink-0">
+                                        <Badge variant="outline" className={statusBadgeClass(site.active) + ' shrink-0'}>
                                             {site.active ? 'Activo' : 'Inactivo'}
                                         </Badge>
                                     </div>
                                 </CardHeader>
                                 <CardContent className="flex flex-col gap-2">
+                                    {site.schedule?.trim() && renderSchedule(site.schedule)}
                                     <div className="flex flex-wrap gap-1.5">
                                         <Badge variant="outline">
                                             {siteRoutes.length} {siteRoutes.length === 1 ? 'ruta' : 'rutas'}

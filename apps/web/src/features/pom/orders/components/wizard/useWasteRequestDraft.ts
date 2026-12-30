@@ -11,6 +11,7 @@ export function useWasteRequestDraft(
         documentKind: string,
         file: File,
     ) => Promise<WasteRequestDocument>,
+    onDeleteDraftDocument: (draftId: string, documentId: string) => Promise<void>,
 ) {
     const [uploadsByDraft, setUploadsByDraft] = useState<
         Record<string, Record<string, WasteRequestDocument>>
@@ -42,6 +43,21 @@ export function useWasteRequestDraft(
         [draft, onUploadDraftDocument],
     );
 
+    const remove = useCallback(
+        async (documentKind: string) => {
+            if (!draft) throw new Error('Borrador no listo.');
+            const current = uploadsByDraft[draft.id]?.[documentKind];
+            if (!current) return;
+            await onDeleteDraftDocument(draft.id, current.id);
+            setUploadsByDraft((prev) => {
+                const next = { ...(prev[draft.id] ?? {}) };
+                delete next[documentKind];
+                return { ...prev, [draft.id]: next };
+            });
+        },
+        [draft, uploadsByDraft, onDeleteDraftDocument],
+    );
+
     return {
         draft,
         uploaded,
@@ -51,5 +67,6 @@ export function useWasteRequestDraft(
                 ? ((query.error as Error).message ?? 'No se pudo crear el borrador.')
                 : null,
         upload,
+        remove,
     };
 }

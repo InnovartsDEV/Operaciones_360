@@ -1,6 +1,6 @@
 import { useNavigate, getRouteApi } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Pencil, ShieldAlert } from 'lucide-react';
+import { AlertCircle, ShieldAlert } from 'lucide-react';
 import type { WasteRequest } from '@repo/shared';
 import { ApiError, apiClient } from '../../../../lib/api-client';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
@@ -43,21 +43,15 @@ export function EditWasteRequestPage() {
                 { label: 'Editar solicitud' },
             ]}
         >
-            <div className="mx-auto w-full max-w-6xl">
-                <header className="flex flex-col gap-2">
-                    <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Pencil className="size-6" />
-                    </div>
-                    <h1 className="text-2xl font-semibold text-foreground">
-                        {terms.editRequest}
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
-                        {terms.editRequestHint} Los datos del cliente y el estado no se modifican
-                        desde aquí.
-                    </p>
-                </header>
+            <header className="flex flex-col gap-1">
+                <h1 className="text-2xl font-semibold text-foreground">{terms.editRequest}</h1>
+                <p className="text-sm text-muted-foreground">
+                    {terms.editRequestHint} Los datos del cliente y el estado no se modifican desde
+                    aquí.
+                </p>
+            </header>
 
-                <div className="mt-6">
+            <div>
                     {isError ? (
                         <Alert variant="destructive">
                             <AlertCircle />
@@ -85,7 +79,6 @@ export function EditWasteRequestPage() {
                         />
                     )}
                 </div>
-            </div>
         </AppLayout>
     );
 }

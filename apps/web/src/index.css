@@ -15,6 +15,7 @@
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-hover: var(--sidebar-hover);
     --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
@@ -82,15 +83,16 @@
     --chart-4: oklch(0.442 0.017 285.786);
     --chart-5: oklch(0.274 0.006 286.033);
     --radius: 0.625rem;
-    --sidebar: color-mix(in oklab, var(--primary) 15%, oklch(0.985 0 0));
+    --sidebar: oklch(0.967 0.001 286.375);
     --sidebar-foreground: oklch(0.21 0.006 285.885);
     --sidebar-primary: oklch(0.379 0.115 145.14);
     --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: var(--primary);
-    --sidebar-accent-foreground: var(--primary-foreground);
-    --sidebar-border: color-mix(in oklab, var(--primary) 25%, oklch(0.92 0.004 286.32));
-    --topbar: color-mix(in oklab, var(--primary) 10%, oklch(0.995 0 0));
-    --topbar-border: color-mix(in oklab, var(--primary) 25%, oklch(0.92 0.004 286.32));
+    --sidebar-accent: oklch(0.92 0.004 286.32);
+    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+    --sidebar-hover: color-mix(in oklch, var(--primary) 16%, var(--sidebar));
+    --sidebar-border: oklch(0.92 0.004 286.32);
+    --topbar: oklch(0.995 0 0);
+    --topbar-border: oklch(0.92 0.004 286.32);
     --sidebar-ring: oklch(0.379 0.115 145.14);
     --table-header-bg: var(--background);
 }
@@ -121,15 +123,16 @@
     --chart-3: oklch(0.705 0.015 286.067);
     --chart-4: oklch(0.552 0.016 285.938);
     --chart-5: oklch(0.442 0.017 285.786);
-    --sidebar: color-mix(in oklab, var(--primary) 15%, oklch(0.21 0.006 285.885));
+    --sidebar: oklch(0.21 0.006 285.885);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.66 0.199 145.833);
     --sidebar-primary-foreground: oklch(0.141 0.005 285.823);
-    --sidebar-accent: var(--primary);
-    --sidebar-accent-foreground: var(--primary-foreground);
-    --sidebar-border: color-mix(in oklab, var(--primary) 20%, oklch(0.274 0.006 286.033));
-    --topbar: color-mix(in oklab, var(--primary) 10%, oklch(0.141 0.005 285.823));
-    --topbar-border: color-mix(in oklab, var(--primary) 25%, oklch(0.274 0.006 286.033));
+    --sidebar-accent: oklch(0.274 0.006 286.033);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-hover: color-mix(in oklch, var(--primary) 22%, var(--sidebar));
+    --sidebar-border: oklch(0.274 0.006 286.033);
+    --topbar: oklch(0.18 0.005 285.9);
+    --topbar-border: oklch(0.274 0.006 286.033);
     --sidebar-ring: oklch(0.66 0.199 145.833);
 }
 

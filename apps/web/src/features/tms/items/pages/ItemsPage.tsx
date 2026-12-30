@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WasteType } from '@repo/shared';
@@ -11,7 +13,16 @@ import { useParametersForType, WASTE_REQUEST_CATALOG_CODES, wasteRequestCatalogs
 import { AppLayout } from '../../../../components/AppLayout';
 import { WasteTypeForm } from '../components/WasteTypeForm';
 import { PageSizeSelect } from '../../../../components/page-size-select';
+import { SearchInput } from '../../../../components/search-input';
 import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '../../../../components/ui/select';
 import { useDebouncedValue } from '../../../../hooks/use-debounced-value';
 import { DEFAULT_PAGE_SIZE } from '../../../../lib/page-size';
 import { WasteClassificationBadges } from '../../../../components/waste/waste-classification-badges';
@@ -36,13 +47,30 @@ export function ItemsPage() {
     const isOnline = useOnlineStatus();
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search);
+    const [respelCode, setRespelCode] = useState('');
+    const debouncedRespelCode = useDebouncedValue(respelCode);
+    const [classification, setClassification] = useState<'ALL' | 'RESPEL' | 'ORDINARIO' | 'UNCLASSIFIED'>(
+        'ALL',
+    );
     const [offset, setOffset] = useState(0);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const {
         data: wasteTypesPage,
         isPending,
         error,
-    } = useQuery(wasteTypesPageQuery({ search: debouncedSearch, offset, pageSize }));
+    } = useQuery(
+        wasteTypesPageQuery({
+            search: debouncedSearch,
+            respelCode: debouncedRespelCode,
+            classification: classification === 'ALL' ? undefined : classification,
+            offset,
+            pageSize,
+        }),
+    );
+    const hasFilters =
+        debouncedSearch.trim() !== '' ||
+        debouncedRespelCode.trim() !== '' ||
+        classification !== 'ALL';
     const wasteTypes = wasteTypesPage?.items;
     const total = wasteTypesPage?.total ?? 0;
     const from = total === 0 ? 0 : offset + 1;
@@ -107,7 +135,7 @@ export function ItemsPage() {
 
     const renderStatus = (wasteType: WasteType) =>
         can('wasteType', 'toggleActive') ? (
-            <Badge variant={wasteType.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(wasteType.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -117,7 +145,7 @@ export function ItemsPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={wasteType.active ? 'default' : 'outline'}>{wasteType.active ? 'Activo' : 'Inactivo'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(wasteType.active)}>{wasteType.active ? 'Activo' : 'Inactivo'}</Badge>
         );
 
     const renderActions = (wasteType: WasteType) => (
@@ -157,17 +185,59 @@ export function ItemsPage() {
                 )}
             </div>
 
-            <div className="grid max-w-xs gap-2">
-                <Input
-                    id="filter-search-items"
-                    value={search}
-                    onChange={(e) => {
-                        setSearch(e.target.value);
-                        setOffset(0);
-                    }}
-                    placeholder="Buscar por nombre o código"
-                    aria-label={`Buscar ${terms.items}`}
-                />
+            <div className="@container w-full">
+                <div className="grid gap-3 @md:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_14rem_13rem]">
+                    <div className="grid min-w-0 gap-2 @md:col-span-2 @4xl:col-span-1">
+                        <Label htmlFor="filter-search-items">Buscar</Label>
+                        <SearchInput
+                            className="max-w-none min-w-0"
+                            id="filter-search-items"
+                            value={search}
+                            onValueChange={(value) => {
+                                setSearch(value);
+                                setOffset(0);
+                            }}
+                            placeholder={`Buscar por nombre o código`}
+                            aria-label={`Buscar ${terms.items}`}
+                        />
+                    </div>
+                    {terms.wasteEnabled && (
+                        <>
+                            <div className="grid min-w-0 gap-2">
+                                <Label htmlFor="filter-respel-items">Código RESPEL</Label>
+                                <Input
+                                    id="filter-respel-items"
+                                    value={respelCode}
+                                    onChange={(event) => {
+                                        setRespelCode(event.target.value);
+                                        setOffset(0);
+                                    }}
+                                    placeholder="Ej. A1060"
+                                />
+                            </div>
+                            <div className="grid min-w-0 gap-2">
+                                <Label htmlFor="filter-classification-items">Clasificación</Label>
+                                <Select
+                                    value={classification}
+                                    onValueChange={(value) => {
+                                        setClassification(value as typeof classification);
+                                        setOffset(0);
+                                    }}
+                                >
+                                    <SelectTrigger id="filter-classification-items" className="w-full">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">Todas</SelectItem>
+                                        <SelectItem value="RESPEL">Peligroso</SelectItem>
+                                        <SelectItem value="ORDINARIO">Ordinario</SelectItem>
+                                        <SelectItem value="UNCLASSIFIED">Sin clasificar</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </>
+                    )}
+                </div>
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
@@ -196,11 +266,14 @@ export function ItemsPage() {
             )}
 
             {!isPending && (!wasteTypes || wasteTypes.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    {debouncedSearch.trim()
-                        ? `No hay ${terms.items} que coincidan con la búsqueda.`
-                        : `Todavía no hay ${terms.items}.`}
-                </p>
+                <EmptyState
+                    title={hasFilters ? 'Sin coincidencias' : `Todavía no hay ${terms.items}`}
+                    description={
+                        hasFilters
+                            ? `No hay ${terms.items} que coincidan con los filtros aplicados.`
+                            : `Crea el primer ${terms.item} para empezar.`
+                    }
+                />
             )}
 
             {!!wasteTypes?.length && (

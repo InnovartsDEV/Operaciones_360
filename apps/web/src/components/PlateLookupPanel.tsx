@@ -13,7 +13,7 @@ import {
     type PlatePendingService,
     type PlateUpcomingService,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, PackageCheck, Search } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, PackageCheck, Search, Truck } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
 import { formatDateOnly } from '../lib/date-only';
 import { formatWeighingTime, formatWeightKg, tripUsesTare, weighingKeys } from '../lib/weighing';
@@ -607,31 +607,44 @@ export function PlateLookupPanel({
 
     return (
         <>
-            <form
-                onSubmit={handleSubmit}
-                className="flex flex-wrap items-end gap-2"
-                role="search"
-                aria-label="Consultar placa"
-            >
-                <div className="flex flex-col gap-1.5 sm:w-64">
-                    <Label htmlFor="plate-lookup-input">Consultar placa</Label>
-                    <Input
-                        id="plate-lookup-input"
-                        autoComplete="off"
-                        spellCheck={false}
-                        maxLength={20}
-                        placeholder="ABC123"
-                        className="font-mono uppercase"
-                        value={input}
-                        onChange={(event) => setInput(event.target.value.toUpperCase())}
-                    />
+            <section className="flex flex-col gap-3">
+                <div className="flex items-start gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <Truck className="size-5" aria-hidden="true" />
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                        <h2 className="text-lg font-semibold text-foreground">Registrar pesaje</h2>
+                        <p className="text-sm text-muted-foreground">
+                            Consulta el vehículo por placa para registrar entrada, salida o confirmar la descarga.
+                        </p>
+                    </div>
                 </div>
-                <OnlineButton type="submit" disabled={!isOnline || input.trim().length === 0}>
-                    <Search />
-                    Consultar
-                </OnlineButton>
+                <form
+                    onSubmit={handleSubmit}
+                    className="flex flex-wrap items-end gap-2"
+                    role="search"
+                    aria-label="Consultar placa"
+                >
+                    <div className="flex w-full flex-col gap-1.5 sm:w-64">
+                        <Label htmlFor="plate-lookup-input">Placa del vehículo</Label>
+                        <Input
+                            id="plate-lookup-input"
+                            autoComplete="off"
+                            spellCheck={false}
+                            maxLength={20}
+                            placeholder="ABC123"
+                            className="h-9 font-mono uppercase"
+                            value={input}
+                            onChange={(event) => setInput(event.target.value.toUpperCase())}
+                        />
+                    </div>
+                    <OnlineButton type="submit" disabled={!isOnline || input.trim().length === 0}>
+                        <Search />
+                        Consultar placa
+                    </OnlineButton>
+                </form>
                 {!isOnline && <p className="text-sm text-muted-foreground">La consulta requiere conexión.</p>}
-            </form>
+            </section>
 
             <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
                 <ResponsiveDialogContent size="wide" fixedChrome>

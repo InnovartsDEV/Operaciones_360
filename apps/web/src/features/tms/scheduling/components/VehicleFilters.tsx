@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
     ALL_VEHICLE_TYPES,
     DEFAULT_VEHICLE_FILTERS,
@@ -7,7 +7,7 @@ import {
     type VehicleStatusFilter,
 } from '../../fleet/lib/vehicle-filters';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { VehicleSortSelect } from './VehicleSortSelect';
@@ -39,23 +39,16 @@ export function VehicleFilters({
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
                 <div className="flex flex-col gap-1.5 sm:w-72">
                     <Label htmlFor="vehicle-search">Buscar por placa</Label>
-                    <div className="relative">
-                        <Search
-                            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            id="vehicle-search"
-                            type="search"
-                            placeholder="Escribe la placa…"
-                            autoComplete="off"
-                            spellCheck={false}
-                            maxLength={20}
-                            className="pl-9"
-                            value={filters.search}
-                            onChange={(event) => onChange({ ...filters, search: event.target.value })}
-                        />
-                    </div>
+                    <SearchInput
+                        id="vehicle-search"
+                        placeholder="Escribe la placa…"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={20}
+                        value={filters.search}
+                        onValueChange={(value) => onChange({ ...filters, search: value })}
+                        aria-label="Buscar por placa"
+                    />
                 </div>
 
                 <div className="flex flex-col gap-1.5 sm:w-44">

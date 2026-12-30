@@ -10,9 +10,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 
 function parseDateValue(value: string | null | undefined): Date | undefined {
     if (!value) return undefined;
-    const [y, m, d] = value.split('-').map(Number);
-    if (!y || !m || !d) return undefined;
-    return new Date(y, m - 1, d);
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+    if (match) {
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const date = new Date(year, month - 1, day);
+        return Number.isNaN(date.getTime()) ? undefined : date;
+    }
+    const fallback = new Date(value);
+    return Number.isNaN(fallback.getTime()) ? undefined : fallback;
 }
 
 function toDateValue(date: Date | undefined): string | null {
@@ -47,6 +54,8 @@ function DatePicker({
     'aria-invalid'?: boolean;
 }) {
     const [open, setOpen] = React.useState(false);
+    const parsedValue = parseDateValue(value);
+    const parsedMinDate = parseDateValue(minDate);
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -61,19 +70,19 @@ function DatePicker({
                     className={cn(
                         'w-full justify-start gap-2 px-3 text-left font-normal',
                         size === 'lg' && 'h-11 px-4 text-base',
-                        !value && 'text-muted-foreground',
+                        !parsedValue && 'text-muted-foreground',
                         className,
                     )}
                 >
                     <CalendarIcon className={cn('shrink-0', size === 'lg' ? 'size-5' : 'size-4')} />
-                    {value ? format(parseDateValue(value)!, 'PPP', { locale: es }) : placeholder}
+                    {parsedValue ? format(parsedValue, 'PPP', { locale: es }) : placeholder}
                 </Button>
             </PopoverTrigger>
             <PopoverContent className="w-fit p-0" align="start">
                 <Calendar
                     mode="single"
-                    selected={parseDateValue(value)}
-                    disabled={minDate ? { before: parseDateValue(minDate)! } : undefined}
+                    selected={parsedValue}
+                    disabled={parsedMinDate ? { before: parsedMinDate } : undefined}
                     onSelect={(date) => {
                         onChange(toDateValue(date));
                         setOpen(false);

@@ -82,15 +82,42 @@ export const Stepper = memo(function Stepper({ steps }: { steps: StepperStep[] }
                 })}
             </ol>
 
-            <div className="flex items-center gap-2 sm:hidden">
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+            <div className="flex items-center gap-1.5 sm:hidden">
+                {steps.map((step, index) => {
+                    const clickable = !!step.onClick && step.state !== 'disabled';
+                    const filled = step.state === 'completed' || step.state === 'active';
+                    return (
+                        <button
+                            key={step.label}
+                            type="button"
+                            disabled={!clickable}
+                            onClick={step.onClick}
+                            aria-label={`Paso ${index + 1}: ${step.label}`}
+                            aria-current={step.state === 'active' ? 'step' : undefined}
+                            className={cn(
+                                'flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-medium transition-colors',
+                                filled
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-border bg-background text-muted-foreground',
+                                clickable ? 'cursor-pointer hover:opacity-90' : 'cursor-default',
+                            )}
+                        >
+                            {step.state === 'completed' ? (
+                                <Check className="size-4" aria-hidden="true" />
+                            ) : (
+                                index + 1
+                            )}
+                        </button>
+                    );
+                })}
+                <span className="ml-1 min-w-0 truncate text-xs text-muted-foreground">
                     Paso {activeIndex + 1} de {total}
+                    {activeIndex >= 0 && (
+                        <span className="block truncate text-sm font-medium text-foreground">
+                            {steps[activeIndex]?.label}
+                        </span>
+                    )}
                 </span>
-                {activeIndex >= 0 && (
-                    <span className="text-sm font-medium text-foreground">
-                        {steps[activeIndex]?.label}
-                    </span>
-                )}
             </div>
         </div>
     );

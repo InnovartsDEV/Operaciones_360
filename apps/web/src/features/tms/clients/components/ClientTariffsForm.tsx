@@ -14,7 +14,7 @@ import { formatDateOnly } from '../../../../lib/date-only';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import {
     TARIFF_STATUS_LABEL,
-    TARIFF_STATUS_VARIANT,
+    TARIFF_STATUS_CLASS,
     clienteTarifasResiduoQueryKey,
     clienteTarifasVehiculoQueryKey,
     tariffCurrency,
@@ -278,7 +278,7 @@ function AssignmentsSection({ client, config }: { client: Client; config: Sectio
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-medium">{row.name}</span>
-                                    <Badge variant={TARIFF_STATUS_VARIANT[row.status]}>
+                                    <Badge variant="outline" className={TARIFF_STATUS_CLASS[row.status]}>
                                         {TARIFF_STATUS_LABEL[row.status]}
                                     </Badge>
                                 </div>

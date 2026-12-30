@@ -36,6 +36,7 @@ export type WizardTransport = {
         documentKind: string,
         file: File,
     ) => Promise<WasteRequestDocument>;
+    onDeleteDraftDocument: (draftId: string, documentId: string) => Promise<void>;
     onSubmit: (
         dto: CreateWasteRequest,
         opts: { draftId?: string },

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { addDays, format, isSameDay, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarIcon, X } from 'lucide-react';
+import { ArrowRight, CalendarIcon, X } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 
 import { cn } from '@/lib/utils';
@@ -103,6 +103,16 @@ function DateRangePicker({
     }, [value.from, value.to]);
 
     const label = formatDateRangeLabel(value);
+    const fromDate = parseDateValue(value.from);
+    const toDate = parseDateValue(value.to);
+    const compactLabel =
+        fromDate && toDate && !isSameDay(fromDate, toDate)
+            ? `${format(fromDate, 'd MMM yyyy', { locale: es })} → ${format(toDate, 'd MMM yyyy', { locale: es })}`
+            : fromDate
+              ? format(fromDate, 'd MMM yyyy', { locale: es })
+              : '';
+    const fromLabel = fromDate ? format(fromDate, 'd MMM yyyy', { locale: es }) : '—';
+    const toLabel = toDate ? format(toDate, 'd MMM yyyy', { locale: es }) : '—';
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -114,22 +124,35 @@ function DateRangePicker({
                     disabled={disabled}
                     aria-describedby={ariaDescribedBy}
                     aria-invalid={ariaInvalid}
+                    title={label || placeholder}
                     className={cn(
-                        'w-full justify-start gap-2 px-3 text-left font-normal',
+                        'w-full min-w-0 justify-start gap-2 px-3 text-left font-normal',
                         size === 'lg' && 'h-11 px-4 text-base',
                         !label && 'text-muted-foreground',
                         className,
                     )}
                 >
                     <CalendarIcon className={cn('shrink-0', size === 'lg' ? 'size-5' : 'size-4')} />
-                    <span className="truncate">{label || placeholder}</span>
+                    <span className="min-w-0 flex-1 truncate">{compactLabel || placeholder}</span>
                 </Button>
             </PopoverTrigger>
             <PopoverContent className="w-fit p-0" align="start">
+                <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md bg-muted/50 px-2.5 py-1.5">
+                        <span className="text-[11px] text-muted-foreground">Desde</span>
+                        <span className="truncate text-sm font-medium">{fromLabel}</span>
+                    </div>
+                    <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md bg-muted/50 px-2.5 py-1.5">
+                        <span className="text-[11px] text-muted-foreground">Hasta</span>
+                        <span className="truncate text-sm font-medium">{toLabel}</span>
+                    </div>
+                </div>
                 <Calendar
                     mode="range"
                     numberOfMonths={2}
                     required
+                    showOutsideDays={false}
                     selected={selected}
                     disabled={[
                         ...(minDate ? [{ before: parseDateValue(minDate)! }] : []),

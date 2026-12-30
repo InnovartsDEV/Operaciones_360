@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, type LucideIcon } from "lucide-react";
+import { ChevronDown, Search, type LucideIcon } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "./ui/collapsible";
 import {
   Command,
   CommandDialog,
@@ -54,7 +59,7 @@ function NavItem({
         </Link>
       </SidebarMenuButton>
       {!!link.badge && (
-        <SidebarMenuBadge className="rounded-full bg-primary px-1.5 text-primary-foreground">
+        <SidebarMenuBadge className="rounded-full bg-primary px-1.5 font-semibold text-primary-foreground">
           {link.badge}
         </SidebarMenuBadge>
       )}
@@ -101,7 +106,7 @@ export function SidebarSearch({
           <SidebarMenuButton
             tooltip="Buscar (Ctrl K)"
             onClick={() => setOpen(true)}
-            className="border border-sidebar-border bg-transparent text-muted-foreground shadow-none hover:bg-background/60 hover:text-sidebar-foreground"
+            className="border border-sidebar-border bg-transparent text-muted-foreground shadow-none hover:bg-sidebar-hover hover:text-sidebar-foreground"
           >
             <Search />
             <span>Buscar…</span>
@@ -151,6 +156,14 @@ export function SidebarNav({
   pinned: SidebarNavLink[];
   pathname: string;
 }) {
+  const { state } = useSidebar();
+  const visibleGroups = groups.filter((group) => group.items.length > 0);
+  const activeGroup = visibleGroups.find((group) =>
+    group.items.some((link) => isActivePath(pathname, link.to)),
+  )?.label;
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const forceOpen = state === "collapsed";
+
   return (
     <>
       {pinned.length > 0 && (
@@ -164,20 +177,37 @@ export function SidebarNav({
           </SidebarGroupContent>
         </SidebarGroup>
       )}
-      {groups
-        .filter((group) => group.items.length > 0)
-        .map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((link) => (
-                  <NavItem key={link.to} link={link} pathname={pathname} />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+      {visibleGroups.map((group) => {
+        const open = forceOpen || activeGroup === group.label || !collapsedGroups[group.label];
+        return (
+          <Collapsible
+            key={group.label}
+            open={open}
+            onOpenChange={(next) =>
+              setCollapsedGroups((prev) => ({ ...prev, [group.label]: !next }))
+            }
+            className="group/collapsible"
+          >
+            <SidebarGroup>
+              <SidebarGroupLabel asChild>
+                <CollapsibleTrigger className="w-full disabled:cursor-default">
+                  <span className="flex-1 text-left">{group.label}</span>
+                  <ChevronDown className="size-3.5 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                </CollapsibleTrigger>
+              </SidebarGroupLabel>
+              <CollapsibleContent>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((link) => (
+                      <NavItem key={link.to} link={link} pathname={pathname} />
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </CollapsibleContent>
+            </SidebarGroup>
+          </Collapsible>
+        );
+      })}
     </>
   );
 }

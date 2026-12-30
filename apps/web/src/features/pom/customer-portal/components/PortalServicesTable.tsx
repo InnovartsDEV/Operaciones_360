@@ -7,7 +7,7 @@ import {
     type DeliveryProposal,
     type ScheduledServiceStatus,
 } from '@repo/shared';
-import { Eye, FileText, Pencil, Search } from 'lucide-react';
+import { Eye, FileText, Pencil } from 'lucide-react';
 import { pendingReplacementServiceIds } from '../../orders/lib/delivery-proposal';
 import { ClientDeliveryReplacementForm } from './deliveries/ClientDeliveryReplacementForm';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
@@ -20,7 +20,7 @@ import {
 import { DataTable } from '../../../../components/data-table';
 import { RowActions } from '../../../../components/row-actions';
 import { Badge } from '../../../../components/ui/badge';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { WasteRequestOverdueBadge } from '../../orders/components/waste-request-status-badge';
 import { usePortalTerms } from '../lib/portal-terms';
@@ -259,16 +259,12 @@ export function PortalServicesTable({
             emptyMessage="Ningún servicio coincide con la búsqueda o el estado seleccionado."
             toolbar={
                 <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="relative w-full sm:max-w-sm">
-                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder={`Buscar por servicio, solicitud, ruta o ${terms.item}`}
-                            aria-label="Buscar servicios"
-                            className="pl-8"
-                        />
-                    </div>
+                    <SearchInput
+                        value={search}
+                        onValueChange={setSearch}
+                        placeholder={`Buscar por servicio, solicitud, ruta o ${terms.item}`}
+                        aria-label="Buscar servicios"
+                    />
                     <Select value={filter} onValueChange={(value) => setFilter(value as ServiceFilter)}>
                         <SelectTrigger className="w-full sm:w-56" aria-label="Filtrar por estado">
                             <SelectValue />

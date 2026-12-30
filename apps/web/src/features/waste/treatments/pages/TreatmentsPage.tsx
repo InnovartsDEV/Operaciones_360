@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -27,19 +29,27 @@ const MAX_VISIBLE_LINKS = 3;
 
 function WasteTypeLink({ link }: { link: TreatmentWithWasteTypes['wasteTypes'][number] }) {
     return (
-        <span className="flex max-w-full min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-            <Badge variant="secondary" className="max-w-full font-normal" title={link.wasteType.name}>
-                <span className="truncate">{link.wasteType.name}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+            <Badge
+                variant="outline"
+                className="min-w-0 max-w-44 bg-muted font-normal"
+                title={link.wasteType.name}
+            >
+                <span className="block truncate">{link.wasteType.name}</span>
             </Badge>
             <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
             {link.disposalSite ? (
-                <Badge variant="outline" className="max-w-full font-normal" title={link.disposalSite.name}>
-                    <span className="truncate">{link.disposalSite.name}</span>
+                <Badge
+                    variant="outline"
+                    className="min-w-0 max-w-40 font-normal"
+                    title={link.disposalSite.name}
+                >
+                    <span className="block truncate">{link.disposalSite.name}</span>
                 </Badge>
             ) : (
                 <Badge
                     variant="outline"
-                    className="border-amber-500/35 bg-amber-500/15 font-normal text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+                    className="shrink-0 border-amber-500/35 bg-amber-500/15 font-normal text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
                 >
                     Sin celda
                 </Badge>
@@ -55,7 +65,7 @@ function WasteTypeLinks({ links }: { links: TreatmentWithWasteTypes['wasteTypes'
     const visible = links.slice(0, MAX_VISIBLE_LINKS);
     const hidden = links.slice(MAX_VISIBLE_LINKS);
     return (
-        <div className="flex w-80 max-w-full min-w-0 flex-col items-start gap-1.5">
+        <div className="flex w-full min-w-0 max-w-[23rem] flex-col items-start gap-1.5">
             {visible.map((link) => (
                 <WasteTypeLink key={link.wasteTypeId} link={link} />
             ))}
@@ -136,7 +146,7 @@ export function TreatmentsPage() {
                 header: 'Código',
                 meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
-                    <span className="block max-w-40 truncate font-mono text-xs" title={row.original.code}>
+                    <span className="block max-w-32 truncate font-mono text-xs" title={row.original.code}>
                         {row.original.code}
                     </span>
                 ),
@@ -146,7 +156,7 @@ export function TreatmentsPage() {
                 header: 'Nombre',
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
-                    <span className="block max-w-55 truncate font-medium" title={row.original.name}>
+                    <span className="block max-w-48 truncate font-medium" title={row.original.name}>
                         {row.original.name}
                     </span>
                 ),
@@ -160,7 +170,7 @@ export function TreatmentsPage() {
                 accessorKey: 'description',
                 header: 'Descripción',
                 cell: ({ row }) => (
-                    <span className="block max-w-60 truncate text-muted-foreground" title={row.original.description ?? ''}>
+                    <span className="block max-w-48 truncate text-muted-foreground" title={row.original.description ?? ''}>
                         {row.original.description ?? '—'}
                     </span>
                 ),
@@ -171,7 +181,7 @@ export function TreatmentsPage() {
                 cell: ({ row }) => {
                     const treatment = row.original;
                     return can('treatment', 'toggleActive') ? (
-                        <Badge variant={treatment.active ? 'default' : 'outline'} asChild>
+                        <Badge variant="outline" className={statusBadgeClass(treatment.active)} asChild>
                             <button
                                 type="button"
                                 disabled={toggleActive.isPending}
@@ -183,7 +193,7 @@ export function TreatmentsPage() {
                             </button>
                         </Badge>
                     ) : (
-                        <Badge variant={treatment.active ? 'default' : 'outline'}>
+                        <Badge variant="outline" className={statusBadgeClass(treatment.active)}>
                             {treatment.active ? 'Activo' : 'Inactivo'}
                         </Badge>
                     );
@@ -234,15 +244,25 @@ export function TreatmentsPage() {
                 )}
             </div>
 
-            <div className="grid w-full gap-2 sm:max-w-xs">
-                <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
-                <WasteTypeSelect
-                    id="filter-waste-type"
-                    value={wasteTypeFilter}
-                    onChange={(id) => setWasteTypeFilter(id)}
-                    clearLabel="Todos los residuos"
-                    placeholder="Todos los residuos"
-                />
+            <div className="@container w-full">
+                <div className="grid gap-2 @sm:grid-cols-[minmax(0,18rem)_auto] @sm:items-end">
+                    <div className="grid min-w-0 gap-2">
+                        <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
+                        <WasteTypeSelect
+                            id="filter-waste-type"
+                            value={wasteTypeFilter}
+                            onChange={(id) => setWasteTypeFilter(id)}
+                            clearLabel="Todos los residuos"
+                            placeholder="Todos los residuos"
+                        />
+                    </div>
+                    {!isPending && !error && (
+                        <p className="text-xs text-muted-foreground @sm:pb-2">
+                            {treatments?.length ?? 0}{' '}
+                            {(treatments?.length ?? 0) === 1 ? 'tratamiento' : 'tratamientos'}
+                        </p>
+                    )}
+                </div>
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
@@ -274,9 +294,22 @@ export function TreatmentsPage() {
             )}
 
             {!isPending && (!treatments || treatments.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    {wasteTypeFilter ? 'No hay tratamientos para este tipo de residuo.' : 'Todavía no hay tratamientos.'}
-                </p>
+                <EmptyState
+                    title={wasteTypeFilter ? 'Sin coincidencias' : 'Todavía no hay tratamientos'}
+                    description={
+                        wasteTypeFilter
+                            ? 'No hay tratamientos para este tipo de residuo.'
+                            : 'Crea el primer tratamiento para asociarlo a residuos y celdas.'
+                    }
+                    action={
+                        !wasteTypeFilter && can('treatment', 'create') ? (
+                            <Button disabled={!isOnline} onClick={startCreate}>
+                                <Plus />
+                                Crear tratamiento
+                            </Button>
+                        ) : undefined
+                    }
+                />
             )}
 
             {!!treatments?.length && (

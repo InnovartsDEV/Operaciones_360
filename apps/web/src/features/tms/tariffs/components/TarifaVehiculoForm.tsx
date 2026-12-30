@@ -83,7 +83,7 @@ export function TarifaVehiculoForm({
 
     return (
         <>
-            <DialogHeader>
+            <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12">
                 <DialogTitle>{tarifa ? 'Editar tarifa de vehículo' : 'Crear tarifa de vehículo'}</DialogTitle>
                 <DialogDescription>
                     {tarifa
@@ -91,7 +91,10 @@ export function TarifaVehiculoForm({
                         : 'Define el valor por viaje para un tipo de vehículo.'}
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form
+                onSubmit={handleSubmit}
+                className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5"
+            >
                 {save.error && (
                     <Alert variant="destructive">
                         <AlertCircle />

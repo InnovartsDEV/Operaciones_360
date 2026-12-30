@@ -1,4 +1,5 @@
 import type { TariffStatus } from '@repo/shared';
+import { TONE_BADGE_CLASS } from './tone-colors';
 
 export const TARIFF_STATUS_LABEL: Record<TariffStatus, string> = {
     ACTIVA: 'Activa',
@@ -6,10 +7,10 @@ export const TARIFF_STATUS_LABEL: Record<TariffStatus, string> = {
     VENCIDA: 'Vencida',
 };
 
-export const TARIFF_STATUS_VARIANT: Record<TariffStatus, 'default' | 'outline' | 'destructive'> = {
-    ACTIVA: 'default',
-    INACTIVA: 'outline',
-    VENCIDA: 'destructive',
+export const TARIFF_STATUS_CLASS: Record<TariffStatus, string> = {
+    ACTIVA: TONE_BADGE_CLASS.emerald,
+    INACTIVA: TONE_BADGE_CLASS.zinc,
+    VENCIDA: TONE_BADGE_CLASS.red,
 };
 
 export const tariffCurrency = new Intl.NumberFormat('es-CO', {

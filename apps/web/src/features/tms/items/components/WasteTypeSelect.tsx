@@ -24,6 +24,7 @@ export function WasteTypeSelect({
     'aria-describedby': ariaDescribedBy,
     portalOrganizationId,
     showClassification = true,
+    fallbackLabel,
 }: {
     id?: string;
     value: string;
@@ -39,6 +40,7 @@ export function WasteTypeSelect({
     'aria-describedby'?: string;
     portalOrganizationId?: string;
     showClassification?: boolean;
+    fallbackLabel?: string | null;
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
@@ -48,7 +50,11 @@ export function WasteTypeSelect({
     const excluded = new Set(excludeIds ?? []);
     const options = results.items.filter((wasteType) => !excluded.has(wasteType.id));
     const showClear = !!clearLabel && !debouncedSearch.trim();
-    const label = value ? (selected.nameOf(value) ?? (selected.isPending ? 'Cargando…' : value)) : null;
+    const label = value
+        ? (selected.nameOf(value) ??
+          fallbackLabel ??
+          (selected.isPending ? 'Cargando…' : 'Tipo de residuo no disponible'))
+        : null;
 
     return (
         <Popover

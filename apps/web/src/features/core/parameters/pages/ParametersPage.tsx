@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
@@ -149,7 +151,7 @@ export function ParametersPage() {
 
     const renderParameterStatus = (parameter: Parameter) =>
         can('parameter', 'toggleActive') && !isMeasurementUnitFilter ? (
-            <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(parameter.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -164,7 +166,7 @@ export function ParametersPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={parameter.active ? 'default' : 'outline'}>
+            <Badge variant="outline" className={statusBadgeClass(parameter.active)}>
                 {parameter.active ? 'Activo' : 'Inactivo'}
             </Badge>
         );
@@ -307,7 +309,10 @@ export function ParametersPage() {
                     )}
 
                     {!isParametersPending && (!parameters || parameters.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay parámetros.</p>
+                        <EmptyState
+                            title="Todavía no hay parámetros"
+                            description="Crea el primer parámetro para configurar tu operación."
+                        />
                     )}
 
                     {!!parameters?.length && (
@@ -468,9 +473,10 @@ export function ParametersPage() {
                     )}
 
                     {!isTypesPending && (!types || types.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">
-                            Todavía no hay tipos de parámetro.
-                        </p>
+                        <EmptyState
+                            title="Todavía no hay tipos de parámetro"
+                            description="Crea un tipo para agrupar tus parámetros."
+                        />
                     )}
 
                     {!!types?.length && (

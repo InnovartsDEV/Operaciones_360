@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/empty-state';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { WasteRequest, WasteRequestDocument } from '@repo/shared';
@@ -72,9 +73,10 @@ export function PortalRequestDocumentsDialog({
                     )}
 
                     {!isPending && !error && !data?.length && (
-                        <p className="rounded-md border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
-                            Esta solicitud todavía no tiene documentos.
-                        </p>
+                        <EmptyState
+                            title="Sin documentos"
+                            description="Esta solicitud todavía no tiene documentos."
+                        />
                     )}
 
                     {!!data?.length && wasteRequest && (

@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { vehicleLabel } from '@repo/shared';
 import { vehicleNeedsTare, type Vehicle, type VehicleDocumentStatus } from '@repo/shared';
 import { AlertCircle, FileText, IdCard, Loader2 } from 'lucide-react';
@@ -54,7 +55,7 @@ export function VehicleDetailDialog({
                 <DialogHeader>
                     <DialogTitle className="flex flex-wrap items-center gap-2">
                         <span className="font-mono">{vehicleLabel(vehicle)}</span>
-                        <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
+                        <Badge variant="outline" className={statusBadgeClass(vehicle.isActive)}>
                             {vehicle.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
                         {weighingEnabled && !vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}

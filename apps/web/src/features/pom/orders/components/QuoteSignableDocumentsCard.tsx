@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -23,7 +24,7 @@ import { RowActions, type RowAction } from '../../../../components/row-actions';
 import { ResponsiveDialog, ResponsiveDialogContent } from '../../../../components/responsive-dialog';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Badge } from '../../../../components/ui/badge';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
@@ -125,7 +126,7 @@ export function QuoteSignableDocumentsCard({ headerActions }: { headerActions?: 
 
         const renderRequirement = (row: QuoteSignableDocumentRow) => (
             <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant={row.required ? 'default' : 'outline'}>
+                <Badge variant="outline" className={statusBadgeClass(row.required)}>
                     {row.required ? 'Obligatorio' : 'Opcional'}
                 </Badge>
                 {row.alsoAtIntake && (
@@ -135,7 +136,7 @@ export function QuoteSignableDocumentsCard({ headerActions }: { headerActions?: 
         );
 
         const renderStatus = (row: QuoteSignableDocumentRow) => (
-            <Badge variant={row.active ? 'default' : 'outline'}>
+            <Badge variant="outline" className={statusBadgeClass(row.active)}>
                 {row.active ? 'Activo' : 'Inactivo'}
             </Badge>
         );
@@ -235,11 +236,12 @@ export function QuoteSignableDocumentsCard({ headerActions }: { headerActions?: 
             </div>
 
             <div className="grid max-w-xs gap-2">
-                <Input
+                <SearchInput
                     id="filter-search-quote-documents"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onValueChange={setSearch}
                     placeholder="Buscar por nombre: Ej. Contrato de servicio"
+                    aria-label="Buscar documentos para firmar"
                 />
             </div>
 
@@ -268,10 +270,13 @@ export function QuoteSignableDocumentsCard({ headerActions }: { headerActions?: 
                     data={filteredRows}
                     enableColumnFilters={false}
                     getRowId={(row) => row.id}
+                    emptyTitle={
+                        search ? 'Sin coincidencias' : 'Todavía no hay documentos para firmar'
+                    }
                     emptyMessage={
                         search
                             ? 'Ningún documento coincide con la búsqueda. Ajusta la búsqueda para ver resultados.'
-                            : 'Todavía no hay documentos para firmar.'
+                            : 'Agrega un documento para que los clientes puedan firmarlo.'
                     }
                 />
             )}

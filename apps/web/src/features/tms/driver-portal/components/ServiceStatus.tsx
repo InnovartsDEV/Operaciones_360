@@ -9,38 +9,18 @@ import { Badge } from '../../../../components/ui/badge';
 import { cn } from '../../../../lib/utils';
 import { useDriverTerms, type DriverTerms } from '../lib/driver-terms';
 import { collectionPhotoUrl, formatTime } from '../lib/driver-portal';
+import { SOLID_BADGE_CLASS } from '@/lib/tone-colors';
 
 type Status = DriverServiceItem['status'];
 
 const STATUS_META: Record<Status, { icon: LucideIcon; className: string }> = {
-    PROGRAMADO: {
-        icon: Clock,
-        className: 'border-transparent bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-    },
-    CONFIRMADO: {
-        icon: UserCheck,
-        className: 'border-transparent bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-    },
-    EN_RUTA: {
-        icon: Truck,
-        className: 'border-transparent bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
-    },
-    RECOLECTANDO: {
-        icon: ClipboardCheck,
-        className: 'border-transparent bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
-    },
-    PENDIENTE_INGRESO: {
-        icon: Scale,
-        className: 'border-transparent bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
-    },
-    EJECUTADO: {
-        icon: CheckCircle2,
-        className: 'border-transparent bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
-    },
-    CANCELADO: {
-        icon: XCircle,
-        className: 'border-transparent bg-muted text-muted-foreground',
-    },
+    PROGRAMADO: { icon: Clock, className: SOLID_BADGE_CLASS.blue },
+    CONFIRMADO: { icon: UserCheck, className: SOLID_BADGE_CLASS.blue },
+    EN_RUTA: { icon: Truck, className: SOLID_BADGE_CLASS.orange },
+    RECOLECTANDO: { icon: ClipboardCheck, className: SOLID_BADGE_CLASS.orange },
+    PENDIENTE_INGRESO: { icon: Scale, className: SOLID_BADGE_CLASS.sky },
+    EJECUTADO: { icon: CheckCircle2, className: SOLID_BADGE_CLASS.green },
+    CANCELADO: { icon: XCircle, className: SOLID_BADGE_CLASS.muted },
 };
 
 function statusMeta(terms: DriverTerms): Record<Status, { label: string; icon: LucideIcon; className: string }> {
@@ -112,12 +92,7 @@ export function ServiceOverdueBadge({
 }) {
     if (!isScheduledServiceOverdue(service, new Date())) return null;
     return (
-        <Badge
-            className={cn(
-                'shrink-0 border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
-                className,
-            )}
-        >
+        <Badge className={cn('shrink-0', SOLID_BADGE_CLASS.red, className)}>
             <AlertTriangle aria-hidden="true" />
             Atrasado
         </Badge>

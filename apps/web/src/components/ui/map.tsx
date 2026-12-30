@@ -264,8 +264,13 @@ function MapTileLayer({
     const cartoApiKeyParam = cartoApiKey
         ? `?key=${encodeURIComponent(cartoApiKey)}`
         : ""
-    const DEFAULT_URL = `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png${cartoApiKeyParam}`
-    const DEFAULT_DARK_URL = `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png${cartoApiKeyParam}`
+    const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    const DEFAULT_URL = cartoApiKey
+        ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png${cartoApiKeyParam}`
+        : OSM_URL
+    const DEFAULT_DARK_URL = cartoApiKey
+        ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png${cartoApiKeyParam}`
+        : OSM_URL
 
     const { resolvedTheme } = useTheme()
     const resolvedUrl =
@@ -276,7 +281,9 @@ function MapTileLayer({
         resolvedTheme === "dark" && darkAttribution
             ? darkAttribution
             : (attribution ??
-              '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>')
+              (cartoApiKey
+                ? '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                : '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'))
 
     useEffect(() => {
         if (context) {
@@ -286,7 +293,7 @@ function MapTileLayer({
                 attribution: resolvedAttribution,
             })
         }
-    }, [context, name, url, attribution])
+    }, [context, name, url, attribution, resolvedUrl, resolvedAttribution])
 
     if (context && context.selectedTileLayer !== name) {
         return null

@@ -71,7 +71,7 @@ export function PagedTabsList({ tabs, value, perPage = 3, className }: PagedTabs
                     aria-label="Tabs anteriores"
                     onClick={() => goToPage(Math.max(0, page - 1))}
                 >
-                    <ChevronLeft className="size-4 animate-bounce motion-reduce:animate-none" />
+                    <ChevronLeft className="size-4" />
                 </Button>
             ) : (
                 <span className="size-8 shrink-0" aria-hidden="true" />
@@ -106,7 +106,7 @@ export function PagedTabsList({ tabs, value, perPage = 3, className }: PagedTabs
                     aria-label="Siguientes tabs"
                     onClick={() => goToPage(Math.min(pageCount - 1, page + 1))}
                 >
-                    <ChevronRight className="size-4 animate-bounce motion-reduce:animate-none" />
+                    <ChevronRight className="size-4" />
                 </Button>
             ) : (
                 <span className="size-8 shrink-0" aria-hidden="true" />

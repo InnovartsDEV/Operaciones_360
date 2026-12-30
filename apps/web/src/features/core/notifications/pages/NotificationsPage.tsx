@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/empty-state';
 import { formatDate, formatTime } from '@/lib/date-time';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton'
 import { PageSizeSelect } from '../../../../components/page-size-select';
 import { DEFAULT_PAGE_SIZE } from '../../../../lib/page-size';
 import { getRouteApi } from '@tanstack/react-router';
+import { TONE_BADGE_CLASS } from '../../../../lib/tone-colors';
 
 const routeApi = getRouteApi('/notifications');
 
@@ -36,10 +38,10 @@ const STATUS_LABELS: Record<EmailLogStatus, string> = {
     FAILED: 'Fallido',
 };
 
-const STATUS_VARIANTS: Record<EmailLogStatus, 'default' | 'outline' | 'destructive'> = {
-    QUEUED: 'outline',
-    SENT: 'default',
-    FAILED: 'destructive',
+const STATUS_CLASS: Record<EmailLogStatus, string> = {
+    QUEUED: TONE_BADGE_CLASS.amber,
+    SENT: TONE_BADGE_CLASS.emerald,
+    FAILED: TONE_BADGE_CLASS.red,
 };
 
 const TEMPLATE_LABELS: Record<string, string> = {
@@ -75,7 +77,7 @@ function templateLabel(template: string) {
 type EmailLogResponse = { items: EmailLog[]; total: number };
 
 function statusInfo(status: EmailLogStatus) {
-    return { label: STATUS_LABELS[status], variant: STATUS_VARIANTS[status] };
+    return { label: STATUS_LABELS[status], className: STATUS_CLASS[status] };
 }
 
 function formatDateTime(value: Date | string) {
@@ -162,7 +164,10 @@ export function NotificationsPage() {
             )}
 
             {!isPending && (!data || data.items.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Sin notificaciones registradas.</p>
+                <EmptyState
+                    title="Sin notificaciones registradas"
+                    description="Los correos enviados aparecerán aquí."
+                />
             )}
 
             {!!data?.items.length && (
@@ -175,7 +180,7 @@ export function NotificationsPage() {
                                     key={entry.id}
                                     title={entry.clientName ?? 'Correo de sistema'}
                                     subtitle={templateLabel(entry.template)}
-                                    badge={<Badge variant={info.variant}>{info.label}</Badge>}
+                                    badge={<Badge variant="outline" className={info.className}>{info.label}</Badge>}
                                     fields={[
                                         { label: 'Destinatarios', value: entry.to.join(', ') || '—' },
                                         { label: 'Fecha de envío', value: formatDateTime(entry.queuedAt) },
@@ -223,7 +228,7 @@ export function NotificationsPage() {
                                                 {formatDateTime(entry.queuedAt)}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Badge variant={info.variant}>{info.label}</Badge>
+                                                <Badge variant="outline" className={info.className}>{info.label}</Badge>
                                             </TableCell>
                                         </MotionTableRow>
                                     );

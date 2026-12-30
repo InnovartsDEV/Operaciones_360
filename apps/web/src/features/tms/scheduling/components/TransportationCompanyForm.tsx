@@ -337,7 +337,7 @@ export function TransportationCompanyForm({
                                     setPhoneDraft({ ...phoneDraft, type: value as TransportationCompanyPhoneType })
                                 }
                             >
-                                <SelectTrigger className="w-full">
+                                <SelectTrigger className="w-full" aria-label="Tipo de teléfono">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -350,11 +350,13 @@ export function TransportationCompanyForm({
                             </Select>
                             <Input
                                 placeholder="Indicativo"
+                                aria-label="Indicativo telefónico"
                                 value={phoneDraft.countryCode}
                                 onChange={(e) => setPhoneDraft({ ...phoneDraft, countryCode: e.target.value })}
                             />
                             <Input
                                 placeholder="Teléfono"
+                                aria-label="Número de teléfono"
                                 value={phoneDraft.phone}
                                 onChange={(e) => setPhoneDraft({ ...phoneDraft, phone: e.target.value })}
                             />
@@ -399,7 +401,7 @@ export function TransportationCompanyForm({
                                     setEmailDraft({ ...emailDraft, type: value as TransportationCompanyEmailType })
                                 }
                             >
-                                <SelectTrigger className="w-full">
+                                <SelectTrigger className="w-full" aria-label="Tipo de correo">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -413,6 +415,7 @@ export function TransportationCompanyForm({
                             <Input
                                 type="email"
                                 placeholder="correo@empresa.com"
+                                aria-label="Correo electrónico"
                                 value={emailDraft.email}
                                 onChange={(e) => setEmailDraft({ ...emailDraft, email: e.target.value })}
                             />

@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { vehicleLabel } from '@repo/shared';
 import type { DisposalSite, Driver, FixedRoute, Vehicle } from '@repo/shared';
 import { Factory, MapPin, Truck, User } from 'lucide-react';
@@ -49,7 +50,7 @@ export function FixedRouteCard({
                     </span>
                 </div>
                 {canToggleActive ? (
-                    <Badge variant={route.isActive ? 'default' : 'outline'} asChild>
+                    <Badge variant="outline" className={statusBadgeClass(route.isActive)} asChild>
                         <button
                             type="button"
                             onClick={(e) => {
@@ -61,7 +62,7 @@ export function FixedRouteCard({
                         </button>
                     </Badge>
                 ) : (
-                    <Badge variant={route.isActive ? 'default' : 'outline'}>
+                    <Badge variant="outline" className={statusBadgeClass(route.isActive)}>
                         {route.isActive ? 'Activa' : 'Inactiva'}
                     </Badge>
                 )}

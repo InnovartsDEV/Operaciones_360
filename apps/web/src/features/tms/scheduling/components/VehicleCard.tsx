@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { vehicleLabel } from '@repo/shared';
 import { memo } from 'react';
 import { vehicleNeedsTare, type FixedRoute, type Vehicle } from '@repo/shared';
@@ -73,13 +74,13 @@ function VehicleCardComponent({
 
             <div className="flex flex-wrap items-center gap-1.5">
                 {canToggleActive ? (
-                    <Badge variant={vehicle.isActive ? 'default' : 'outline'} asChild>
+                    <Badge variant="outline" className={statusBadgeClass(vehicle.isActive)} asChild>
                         <button type="button" disabled={togglePending} onClick={() => onToggleActive(vehicle)}>
                             {statusLabel}
                         </button>
                     </Badge>
                 ) : (
-                    <Badge variant={vehicle.isActive ? 'default' : 'outline'}>{statusLabel}</Badge>
+                    <Badge variant="outline" className={statusBadgeClass(vehicle.isActive)}>{statusLabel}</Badge>
                 )}
                 <Badge asChild className={VEHICLE_DOCUMENT_STATUS_CLASS[docSummary.status]}>
                     <button type="button" onClick={() => onDetail(vehicle)}>

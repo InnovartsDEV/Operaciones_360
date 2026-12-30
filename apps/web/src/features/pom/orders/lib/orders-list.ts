@@ -81,6 +81,38 @@ export const currencyFormatter = new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 0,
 });
 
+export type WasteRequestFilters = {
+    search: string;
+    statusFilter: StatusFilterValue;
+    treatmentFilter: string;
+    wasteTypeFilter: string;
+    clientStatusFilter: ClientStatusFilterValue;
+    assignedMemberFilter: string;
+    requiresTransportFilter: RequiresTransportFilterValue;
+    overdueOnly: boolean;
+    readyToCloseOnly: boolean;
+};
+
+function appendWasteRequestFilters(params: URLSearchParams, filters: WasteRequestFilters) {
+    if (filters.requiresTransportFilter !== FILTER_ALL)
+        params.set(
+            'requiresTransport',
+            filters.requiresTransportFilter === 'YES' ? 'true' : 'false',
+        );
+    if (filters.search) params.set('search', filters.search);
+    if (filters.statusFilter !== STATUS_FILTER_ALL) params.set('status', filters.statusFilter);
+    if (filters.treatmentFilter !== FILTER_ALL)
+        params.set('treatmentId', filters.treatmentFilter);
+    if (filters.wasteTypeFilter !== FILTER_ALL)
+        params.set('wasteTypeId', filters.wasteTypeFilter);
+    if (filters.clientStatusFilter !== FILTER_ALL)
+        params.set('clientStatus', filters.clientStatusFilter);
+    if (filters.assignedMemberFilter !== FILTER_ALL)
+        params.set('assignedMemberId', filters.assignedMemberFilter);
+    if (filters.overdueOnly) params.set('overdue', 'true');
+    if (filters.readyToCloseOnly) params.set('readyToClose', 'true');
+}
+
 export function buildListPath(
     search: string,
     statusFilter: StatusFilterValue,
@@ -93,16 +125,17 @@ export function buildListPath(
     readyToCloseOnly: boolean,
 ) {
     const params = new URLSearchParams();
-    if (requiresTransportFilter !== FILTER_ALL)
-        params.set('requiresTransport', requiresTransportFilter === 'YES' ? 'true' : 'false');
-    if (search) params.set('search', search);
-    if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
-    if (treatmentFilter !== FILTER_ALL) params.set('treatmentId', treatmentFilter);
-    if (wasteTypeFilter !== FILTER_ALL) params.set('wasteTypeId', wasteTypeFilter);
-    if (clientStatusFilter !== FILTER_ALL) params.set('clientStatus', clientStatusFilter);
-    if (assignedMemberFilter !== FILTER_ALL) params.set('assignedMemberId', assignedMemberFilter);
-    if (overdueOnly) params.set('overdue', 'true');
-    if (readyToCloseOnly) params.set('readyToClose', 'true');
+    appendWasteRequestFilters(params, {
+        search,
+        statusFilter,
+        treatmentFilter,
+        wasteTypeFilter,
+        clientStatusFilter,
+        assignedMemberFilter,
+        requiresTransportFilter,
+        overdueOnly,
+        readyToCloseOnly,
+    });
     const qs = params.toString();
     return `/api/orders${qs ? `?${qs}` : ''}`;
 }
@@ -112,10 +145,9 @@ export function buildBoardPath(search: string) {
     return `/api/orders?limit=${BOARD_LIMIT}${qs ? `&${qs.slice(1)}` : ''}`;
 }
 
-export function buildExportPath(search: string, statusFilter: StatusFilterValue) {
+export function buildExportPath(filters: WasteRequestFilters) {
     const params = new URLSearchParams();
-    if (search) params.set('search', search);
-    if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
+    appendWasteRequestFilters(params, filters);
     const qs = params.toString();
     return `${import.meta.env.VITE_API_URL}/api/orders/export${qs ? `?${qs}` : ''}`;
 }

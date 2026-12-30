@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { Parameter, WasteRequestDocument } from '@repo/shared';
 import { FileUp, FileCheck2, X } from 'lucide-react';
@@ -33,6 +33,7 @@ function DocumentRow({
     onRemove?: () => void;
 }) {
     const inputId = `doc-input-${doc.id}`;
+    const inputRef = useRef<HTMLInputElement>(null);
     return (
         <div
             className={`flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors ${
@@ -64,38 +65,41 @@ function DocumentRow({
                         Cargado
                     </span>
                 )}
-                <label
-                    htmlFor={inputId}
-                    className={isDraftReady ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}
+                <button
+                    type="button"
+                    disabled={!isDraftReady || isPending}
+                    onClick={() => inputRef.current?.click()}
+                    className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    <span className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-                        {isPending ? 'Cargando…' : uploaded ? 'Reemplazar' : 'Cargar'}
-                    </span>
-                    <input
-                        id={inputId}
-                        type="file"
-                        accept={ACCEPTED}
-                        className="hidden"
-                        disabled={!isDraftReady || isPending}
-                        onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            e.target.value = '';
-                            if (file) {
-                                if (file.size > MAX_BYTES) {
-                                    toast.error('El archivo supera los 10 MB.');
-                                    return;
-                                }
-                                onSelectFile(file);
+                    {isPending ? 'Cargando…' : uploaded ? 'Reemplazar' : 'Cargar'}
+                </button>
+                <input
+                    id={inputId}
+                    ref={inputRef}
+                    type="file"
+                    accept={ACCEPTED}
+                    className="hidden"
+                    tabIndex={-1}
+                    disabled={!isDraftReady || isPending}
+                    onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) {
+                            if (file.size > MAX_BYTES) {
+                                toast.error('El archivo supera los 10 MB.');
+                                return;
                             }
-                        }}
-                    />
-                </label>
+                            onSelectFile(file);
+                        }
+                    }}
+                />
                 {uploaded && onRemove && (
                     <Button
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="Quitar archivo"
+                        aria-label={`Quitar ${doc.name}`}
+                        disabled={isPending}
                         onClick={onRemove}
                     >
                         <X />
@@ -114,6 +118,7 @@ function DocumentGroup({
     pendingKind,
     isDraftReady,
     onUpload,
+    onRemove,
 }: {
     title: string;
     caption?: React.ReactNode;
@@ -122,6 +127,7 @@ function DocumentGroup({
     pendingKind: string | null;
     isDraftReady: boolean;
     onUpload: (documentKind: string, file: File) => void;
+    onRemove: (documentKind: string) => void;
 }) {
     if (documents.length === 0) return null;
     const uploadedCount = documents.filter((doc) => !!uploadedByCode[doc.code]).length;
@@ -145,6 +151,7 @@ function DocumentGroup({
                     isPending={pendingKind === doc.code}
                     isDraftReady={isDraftReady}
                     onSelectFile={(file) => onUpload(doc.code, file)}
+                    onRemove={() => onRemove(doc.code)}
                 />
             ))}
         </WizardSection>
@@ -156,12 +163,14 @@ export const DocumentsStep = memo(function DocumentsStep({
     supportDocuments,
     uploaded,
     onUpload,
+    onRemove,
     isDraftReady,
 }: {
     requiredDocuments: Parameter[];
     supportDocuments: Parameter[];
     uploaded: Record<string, WasteRequestDocument>;
     onUpload: (documentKind: string, file: File) => Promise<WasteRequestDocument>;
+    onRemove: (documentKind: string) => Promise<void>;
     isDraftReady: boolean;
 }) {
     const [pendingKind, setPendingKind] = useState<string | null>(null);
@@ -172,6 +181,14 @@ export const DocumentsStep = memo(function DocumentsStep({
         onMutate: ({ documentKind }) => setPendingKind(documentKind),
         onError: (error) =>
             toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
+        onSettled: () => setPendingKind(null),
+    });
+
+    const remove = useMutation({
+        mutationFn: (documentKind: string) => onRemove(documentKind),
+        onMutate: (documentKind) => setPendingKind(documentKind),
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo quitar el documento.'),
         onSettled: () => setPendingKind(null),
     });
 
@@ -195,6 +212,7 @@ export const DocumentsStep = memo(function DocumentsStep({
                 pendingKind={pendingKind}
                 isDraftReady={isDraftReady}
                 onUpload={(kind, file) => upload.mutate({ documentKind: kind, file })}
+                onRemove={(kind) => remove.mutate(kind)}
             />
 
             <DocumentGroup
@@ -211,6 +229,7 @@ export const DocumentsStep = memo(function DocumentsStep({
                 pendingKind={pendingKind}
                 isDraftReady={isDraftReady}
                 onUpload={(kind, file) => upload.mutate({ documentKind: kind, file })}
+                onRemove={(kind) => remove.mutate(kind)}
             />
 
             {requiredDocuments.length === 0 &&

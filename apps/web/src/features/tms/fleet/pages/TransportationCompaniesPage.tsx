@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TransportationCompany } from '@repo/shared';
@@ -83,7 +85,7 @@ export function TransportationCompaniesPage() {
 
     const renderCompanyStatus = (company: TransportationCompany) =>
         can('transportationCompany', 'toggleActive') ? (
-            <Badge variant={company.isActive ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(company.isActive)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -98,7 +100,7 @@ export function TransportationCompaniesPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={company.isActive ? 'default' : 'outline'}>
+            <Badge variant="outline" className={statusBadgeClass(company.isActive)}>
                 {company.isActive ? 'Activa' : 'Inactiva'}
             </Badge>
         );
@@ -178,9 +180,10 @@ export function TransportationCompaniesPage() {
             )}
 
             {!isPending && (!companies || companies.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    Todavía no hay empresas de transporte.
-                </p>
+                <EmptyState
+                    title="Todavía no hay empresas de transporte"
+                    description="Registra las empresas que apoyan tus rutas."
+                />
             )}
 
             {!!companies?.length && (

@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Area, Member } from '@repo/shared';
@@ -5,7 +7,6 @@ import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { usePermissions } from '../../../../lib/permissions';
-import { authClient } from '../../../../lib/auth-client';
 import { AppLayout } from '../../../../components/AppLayout';
 import { AreaForm, areasQueryKey } from '../components/AreaForm';
 import { OrgChart } from '../components/OrgChart';
@@ -48,9 +49,7 @@ export function AreasPage() {
         queryFn: () => apiClient.get<Member[]>('/api/members'),
     });
 
-    const { data: session } = authClient.useSession();
-    const canAssign =
-        members?.some((m) => m.user.id === session?.user.id && m.role.split(',').includes('admin')) ?? false;
+    const canAssign = can('area', 'assignMember');
 
     const [view, setView] = useState<'table' | 'chart'>('table');
     const [editingArea, setEditingArea] = useState<Area | null>(null);
@@ -99,7 +98,7 @@ export function AreasPage() {
 
     const renderAreaStatus = (area: Area) =>
         can('area', 'toggleActive') ? (
-            <Badge variant={area.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(area.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -109,7 +108,7 @@ export function AreasPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={area.active ? 'default' : 'outline'}>{area.active ? 'Activa' : 'Inactiva'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(area.active)}>{area.active ? 'Activa' : 'Inactiva'}</Badge>
         );
 
     const renderAreaActions = (area: Area) => (
@@ -212,7 +211,10 @@ export function AreasPage() {
                     )}
 
                     {!isPending && (!areas || areas.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay áreas.</p>
+                        <EmptyState
+                            title="Todavía no hay áreas"
+                            description="Crea la primera área para organizar tu operación."
+                        />
                     )}
 
                     {!!areas?.length && (

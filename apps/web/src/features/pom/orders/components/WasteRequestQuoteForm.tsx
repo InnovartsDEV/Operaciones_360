@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -735,7 +736,7 @@ export function WasteRequestQuoteForm({
                                     <div className="grid gap-2 sm:grid-cols-2">
                                         <Button
                                             type="button"
-                                            variant={studyStatus === 'APROBADO' ? 'default' : 'outline'}
+                                            variant="outline" className={statusBadgeClass(studyStatus === 'APROBADO')}
                                             onClick={() =>
                                                 setStudyStatus(
                                                     studyStatus === 'APROBADO' ? '' : 'APROBADO',

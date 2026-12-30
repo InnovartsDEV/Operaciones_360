@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/empty-state';
 import {
     DndContext,
     closestCenter,
@@ -106,9 +107,10 @@ export function FieldList({
 
     if (sorted.length === 0) {
         return (
-            <p className="rounded-lg border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
-                Todavía no hay campos. Agrega el primero.
-            </p>
+            <EmptyState
+                title="Todavía no hay campos"
+                description="Agrega el primero para empezar a construir el formulario."
+            />
         );
     }
 

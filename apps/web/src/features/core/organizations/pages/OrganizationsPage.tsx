@@ -1,7 +1,8 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useMemo, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ORGANIZATION_MODULE_LABELS, type Organization } from '@repo/shared';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ORGANIZATION_MODULE_LABELS, type OrganizationPage } from '@repo/shared';
 import { AlertCircle, CheckCircle2, Eye, LifeBuoy, Pencil, Plus, SlidersHorizontal } from 'lucide-react';
 import { apiClient } from '../../../../lib/api-client';
 import { authClient } from '../../../../lib/auth-client';
@@ -16,7 +17,7 @@ import { OrganizationConfigForm } from '../components/OrganizationConfigForm';
 import { OrganizationForm, type OrganizationTarget } from '../../../../components/forms/OrganizationForm';
 import { Button } from '../../../../components/ui/button';
 import { Badge } from '../../../../components/ui/badge';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Skeleton } from '../../../../components/ui/skeleton';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../../../../components/ui/table';
@@ -26,6 +27,9 @@ import { rowFade, rowStagger } from '../../../../lib/motion';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { RowActions } from '../../../../components/row-actions';
 import { sortRowActions, useRowActionExtensions, type OrganizationRow } from '../../../../lib/extensions';
+import { useDebouncedValue } from '../../../../hooks/use-debounced-value';
+import { PageSizeSelect } from '../../../../components/page-size-select';
+import { DEFAULT_PAGE_SIZE } from '../../../../lib/page-size';
 
 type ConfigState = { config?: OrganizationConfig; failed: boolean };
 
@@ -50,19 +54,25 @@ export function OrganizationsPage() {
     const router = useRouter();
     const { can, isSuperAdmin, role } = usePermissions();
     const isOnline = useOnlineStatus();
-    const {
-        data: ownOrganizations,
-        isPending: ownLoading,
-        refetch: refetchOrganizations,
-    } = authClient.useListOrganizations();
+    const { data: ownOrganizations, isPending: ownLoading, refetch: refetchOrganizations } = authClient.useListOrganizations();
     const { data: activeOrganization, refetch: refetchActiveOrganization } = authClient.useActiveOrganization();
-    const allOrganizations = useQuery({
-        queryKey: ['admin-organizations'],
-        queryFn: () => apiClient.get<Organization[]>('/api/admin/organizations'),
-        enabled: isSuperAdmin,
+    const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search.trim());
+    const [offset, setOffset] = useState(0);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const organizationsQuery = useQuery({
+        queryKey: ['organizations', isSuperAdmin ? 'admin' : 'mine', debouncedSearch, offset, pageSize],
+        queryFn: () => {
+            const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset) });
+            if (debouncedSearch) params.set('search', debouncedSearch);
+            const base = isSuperAdmin ? '/api/admin/organizations' : '/api/organizations';
+            return apiClient.get<OrganizationPage>(`${base}?${params.toString()}`);
+        },
+        placeholderData: keepPreviousData,
     });
-    const organizations = isSuperAdmin ? (allOrganizations.data ?? ownOrganizations) : ownOrganizations;
-    const organizationsLoading = ownLoading || (isSuperAdmin && allOrganizations.isLoading);
+    const organizations = organizationsQuery.data?.items ?? [];
+    const total = organizationsQuery.data?.total ?? 0;
+    const organizationsLoading = organizationsQuery.isPending || ownLoading;
     const ownIds = useMemo(() => new Set((ownOrganizations ?? []).map((org) => org.id)), [ownOrganizations]);
     const [configuring, setConfiguring] = useState<{
         organization: OrganizationTarget;
@@ -72,7 +82,6 @@ export function OrganizationsPage() {
     const organizationExtensions = useRowActionExtensions('organizations.row-actions');
     const [showForm, setShowForm] = useState(false);
     const [editingOrganization, setEditingOrganization] = useState<OrganizationTarget | null>(null);
-    const [search, setSearch] = useState('');
 
     const setActive = useMutation({
         mutationFn: (variables: { organizationId: string; support?: boolean }) =>
@@ -81,23 +90,12 @@ export function OrganizationsPage() {
 
     const switchError = setActive.error as { message?: string } | null;
 
-    const filteredOrganizations = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        const list = organizations ?? [];
-        if (!term) return list;
-        return list.filter((org) =>
-            [org.name, org.slug, org.nit].some((value) =>
-                (value ?? '').toLowerCase().includes(term),
-            ),
-        );
-    }, [organizations, search]);
-
     const configQueries = useQueries({
-        queries: isSuperAdmin ? filteredOrganizations.map((org) => organizationConfigQueryOptions(org.id)) : [],
+        queries: isSuperAdmin ? organizations.map((org) => organizationConfigQueryOptions(org.id)) : [],
     });
     const configStates = new Map<string, ConfigState>(
         configQueries.map(({ data, isError }, index) => [
-            filteredOrganizations[index].id,
+            organizations[index].id,
             { config: data, failed: isError && !data },
         ]),
     );
@@ -122,6 +120,7 @@ export function OrganizationsPage() {
         setEditingOrganization(null);
         await refetchOrganizations();
         await refetchActiveOrganization();
+        await queryClient.invalidateQueries({ queryKey: ['organizations'] });
         await queryClient.invalidateQueries({ queryKey: ['admin-organizations'] });
     };
 
@@ -188,11 +187,15 @@ export function OrganizationsPage() {
             </div>
 
             <div className="grid max-w-xs gap-2">
-                <Input
+                <SearchInput
                     id="filter-search-organizations"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onValueChange={(value) => {
+                        setSearch(value);
+                        setOffset(0);
+                    }}
                     placeholder="Buscar por nombre, slug o NIT"
+                    aria-label="Buscar organizaciones"
                 />
             </div>
 
@@ -223,11 +226,11 @@ export function OrganizationsPage() {
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
-            {isSuperAdmin && allOrganizations.error && (
+            {organizationsQuery.error && (
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
-                        {allOrganizations.error.message || 'No se pudieron cargar todas las organizaciones.'}
+                        {organizationsQuery.error.message || 'No se pudieron cargar las organizaciones.'}
                     </AlertDescription>
                 </Alert>
             )}
@@ -248,21 +251,17 @@ export function OrganizationsPage() {
                 </div>
             )}
 
-            {!organizationsLoading && !organizations?.length && (
+            {!organizationsLoading && total === 0 && (
                 <p className="py-4 text-center text-sm text-muted-foreground">
-                    Todavía no tenés organizaciones.
+                    {debouncedSearch
+                        ? 'No hay organizaciones que coincidan con la búsqueda.'
+                        : 'Todavía no tenés organizaciones.'}
                 </p>
             )}
 
-            {!!organizations?.length && !filteredOrganizations.length && (
-                <p className="py-4 text-center text-sm text-muted-foreground">
-                    No hay organizaciones que coincidan con la búsqueda.
-                </p>
-            )}
-
-            {!!filteredOrganizations.length && (
+            {!!organizations.length && (
                 <RecordCardList>
-                    {filteredOrganizations.map((org) => {
+                    {organizations.map((org) => {
                         const isActive = org.id === activeOrganization?.id;
                         return (
                             <RecordCard
@@ -275,7 +274,7 @@ export function OrganizationsPage() {
                                     </span>
                                 }
                                 badge={
-                                    <Badge variant={isActive ? 'default' : 'outline'}>
+                                    <Badge variant="outline" className={statusBadgeClass(isActive)}>
                                         {isActive ? 'Activa' : 'Inactiva'}
                                     </Badge>
                                 }
@@ -301,7 +300,7 @@ export function OrganizationsPage() {
                 </RecordCardList>
             )}
 
-            {!!filteredOrganizations.length && (
+            {!!organizations.length && (
                 <DesktopOnly className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
@@ -314,8 +313,13 @@ export function OrganizationsPage() {
                                 {isSuperAdmin && <TableHead>Módulos</TableHead>}
                             </TableRow>
                         </TableHeader>
-                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {filteredOrganizations.map((org) => {
+                        <MotionTableBody
+                            variants={rowStagger}
+                            initial="hidden"
+                            animate="visible"
+                            key={`${isSuperAdmin ? 'admin' : 'mine'}-${debouncedSearch}-${offset}-${pageSize}`}
+                        >
+                            {organizations.map((org) => {
                                 const isActive = org.id === activeOrganization?.id;
                                 return (
                                     <MotionTableRow variants={rowFade} key={org.id}>
@@ -333,7 +337,7 @@ export function OrganizationsPage() {
                                             {org.nit ?? '—'}
                                         </TableCell>
                                         <TableCell>
-                                            <Badge variant={isActive ? 'default' : 'outline'}>
+                                            <Badge variant="outline" className={statusBadgeClass(isActive)}>
                                                 {isActive ? 'Activa' : 'Inactiva'}
                                             </Badge>
                                         </TableCell>
@@ -348,6 +352,42 @@ export function OrganizationsPage() {
                         </MotionTableBody>
                     </Table>
                 </DesktopOnly>
+            )}
+
+            {total > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                        <span>
+                            {offset + 1}–{Math.min(offset + pageSize, total)} de {total}
+                        </span>
+                        <PageSizeSelect
+                            id="organizations-page-size"
+                            value={pageSize}
+                            onChange={(value) => {
+                                setPageSize(value);
+                                setOffset(0);
+                            }}
+                        />
+                    </div>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={offset === 0}
+                            onClick={() => setOffset(Math.max(0, offset - pageSize))}
+                        >
+                            Anterior
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={offset + pageSize >= total}
+                            onClick={() => setOffset(offset + pageSize)}
+                        >
+                            Siguiente
+                        </Button>
+                    </div>
+                </div>
             )}
         </AppLayout>
     );

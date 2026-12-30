@@ -206,30 +206,38 @@ export function ParameterTypeForm({
                                 className="grid grid-cols-1 gap-3 rounded-lg border border-border p-3 sm:grid-cols-[1fr_1fr_9rem_5rem_auto_auto] sm:items-end"
                             >
                                 <div className="grid gap-1.5">
-                                    <Label className="text-xs">Nombre</Label>
+                                    <Label className="text-xs" htmlFor={`attr-name-${index}`}>
+                                        Nombre
+                                    </Label>
                                     <Input
+                                        id={`attr-name-${index}`}
                                         required
                                         value={row.name}
                                         onChange={(e) => updateAttribute(index, { name: e.target.value })}
                                     />
                                 </div>
                                 <div className="grid gap-1.5">
-                                    <Label className="text-xs">Etiqueta</Label>
+                                    <Label className="text-xs" htmlFor={`attr-label-${index}`}>
+                                        Etiqueta
+                                    </Label>
                                     <Input
+                                        id={`attr-label-${index}`}
                                         required
                                         value={row.label}
                                         onChange={(e) => updateAttribute(index, { label: e.target.value })}
                                     />
                                 </div>
                                 <div className="grid gap-1.5">
-                                    <Label className="text-xs">Tipo</Label>
+                                    <Label className="text-xs" htmlFor={`attr-type-${index}`}>
+                                        Tipo
+                                    </Label>
                                     <Select
                                         value={row.type}
                                         onValueChange={(value) =>
                                             updateAttribute(index, { type: value as AttributeValueType })
                                         }
                                     >
-                                        <SelectTrigger className="w-full">
+                                        <SelectTrigger id={`attr-type-${index}`} className="w-full">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -242,8 +250,11 @@ export function ParameterTypeForm({
                                     </Select>
                                 </div>
                                 <div className="grid gap-1.5">
-                                    <Label className="text-xs">Orden</Label>
+                                    <Label className="text-xs" htmlFor={`attr-order-${index}`}>
+                                        Orden
+                                    </Label>
                                     <Input
+                                        id={`attr-order-${index}`}
                                         type="number"
                                         value={row.displayOrder}
                                         onChange={(e) =>
@@ -275,10 +286,11 @@ export function ParameterTypeForm({
                                 </Button>
                                 {row.type === 'SELECT' && (
                                     <div className="grid gap-1.5 sm:col-span-full">
-                                        <Label className="text-xs">
+                                        <Label className="text-xs" htmlFor={`attr-options-${index}`}>
                                             Opciones (formato: valor:etiqueta, valor:etiqueta)
                                         </Label>
                                         <Input
+                                            id={`attr-options-${index}`}
                                             value={row.optionsText}
                                             onChange={(e) => updateAttribute(index, { optionsText: e.target.value })}
                                             placeholder="rojo:Rojo, azul:Azul"

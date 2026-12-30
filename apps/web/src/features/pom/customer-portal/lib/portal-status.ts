@@ -8,6 +8,7 @@ import type {
 import { isOrderInProgress } from '@repo/shared';
 import { AlarmClock, AlertTriangle, CheckCircle2, Clock, FileText, Truck, XCircle } from 'lucide-react';
 import { formatWeightKg } from '../../../../lib/weighing';
+import { SOFT_TINT_CLASS } from '../../../../lib/tone-colors';
 import { WASTE_PORTAL_TERMS, type PortalTerms } from './portal-terms';
 
 export type LabeledRow = { label: string; value: string };
@@ -39,7 +40,7 @@ export type PortalDetailViewProps = {
 
 export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
     neutral: 'bg-muted text-muted-foreground',
-    amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+    amber: SOFT_TINT_CLASS.warning,
     primary: 'bg-primary/15 text-primary',
     destructive: 'bg-destructive/12 text-destructive',
 };

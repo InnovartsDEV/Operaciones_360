@@ -15,7 +15,8 @@ import { WasteRequestNotificationEmailsForm } from '../components/WasteRequestNo
 import { Button } from '../../../../components/ui/button';
 import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Skeleton } from '../../../../components/ui/skeleton';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { OfflineOrSkeleton } from '../../../../components/pwa/OfflineOrSkeleton';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 
@@ -103,8 +104,8 @@ function NotificationEmailsDialog({
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent size="form">
         <DialogHeader>
           <DialogTitle>Correos de aviso</DialogTitle>
           <DialogDescription>
@@ -133,8 +134,8 @@ function NotificationEmailsDialog({
         )}
 
         {settings && <WasteRequestNotificationEmailsForm settings={settings} />}
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
 
@@ -159,8 +160,8 @@ function CloseToleranceDialog({
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent size="form">
         <DialogHeader>
           <DialogTitle>Tolerancia para sugerir cierre</DialogTitle>
           <DialogDescription>
@@ -190,7 +191,7 @@ function CloseToleranceDialog({
         {settings && (
           <WasteRequestCloseToleranceForm settings={settings} />
         )}
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

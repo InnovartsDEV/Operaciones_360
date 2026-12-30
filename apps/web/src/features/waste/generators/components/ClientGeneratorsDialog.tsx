@@ -1,14 +1,15 @@
 import type { Client } from '@repo/shared';
 import { usePermissions } from '../../../../lib/permissions';
 import type { RowActionDialogProps } from '../../../../lib/extensions';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { GeneratorsPanel } from './GeneratorsPanel';
 
 export function ClientGeneratorsDialog({ target, onClose }: RowActionDialogProps<Client>) {
     const { can } = usePermissions();
     return (
-        <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <ResponsiveDialog open={!!target} onOpenChange={(open) => !open && onClose()}>
+            <ResponsiveDialogContent size="detail" fixedChrome>
                 {target && (
                     <>
                         <DialogHeader className="border-b border-border px-6 py-4">
@@ -28,7 +29,7 @@ export function ClientGeneratorsDialog({ target, onClose }: RowActionDialogProps
                         </div>
                     </>
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

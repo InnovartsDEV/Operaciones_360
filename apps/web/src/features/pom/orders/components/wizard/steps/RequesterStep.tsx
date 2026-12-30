@@ -66,7 +66,7 @@ export const RequesterStep = memo(function RequesterStep({
     return (
         <div className="flex flex-col gap-6">
             <WizardSection title="Documentación">
-                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div className="grid gap-2">
                         <Label htmlFor="wrw-document-type">Tipo de documento</Label>
                         <Select
@@ -112,7 +112,7 @@ export const RequesterStep = memo(function RequesterStep({
                         </FieldHint>
                     </div>
                     {showRut && (
-                        <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
+                        <div className="grid gap-2 sm:col-span-2 xl:col-span-1">
                             <Label htmlFor="wrw-rut">RUT (número)</Label>
                             <Input
                                 id="wrw-rut"
@@ -145,8 +145,8 @@ export const RequesterStep = memo(function RequesterStep({
             )}
 
             <WizardSection title="Datos del solicitante">
-                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-                    <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
+                <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid gap-2 sm:col-span-2 xl:col-span-1">
                         <Label htmlFor="wrw-name">Razón social / Nombre</Label>
                         <Input
                             id="wrw-name"
@@ -187,8 +187,8 @@ export const RequesterStep = memo(function RequesterStep({
                 title="Representante legal"
                 hint="Datos de quien firma el contrato. Si ya los registraste antes, vienen diligenciados; revísalos."
             >
-                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-                    <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
+                <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid gap-2 sm:col-span-2 xl:col-span-1">
                         <Label htmlFor="wrw-legal-rep">Nombre del representante legal</Label>
                         <Input
                             id="wrw-legal-rep"

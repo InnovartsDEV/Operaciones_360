@@ -1,5 +1,4 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Factory } from 'lucide-react';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { AppLayout } from '../../../../components/AppLayout';
 import { DisposalSiteForm } from '../components/DisposalSiteForm';
@@ -16,21 +15,14 @@ export function NewDisposalSitePage() {
                 { label: terms.wasteEnabled ? 'Crear sitio' : 'Crear lugar' },
             ]}
         >
-            <div className="mx-auto w-full max-w-3xl">
-                <header className="flex flex-col gap-2">
-                    <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Factory className="size-6" />
-                    </div>
-                    <h1 className="text-2xl font-semibold text-foreground">Crear {terms.site}</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Completa los datos para crear un {terms.site}{terms.wasteEnabled && ' final'}.
-                    </p>
-                </header>
+            <header className="flex flex-col gap-1">
+                <h1 className="text-2xl font-semibold text-foreground">Crear {terms.site}</h1>
+                <p className="text-sm text-muted-foreground">
+                    Completa los datos para crear un {terms.site}{terms.wasteEnabled && ' final'}.
+                </p>
+            </header>
 
-                <div className="mt-6">
-                    <DisposalSiteForm onDone={() => navigate({ to: '/disposal-sites' })} />
-                </div>
-            </div>
+            <DisposalSiteForm onDone={() => navigate({ to: '/disposal-sites' })} />
         </AppLayout>
     );
 }

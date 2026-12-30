@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo } from 'react';
 import type { Zone } from '@repo/shared';
 import { motion } from 'motion/react';
@@ -46,9 +48,11 @@ export function ZoneHierarchy({ zones }: { zones: Zone[] }) {
             className="overflow-x-auto rounded-lg border border-border bg-background p-6"
         >
             {roots.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    Crea zonas y asígnales una zona padre para armar la jerarquía.
-                </p>
+                <EmptyState
+                    className="rounded-none border-0 py-10"
+                    title="Sin jerarquía"
+                    description="Crea zonas y asígnales una zona padre para armar la jerarquía."
+                />
             )}
 
             {roots.length > 0 && (
@@ -66,7 +70,7 @@ function ZoneNode({ zone }: { zone: Zone }) {
                     <span className="truncate">{zone.name}</span>
                 </CardTitle>
                 <div className="flex items-center gap-2">
-                    <Badge variant={zone.active ? 'default' : 'outline'}>{zone.active ? 'Activa' : 'Inactiva'}</Badge>
+                    <Badge variant="outline" className={statusBadgeClass(zone.active)}>{zone.active ? 'Activa' : 'Inactiva'}</Badge>
                 </div>
             </CardHeader>
         </Card>

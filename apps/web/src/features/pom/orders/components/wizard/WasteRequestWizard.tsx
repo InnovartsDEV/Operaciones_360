@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
@@ -42,6 +42,55 @@ const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
     authorizations: ShieldCheck,
 };
 
+const ERROR_FIELD_MAP: { match: string; id: string }[] = [
+    { match: 'tipo de documento', id: 'wrw-document-type' },
+    { match: 'RUT', id: 'wrw-rut' },
+    { match: 'razón social', id: 'wrw-name' },
+    { match: 'correo', id: 'wrw-email' },
+    { match: 'teléfono', id: 'wrw-phone' },
+    { match: 'representante legal', id: 'wrw-legal-rep' },
+    { match: 'cédula', id: 'wrw-legal-rep-doc' },
+    { match: 'lugar de expedición', id: 'wrw-legal-rep-place' },
+    { match: 'NUAP', id: 'wrw-nuap' },
+    { match: 'tipo de recurso', id: 'wrw-contract-public' },
+    { match: 'Tipo de vehículo', id: 'wrw-vehicle-type' },
+    { match: 'configuración de ejes', id: 'wrw-axle-configuration' },
+    { match: 'viajes', id: 'wrw-trips' },
+    { match: 'departamento de recolección', id: 'wrw-pickup-department' },
+    { match: 'ciudad de recolección', id: 'wrw-pickup-city' },
+    { match: 'dirección de recolección', id: 'wrw-pickup-address' },
+    { match: 'fecha de inicio', id: 'wrw-pickup-start-date' },
+    { match: 'departamento de entrega', id: 'wrw-dropoff-department' },
+    { match: 'ciudad de entrega', id: 'wrw-dropoff-city' },
+    { match: 'dirección de entrega', id: 'wrw-dropoff-address' },
+    { match: 'Política de Tratamiento', id: 'wrw-data-processing' },
+    { match: 'estudio de crédito', id: 'wrw-credit-study' },
+];
+
+function fieldIdForError(message: string) {
+    return ERROR_FIELD_MAP.find((entry) => message.includes(entry.match))?.id;
+}
+
+function readSavedForm(key: string): Partial<CreateWasteRequest> | null {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const parsed: unknown = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? (parsed as Partial<CreateWasteRequest>) : null;
+    } catch {
+        return null;
+    }
+}
+
+function removeSavedForm(key: string | null) {
+    if (!key) return;
+    try {
+        localStorage.removeItem(key);
+    } catch {
+        return;
+    }
+}
+
 export function WasteRequestWizard({
     catalogs,
     onDone,
@@ -70,10 +119,21 @@ export function WasteRequestWizard({
     subjectKey: string;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
+    const formStorageKey = subjectKey ? `waste-request-form:${subjectKey}` : null;
     const [form, setForm] = useState<CreateWasteRequest>(() => ({
         ...emptyWasteRequestForm,
         ...initialValues,
+        ...(formStorageKey ? readSavedForm(formStorageKey) : null),
     }));
+
+    useEffect(() => {
+        if (!formStorageKey) return;
+        try {
+            localStorage.setItem(formStorageKey, JSON.stringify(form));
+        } catch {
+            return;
+        }
+    }, [form, formStorageKey]);
 
     const precheck = useWasteRequestPrecheck(subjectKey, transport.onPrecheck);
 
@@ -159,6 +219,7 @@ export function WasteRequestWizard({
         draftEnabled,
         transport.onCreateDraft,
         transport.onUploadDraftDocument,
+        transport.onDeleteDraftDocument,
     );
 
     const requiredDocs = useMemo(() => {
@@ -191,6 +252,7 @@ export function WasteRequestWizard({
             );
         },
         onSuccess: (result) => {
+            removeSavedForm(formStorageKey);
             setCreatedRequest(result);
             if (chrome === 'dialog') {
                 toast.success(`Solicitud ${result.folio} creada.`);
@@ -238,6 +300,17 @@ export function WasteRequestWizard({
             : stepCanAdvance;
 
     const missingFields = stepId === 'documents' ? documentsMissingFields : stepMissingFields;
+
+    const firstMissingField = showValidation ? missingFields[0] : undefined;
+    useEffect(() => {
+        if (!firstMissingField) return;
+        const id = fieldIdForError(firstMissingField);
+        if (!id) return;
+        const element = document.getElementById(id);
+        if (!element) return;
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        element.focus({ preventScroll: true });
+    }, [firstMissingField, stepId]);
 
     const handleNext = useCallback(() => {
         if (!canAdvance) {
@@ -359,6 +432,7 @@ export function WasteRequestWizard({
                         uploaded={draft.uploaded}
                         isDraftReady={!!draft.draft && !draft.isCreating}
                         onUpload={draft.upload}
+                        onRemove={draft.remove}
                     />
                 )}
                 {stepId === 'wasteDetail' && (

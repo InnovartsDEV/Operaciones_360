@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useQuery } from '@tanstack/react-query';
 import { ORGANIZATION_MODULE_GROUPS, ORGANIZATION_MODULE_LABELS } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
@@ -56,7 +57,7 @@ function ModulesStatus({ organizationId }: { organizationId: string }) {
                                                 {description}
                                             </span>
                                         </div>
-                                        <Badge variant={active ? 'default' : 'outline'} className="mt-0.5">
+                                        <Badge variant="outline" className={statusBadgeClass(active) + ' mt-0.5'}>
                                             {active ? 'Activo' : 'Inactivo'}
                                         </Badge>
                                     </li>

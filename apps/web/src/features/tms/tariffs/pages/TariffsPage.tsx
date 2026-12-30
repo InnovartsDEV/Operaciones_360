@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -5,10 +6,11 @@ import type { TarifaResiduo, TarifaVehiculo, TariffStatus } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../../../lib/api-client';
+import { truncateText } from '../../../../lib/utils';
 import { formatDateOnly } from '../../../../lib/date-only';
 import { usePermissions } from '../../../../lib/permissions';
 import { useBusinessTerms } from '../../../../lib/business-terms';
-import { TARIFF_STATUS_LABEL, TARIFF_STATUS_VARIANT, tariffCurrency, tarifasResiduoQueryKey, tarifasVehiculoQueryKey, type TarifasPage } from '../../../../lib/tariffs';
+import { TARIFF_STATUS_CLASS, TARIFF_STATUS_LABEL, tariffCurrency, tarifasResiduoQueryKey, tarifasVehiculoQueryKey, type TarifasPage } from '../../../../lib/tariffs';
 import { AppLayout } from '../../../../components/AppLayout';
 import { DataTable } from '../../../../components/data-table';
 import { TarifaResiduoForm } from '../components/TarifaResiduoForm';
@@ -86,7 +88,7 @@ type StatusCellProps = {
 function StatusCell({ id, status, disabled, onToggle, canToggle }: StatusCellProps) {
     if (canToggle && status !== 'VENCIDA') {
         return (
-            <Badge variant={TARIFF_STATUS_VARIANT[status]} asChild>
+            <Badge variant="outline" className={TARIFF_STATUS_CLASS[status]} asChild>
                 <button
                     type="button"
                     disabled={disabled}
@@ -97,7 +99,11 @@ function StatusCell({ id, status, disabled, onToggle, canToggle }: StatusCellPro
             </Badge>
         );
     }
-    return <Badge variant={TARIFF_STATUS_VARIANT[status]}>{TARIFF_STATUS_LABEL[status]}</Badge>;
+    return (
+        <Badge variant="outline" className={TARIFF_STATUS_CLASS[status]}>
+            {TARIFF_STATUS_LABEL[status]}
+        </Badge>
+    );
 }
 
 function DeleteDialog({
@@ -164,7 +170,10 @@ function TabBody<T extends { id: string }>({
             )}
 
             {!isPending && (!items || items.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay tarifas.</p>
+                <EmptyState
+                    title="Todavía no hay tarifas"
+                    description="Crea la primera tarifa para cotizar servicios."
+                />
             )}
 
             {!!items?.length && (
@@ -216,8 +225,8 @@ function ResiduoTab({
                 header: 'Nombre',
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
-                    <span className="block max-w-55 truncate font-medium" title={row.original.name}>
-                        {row.original.name}
+                    <span className="block font-medium" title={row.original.name}>
+                        {truncateText(row.original.name, 30)}
                     </span>
                 ),
             },
@@ -336,7 +345,10 @@ function ResiduoTab({
                     }
                 }}
             >
-                <ResponsiveDialogContent size="form">
+                <ResponsiveDialogContent
+                    size="form"
+                    className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0"
+                >
                     <TarifaResiduoForm
                         key={editing?.id ?? (defaults ? 'new-prefilled' : 'new')}
                         tarifa={editing ?? undefined}
@@ -398,8 +410,8 @@ function VehiculoTab({
                 header: 'Nombre',
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
-                    <span className="block max-w-55 truncate font-medium" title={row.original.name}>
-                        {row.original.name}
+                    <span className="block font-medium" title={row.original.name}>
+                        {truncateText(row.original.name, 30)}
                     </span>
                 ),
             },
@@ -484,7 +496,10 @@ function VehiculoTab({
                     }
                 }}
             >
-                <ResponsiveDialogContent size="form">
+                <ResponsiveDialogContent
+                    size="form"
+                    className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0"
+                >
                     <TarifaVehiculoForm
                         key={editing?.id ?? (defaults ? 'new-prefilled' : 'new')}
                         tarifa={editing ?? undefined}

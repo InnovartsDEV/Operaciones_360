@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Scale } from '@repo/shared';
@@ -107,7 +108,7 @@ export function ScalesPage() {
 
     const renderScaleStatus = (scale: Scale) =>
         can('scale', 'toggleActive') ? (
-            <Badge variant={scale.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(scale.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -117,7 +118,7 @@ export function ScalesPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={scale.active ? 'default' : 'outline'}>{scale.active ? 'Activa' : 'Inactiva'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(scale.active)}>{scale.active ? 'Activa' : 'Inactiva'}</Badge>
         );
 
     const renderScaleActions = (scale: Scale) => (
@@ -366,7 +367,7 @@ function ScalesContent({
                             <div key={scale.id} className="w-52 rounded-lg border border-border p-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="truncate text-sm font-medium text-foreground">{scale.name}</span>
-                                    <Badge variant={scale.active ? 'default' : 'outline'}>
+                                    <Badge variant="outline" className={statusBadgeClass(scale.active)}>
                                         {scale.active ? 'Activa' : 'Inactiva'}
                                     </Badge>
                                 </div>

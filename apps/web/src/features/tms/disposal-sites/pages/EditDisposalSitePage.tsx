@@ -1,7 +1,7 @@
 import { useNavigate, getRouteApi } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { DisposalSite } from '@repo/shared';
-import { AlertCircle, Factory } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../../../lib/api-client';
 import { useBusinessTerms } from '../../../../lib/business-terms';
 import { AppLayout } from '../../../../components/AppLayout';
@@ -38,36 +38,29 @@ export function EditDisposalSitePage() {
                 { label: terms.wasteEnabled ? 'Editar sitio' : 'Editar lugar' },
             ]}
         >
-            <div className="mx-auto w-full max-w-3xl">
-                <header className="flex flex-col gap-2">
-                    <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Factory className="size-6" />
-                    </div>
-                    <h1 className="text-2xl font-semibold text-foreground">Editar {terms.site}</h1>
-                    <p className="text-sm text-muted-foreground">Modifica los datos del {terms.site}.</p>
-                </header>
+            <header className="flex flex-col gap-1">
+                <h1 className="text-2xl font-semibold text-foreground">Editar {terms.site}</h1>
+                <p className="text-sm text-muted-foreground">Modifica los datos del {terms.site}.</p>
+            </header>
 
-                <div className="mt-6">
-                    {isPending && (
-                        <OfflineOrSkeleton>
-                            <div className="flex flex-col gap-2">
-                                <Skeleton className="h-10 w-full" />
-                                <Skeleton className="h-10 w-full" />
-                                <Skeleton className="h-32 w-full" />
-                            </div>
-                        </OfflineOrSkeleton>
-                    )}
-                    {!!error && (
-                        <Alert variant="destructive">
-                            <AlertCircle />
-                            <AlertDescription>
-                                {(error as ApiError).message ?? `No se pudo cargar el ${terms.wasteEnabled ? 'sitio' : terms.site}.`}
-                            </AlertDescription>
-                        </Alert>
-                    )}
-                    {site && <DisposalSiteForm site={site} onDone={goBack} />}
-                </div>
-            </div>
+            {isPending && (
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-64 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
+            )}
+            {!!error && (
+                <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>
+                        {(error as ApiError).message ?? `No se pudo cargar el ${terms.wasteEnabled ? 'sitio' : terms.site}.`}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {site && <DisposalSiteForm site={site} onDone={goBack} />}
         </AppLayout>
     );
 }

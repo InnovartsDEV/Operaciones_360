@@ -45,11 +45,12 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                             <button
                                 key={option.value}
                                 type="button"
+                                aria-pressed={selected}
                                 onClick={() =>
                                     setForm({ ...form, paymentTerms: option.value })
                                 }
                                 className={cn(
-                                    'flex items-start gap-3 rounded-lg border p-4 text-left transition-all',
+                                    'flex items-start gap-3 rounded-lg border p-4 text-left transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
                                     selected
                                         ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
                                         : 'border-border hover:bg-muted',
@@ -99,47 +100,46 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                     </div>
                 </label>
 
-                <label
-                    htmlFor="wrw-data-processing"
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-4 transition-colors hover:bg-muted/40"
-                >
-                    <Checkbox
-                        id="wrw-data-processing"
-                        required
-                        checked={form.dataProcessingAccepted}
-                        onCheckedChange={(checked) =>
-                            setForm({ ...form, dataProcessingAccepted: checked === true })
-                        }
-                    />
-                    <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium text-foreground">
-                            Acepto la Política de Tratamiento de Datos Personales
-                            <span className="text-destructive"> *</span>
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                            Obligatorio. Tu información se tratará conforme a la política vigente.
-                        </span>
-                        {policyDocuments.length > 0 && (
-                            <ul className="mt-1 flex flex-col gap-1">
-                                {policyDocuments.map((doc) => (
-                                    <li key={doc.id}>
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setViewingDocumentId(doc.id);
-                                            }}
-                                            className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-2 hover:underline"
-                                        >
-                                            <Eye className="size-3 shrink-0" />
-                                            {doc.name}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                </label>
+                <div className="rounded-lg border border-border">
+                    <label
+                        htmlFor="wrw-data-processing"
+                        className="flex cursor-pointer items-start gap-3 rounded-lg p-4 transition-colors hover:bg-muted/40"
+                    >
+                        <Checkbox
+                            id="wrw-data-processing"
+                            required
+                            checked={form.dataProcessingAccepted}
+                            onCheckedChange={(checked) =>
+                                setForm({ ...form, dataProcessingAccepted: checked === true })
+                            }
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                                Acepto la Política de Tratamiento de Datos Personales
+                                <span className="text-destructive"> *</span>
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Obligatorio. Tu información se tratará conforme a la política vigente.
+                            </span>
+                        </div>
+                    </label>
+                    {policyDocuments.length > 0 && (
+                        <ul className="flex flex-col gap-1 px-4 pb-4 pl-11">
+                            {policyDocuments.map((doc) => (
+                                <li key={doc.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewingDocumentId(doc.id)}
+                                        className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+                                    >
+                                        <Eye className="size-3 shrink-0" />
+                                        {doc.name}
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
             </WizardSection>
 
             <DocumentViewerDialog

@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
@@ -117,7 +119,7 @@ export function RolesPage() {
 
     const renderRoleStatus = (role: Role) =>
         role.isCustom && can('role', 'toggleActive') ? (
-            <Badge variant={role.active ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(role.active)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -132,7 +134,7 @@ export function RolesPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={role.active ? 'default' : 'outline'}>{role.active ? 'Activo' : 'Inactivo'}</Badge>
+            <Badge variant="outline" className={statusBadgeClass(role.active)}>{role.active ? 'Activo' : 'Inactivo'}</Badge>
         );
 
     const renderRolePermissionsButton = (role: Role) => (
@@ -221,7 +223,7 @@ export function RolesPage() {
                                     <Badge variant={detailTarget.isCustom ? 'secondary' : 'default'}>
                                         {detailTarget.isCustom ? 'Custom' : 'Built-in'}
                                     </Badge>
-                                    <Badge variant={detailTarget.active ? 'default' : 'outline'}>
+                                    <Badge variant="outline" className={statusBadgeClass(detailTarget.active)}>
                                         {detailTarget.active ? 'Activo' : 'Inactivo'}
                                     </Badge>
                                 </SheetDescription>
@@ -262,7 +264,10 @@ export function RolesPage() {
 
                     <TabsContent value="roles">
                         {!roles || roles.length === 0 ? (
-                            <p className="py-8 text-center text-sm text-muted-foreground">No hay roles.</p>
+                            <EmptyState
+                                title="No hay roles"
+                                description="Crea un rol personalizado para asignar permisos."
+                            />
                         ) : (
                             <>
                                 <RecordCardList>
@@ -319,9 +324,10 @@ export function RolesPage() {
 
                     <TabsContent value="permissions">
                         {permissionMatrix.length === 0 ? (
-                            <p className="py-8 text-center text-sm text-muted-foreground">
-                                Ningún rol tiene permisos asignados todavía.
-                            </p>
+                            <EmptyState
+                                title="Sin permisos asignados"
+                                description="Ningún rol tiene permisos asignados todavía."
+                            />
                         ) : (
                             <>
                             <div className="flex flex-col gap-3 md:hidden">

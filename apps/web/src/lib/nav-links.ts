@@ -67,20 +67,15 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Logística",
+    label: "Operación",
     items: [
       { to: "/route-schedule", label: "Programación", icon: CalendarDays, resource: "fixedRoute" },
       { to: "/fixed-routes", label: "Rutas fijas", icon: RouteIcon, resource: "fixedRoute" },
       { to: "/vehicles", label: "Vehículos", icon: Truck, resource: "vehicle" },
       { to: "/drivers", label: "Conductores", icon: IdCard, resource: "driver" },
       { to: "/transportation-companies", label: "Empresas de transporte", icon: Factory, resource: "transportationCompany" },
-      { to: "/forms", label: "Formularios", icon: FileText, resource: ["form", "formSubmission"] },
-    ],
-  },
-  {
-    label: "Báscula",
-    items: [
       { to: "/scales", label: "Básculas y pesaje", icon: Scale, resource: ["scale", "weighing"] },
+      { to: "/forms", label: "Formularios", icon: FileText, resource: ["form", "formSubmission"] },
     ],
   },
   {

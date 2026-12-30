@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateFormField, Form, FormField, FormVersion } from '@repo/shared';
@@ -151,7 +153,7 @@ export function FormBuilderPage() {
                         <div className="flex flex-col gap-1">
                             <div className="flex items-center gap-2">
                                 <h1 className="text-2xl font-semibold text-foreground">{form.name}</h1>
-                                <Badge variant={form.hasPublishedVersion ? 'default' : 'outline'}>
+                                <Badge variant="outline" className={statusBadgeClass(form.hasPublishedVersion)}>
                                     {form.hasPublishedVersion ? 'Publicado' : 'Borrador'}
                                 </Badge>
                             </div>
@@ -211,10 +213,11 @@ export function FormBuilderPage() {
 
                         <TabsContent value="preview">
                             {fields.length === 0 ? (
-                                <p className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
-                                    <FileText className="size-6" />
-                                    Agrega campos para ver la vista previa.
-                                </p>
+                                <EmptyState
+                                    icon={FileText}
+                                    title="Vista previa vacía"
+                                    description="Agrega campos para ver la vista previa."
+                                />
                             ) : (
                                 <FormRenderer
                                     fields={fields}

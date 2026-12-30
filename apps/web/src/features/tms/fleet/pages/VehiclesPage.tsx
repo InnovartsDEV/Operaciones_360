@@ -1,3 +1,5 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
+import { EmptyState } from '@/components/empty-state';
 import { vehicleLabel, vehicleNeedsTare, type ClientFleetVehicle, type Driver, type FleetOwnerFilter, type FixedRoute, type Vehicle, type VehicleAssignment } from '@repo/shared';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -222,7 +224,7 @@ export function VehiclesPage() {
 
     const renderVehicleStatus = (vehicle: Vehicle) =>
         can('vehicle', 'toggleActive') ? (
-            <Badge variant={vehicle.isActive ? 'default' : 'outline'} asChild>
+            <Badge variant="outline" className={statusBadgeClass(vehicle.isActive)} asChild>
                 <button
                     type="button"
                     disabled={toggleActive.isPending}
@@ -237,7 +239,7 @@ export function VehiclesPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
+            <Badge variant="outline" className={statusBadgeClass(vehicle.isActive)}>
                 {vehicle.isActive ? 'Activo' : 'Inactivo'}
             </Badge>
         );
@@ -409,7 +411,10 @@ export function VehiclesPage() {
                 )}
 
                 {!isPending && (!vehicles || vehicles.length === 0) && (
-                    <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay vehículos.</p>
+                    <EmptyState
+                        title="Todavía no hay vehículos"
+                        description="Registra tu primer vehículo para programar servicios."
+                    />
                 )}
 
                 {!!vehicles?.length && (

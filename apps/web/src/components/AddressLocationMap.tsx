@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { useMap } from 'react-leaflet';
+import { useMap, useMapEvents } from 'react-leaflet';
 import type L from 'leaflet';
 import { Loader2, MapPin, MapPinIcon, Search } from 'lucide-react';
 import { Input } from './ui/input';
@@ -9,6 +9,7 @@ const DEFAULT_CENTER: [number, number] = [4.5709, -74.2973];
 const DEFAULT_ZOOM = 5;
 const SELECTED_ZOOM = 16;
 const SEARCH_DEBOUNCE_MS = 1000;
+const REVERSE_DEBOUNCE_MS = 350;
 const MIN_QUERY_LENGTH = 5;
 
 type NominatimAddress = {
@@ -44,6 +45,7 @@ type AddressLocationMapProps = {
     lat: number | null;
     lng: number | null;
     onLocationChange: (lat: number, lng: number) => void;
+    mapClassName?: string;
 };
 
 function RecenterOnChange({ lat, lng }: { lat: number; lng: number }) {
@@ -52,6 +54,15 @@ function RecenterOnChange({ lat, lng }: { lat: number; lng: number }) {
         map.setView([lat, lng], Math.max(map.getZoom(), SELECTED_ZOOM));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lat, lng]);
+    return null;
+}
+
+function MapClickToLocate({ onSelect }: { onSelect: (lat: number, lng: number) => void }) {
+    useMapEvents({
+        click(event) {
+            onSelect(event.latlng.lat, event.latlng.lng);
+        },
+    });
     return null;
 }
 
@@ -96,6 +107,7 @@ export const AddressLocationMap = memo(function AddressLocationMap({
     lat,
     lng,
     onLocationChange,
+    mapClassName = 'h-64',
 }: AddressLocationMapProps) {
     const [results, setResults] = useState<NominatimResult[]>([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -111,8 +123,8 @@ export const AddressLocationMap = memo(function AddressLocationMap({
             return;
         }
         const controller = new AbortController();
+        setIsReverseGeocoding(true);
         const timeout = setTimeout(() => {
-            setIsReverseGeocoding(true);
             const params = new URLSearchParams({
                 lat: String(lat),
                 lon: String(lng),
@@ -127,11 +139,12 @@ export const AddressLocationMap = memo(function AddressLocationMap({
                     return res.json() as Promise<NominatimResult>;
                 })
                 .then((result) => {
+                    skipNextSearch.current = true;
                     onAddressChange(formatStreetAddress(result.address, result.display_name));
                 })
                 .catch(() => {})
                 .finally(() => setIsReverseGeocoding(false));
-        }, SEARCH_DEBOUNCE_MS);
+        }, REVERSE_DEBOUNCE_MS);
         return () => {
             clearTimeout(timeout);
             controller.abort();
@@ -193,7 +206,7 @@ export const AddressLocationMap = memo(function AddressLocationMap({
     const center: [number, number] = lat !== null && lng !== null ? [lat, lng] : DEFAULT_CENTER;
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -223,7 +236,7 @@ export const AddressLocationMap = memo(function AddressLocationMap({
                 </div>
             )}
             {searchError && <p className="text-sm text-destructive">{searchError}</p>}
-            <div className="h-64">
+            <div className={mapClassName}>
                 <Map
                     center={center}
                     zoom={lat !== null ? SELECTED_ZOOM : DEFAULT_ZOOM}
@@ -232,6 +245,7 @@ export const AddressLocationMap = memo(function AddressLocationMap({
                 >
                     <MapTileLayer />
                     <MapZoomControl />
+                    <MapClickToLocate onSelect={onLocationChange} />
                     {lat !== null && lng !== null && (
                         <>
                             <DraggableLocationMarker lat={lat} lng={lng} onChange={onLocationChange} />
@@ -244,7 +258,7 @@ export const AddressLocationMap = memo(function AddressLocationMap({
                 {isReverseGeocoding && <Loader2 className="size-3 animate-spin" />}
                 {isReverseGeocoding
                     ? 'Buscando la dirección de esta ubicación…'
-                    : 'La ubicación es aproximada — arrastra el pin para ajustarla con precisión.'}
+                    : 'Haz clic en el mapa para ubicar el punto o arrastra el pin para ajustarlo.'}
             </p>
         </div>
     );

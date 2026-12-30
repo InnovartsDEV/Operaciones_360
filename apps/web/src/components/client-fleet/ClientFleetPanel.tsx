@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { vehicleNeedsTare, type ClientFleetDriver, type ClientFleetVehicle } from '@repo/shared';
-import { AlertCircle, Pencil, Plus, Power, PowerOff, Search, Truck, UserRound } from 'lucide-react';
+import { AlertCircle, Pencil, Plus, Power, PowerOff, Truck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, type ApiError } from '@/lib/api-client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
-import { Input } from '@/components/ui/input';
+import { SearchInput } from '@/components/search-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '../data-table';
@@ -70,18 +70,7 @@ function SectionHeader({
 }
 
 function SearchBox({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-    return (
-        <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-                placeholder={label}
-                aria-label={label}
-                className="pl-8"
-            />
-        </div>
-    );
+    return <SearchInput value={value} onValueChange={onChange} placeholder={label} aria-label={label} />;
 }
 
 function TableSkeleton() {

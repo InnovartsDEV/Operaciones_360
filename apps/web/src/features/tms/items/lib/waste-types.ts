@@ -16,18 +16,32 @@ export function wasteTypesPath(portalOrganizationId?: string): string {
 
 export function wasteTypesPageQuery({
     search,
+    respelCode,
+    classification,
     active,
     offset,
     pageSize,
 }: {
     search: string;
+    respelCode?: string;
+    classification?: 'RESPEL' | 'ORDINARIO' | 'UNCLASSIFIED';
     active?: boolean;
     offset: number;
     pageSize: number;
 }) {
     const term = search.trim();
+    const respel = respelCode?.trim() ?? '';
     return {
-        queryKey: [...wasteTypesQueryKey, 'page', term, active ?? 'all', offset, pageSize] as const,
+        queryKey: [
+            ...wasteTypesQueryKey,
+            'page',
+            term,
+            respel,
+            classification ?? 'all',
+            active ?? 'all',
+            offset,
+            pageSize,
+        ] as const,
         queryFn: () => {
             const params = new URLSearchParams({
                 sort: 'name',
@@ -36,6 +50,8 @@ export function wasteTypesPageQuery({
             });
             if (active !== undefined) params.set('active', String(active));
             if (term) params.set('search', term);
+            if (respel) params.set('respelCode', respel);
+            if (classification) params.set('classification', classification);
             return apiClient.get<WasteTypePage>(`/api/items?${params.toString()}`);
         },
         staleTime: STALE.reference,

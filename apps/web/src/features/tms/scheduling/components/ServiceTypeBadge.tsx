@@ -3,10 +3,11 @@ import { CalendarPlus, Route } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { SOURCE_LABEL } from '../lib/schedule-labels';
+import { FLAT_BADGE_CLASS, SOFT_TINT_CLASS } from '@/lib/tone-colors';
 
 const TYPE_CLASS: Record<ScheduledService['sourceType'], string> = {
-    FIXED_ROUTE: 'bg-sky-500/10 text-sky-700 dark:text-sky-400',
-    AD_HOC: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+    FIXED_ROUTE: FLAT_BADGE_CLASS.info,
+    AD_HOC: SOFT_TINT_CLASS.warning,
 };
 
 export function ServiceTypeBadge({ sourceType }: { sourceType: ScheduledService['sourceType'] }) {

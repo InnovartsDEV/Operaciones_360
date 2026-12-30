@@ -1,5 +1,6 @@
 import { Badge } from '../ui/badge';
 import { cn } from '@/lib/utils';
+import { TONE_BADGE_CLASS } from '@/lib/tone-colors';
 
 export function WasteClassificationBadges({
     hazardous,
@@ -13,12 +14,9 @@ export function WasteClassificationBadges({
     if (!hazardous && !ordinary) return <span className="text-muted-foreground">—</span>;
     return (
         <span className={cn('inline-flex flex-wrap gap-1', className)}>
-            {hazardous && <Badge variant="destructive">RESPEL</Badge>}
+            {hazardous && <Badge variant="destructive">Peligroso</Badge>}
             {ordinary && (
-                <Badge
-                    variant="outline"
-                    className="border-sky-500/30 bg-sky-500/12 text-sky-700 dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-300"
-                >
+                <Badge variant="outline" className={TONE_BADGE_CLASS.sky}>
                     Ordinario
                 </Badge>
             )}

@@ -17,9 +17,9 @@ import {
     FileSpreadsheet,
     LogIn,
     LogOut,
+    ListFilter,
     PackageCheck,
     Printer,
-    Search,
     SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -68,7 +68,7 @@ import { Alert, AlertDescription } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
 import { DatePicker } from '../../../../components/ui/date-picker';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { Skeleton } from '../../../../components/ui/skeleton';
@@ -375,72 +375,76 @@ export function WeighingTab() {
                 onOpenTrip={(tripId) => lookup.mutate({ id: tripId })}
                 onShowInTable={setSearch}
             />
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-                <div className="flex flex-col gap-1.5 sm:w-80">
-                    <Label htmlFor="weighing-search">Buscar registro</Label>
-                    <div className="relative">
-                        <Search
-                            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <Input
+            <section className="flex flex-col gap-4 border-t border-border pt-5">
+                <div className="flex flex-col gap-1">
+                    <h2 className="text-lg font-semibold text-foreground">Historial de pesajes</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Filtra y revisa los viajes registrados en báscula.
+                    </p>
+                </div>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                    <div className="flex w-full flex-col gap-1.5 sm:w-80">
+                        <Label htmlFor="weighing-search" className="flex items-center gap-1.5">
+                            <ListFilter className="size-3.5" aria-hidden="true" />
+                            Filtrar registros
+                        </Label>
+                        <SearchInput
                             id="weighing-search"
-                            type="search"
-                            placeholder="Placa, conductor, cliente o n.º de manifiesto"
+                            placeholder="Filtrar por placa, conductor, cliente o manifiesto"
                             autoComplete="off"
                             spellCheck={false}
                             maxLength={100}
-                            className="pl-9"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onValueChange={setSearch}
+                            aria-label="Filtrar registros de pesaje"
                         />
                     </div>
+                    <div className="flex flex-col gap-1.5 sm:w-48">
+                        <Label htmlFor="weighing-status-filter">Estado</Label>
+                        <Select
+                            value={filters.status ?? ALL_STATUSES}
+                            onValueChange={(value) =>
+                                setFilters((prev) => ({
+                                    ...prev,
+                                    status: value === ALL_STATUSES ? null : (value as DisposalTripStatus),
+                                }))
+                            }
+                        >
+                            <SelectTrigger id="weighing-status-filter" className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {STATUS_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex flex-col gap-1.5 sm:w-56">
+                        <Label htmlFor="weighing-date-filter">Fecha</Label>
+                        <DatePicker
+                            id="weighing-date-filter"
+                            value={filters.date}
+                            onChange={(date) => setFilters((prev) => ({ ...prev, date }))}
+                            placeholder="Hoy y viajes abiertos"
+                            className="w-full"
+                        />
+                    </div>
+                    {filters.date && (
+                        <Button variant="ghost" onClick={() => setFilters((prev) => ({ ...prev, date: null }))}>
+                            Volver a hoy
+                        </Button>
+                    )}
+                    {canExport && (
+                        <Button variant="outline" className="sm:ml-auto" onClick={() => setShowExport(true)}>
+                            <FileSpreadsheet data-icon="inline-start" />
+                            Exportar a Excel
+                        </Button>
+                    )}
                 </div>
-                <div className="flex flex-col gap-1.5 sm:w-48">
-                    <Label htmlFor="weighing-status-filter">Estado</Label>
-                    <Select
-                        value={filters.status ?? ALL_STATUSES}
-                        onValueChange={(value) =>
-                            setFilters((prev) => ({
-                                ...prev,
-                                status: value === ALL_STATUSES ? null : (value as DisposalTripStatus),
-                            }))
-                        }
-                    >
-                        <SelectTrigger id="weighing-status-filter" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {STATUS_OPTIONS.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                    {option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="flex flex-col gap-1.5 sm:w-56">
-                    <Label htmlFor="weighing-date-filter">Fecha</Label>
-                    <DatePicker
-                        id="weighing-date-filter"
-                        value={filters.date}
-                        onChange={(date) => setFilters((prev) => ({ ...prev, date }))}
-                        placeholder="Hoy y viajes abiertos"
-                        className="w-full"
-                    />
-                </div>
-                {filters.date && (
-                    <Button variant="ghost" onClick={() => setFilters((prev) => ({ ...prev, date: null }))}>
-                        Volver a hoy
-                    </Button>
-                )}
-                {canExport && (
-                    <Button variant="outline" className="sm:ml-auto" onClick={() => setShowExport(true)}>
-                        <FileSpreadsheet data-icon="inline-start" />
-                        Exportar a Excel
-                    </Button>
-                )}
-            </div>
+            </section>
 
             {error && (
                 <Alert variant="destructive">

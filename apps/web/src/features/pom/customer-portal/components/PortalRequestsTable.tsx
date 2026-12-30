@@ -8,13 +8,13 @@ import {
     type WasteRequest,
     type WasteRequestContractType,
 } from '@repo/shared';
-import { Eye, FileText, Search } from 'lucide-react';
+import { Eye, FileText } from 'lucide-react';
 import { portalShortDate } from '../../../../lib/portal';
 import { DataTable } from '../../../../components/data-table';
 import { RowActions } from '../../../../components/row-actions';
 import { Badge } from '../../../../components/ui/badge';
 import { Checkbox } from '../../../../components/ui/checkbox';
-import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import {
     Select,
     SelectContent,
@@ -279,16 +279,12 @@ export function PortalRequestsTable({ requests }: { requests: WasteRequest[] }) 
                 emptyMessage="Ninguna solicitud coincide con la búsqueda o el estado seleccionado."
                 toolbar={
                     <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-                        <div className="relative w-full sm:max-w-sm">
-                            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                value={search}
-                                onChange={(event) => setSearch(event.target.value)}
-                                placeholder={`Buscar por folio, documento, RUT o ${terms.item}`}
-                                aria-label="Buscar solicitudes"
-                                className="pl-8"
-                            />
-                        </div>
+                        <SearchInput
+                            value={search}
+                            onValueChange={setSearch}
+                            placeholder={`Buscar por folio, documento, RUT o ${terms.item}`}
+                            aria-label="Buscar solicitudes"
+                        />
                         <Select
                             value={filter}
                             onValueChange={(value) => setFilter(value as PortalStatusFilter)}

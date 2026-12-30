@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { vehicleLabel } from '@repo/shared';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -134,7 +135,7 @@ export function VehicleAssignmentsDialog({
                                         <span className="text-sm">{driver?.name ?? 'Conductor eliminado'}</span>
                                         <div className="flex items-center gap-1">
                                             {can('vehicleAssignment', 'toggleActive') ? (
-                                                <Badge variant={assignment.isActive ? 'default' : 'outline'} asChild>
+                                                <Badge variant="outline" className={statusBadgeClass(assignment.isActive)} asChild>
                                                     <button
                                                         type="button"
                                                         disabled={toggleActive.isPending}
@@ -149,7 +150,7 @@ export function VehicleAssignmentsDialog({
                                                     </button>
                                                 </Badge>
                                             ) : (
-                                                <Badge variant={assignment.isActive ? 'default' : 'outline'}>
+                                                <Badge variant="outline" className={statusBadgeClass(assignment.isActive)}>
                                                     {assignment.isActive ? 'Activa' : 'Inactiva'}
                                                 </Badge>
                                             )}

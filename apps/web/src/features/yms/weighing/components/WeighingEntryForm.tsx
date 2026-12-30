@@ -47,6 +47,7 @@ import { useVehicle } from '../../../tms/scheduling';
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
+import { SearchInput } from '../../../../components/search-input';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/textarea';
 import { GeneratorSelect } from '../../../../components/waste/generators/GeneratorSelect';
@@ -587,12 +588,13 @@ function ClientPicker({
     return (
         <div className="grid gap-2">
             <Label htmlFor={id}>Cliente (el servicio no tiene cliente asignado)</Label>
-            <Input
+            <SearchInput
                 id={id}
                 placeholder="Buscar cliente por nombre o documento…"
                 autoComplete="off"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onValueChange={setSearch}
+                aria-label="Buscar cliente"
             />
             {debouncedSearch.length > 0 && (
                 <div className="max-h-40 overflow-y-auto rounded-lg border border-border" aria-live="polite">

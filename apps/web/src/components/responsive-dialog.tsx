@@ -34,6 +34,7 @@ export function ResponsiveDialogContent({
                     'gap-4 p-4 pt-3',
                     fixedChrome && 'gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0',
                     size === 'viewer' && 'h-[92svh]',
+                    className,
                 )}
                 {...props}
             >

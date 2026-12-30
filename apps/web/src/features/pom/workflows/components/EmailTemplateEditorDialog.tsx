@@ -8,7 +8,8 @@ import {
 import { Eye } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Checkbox } from '../../../../components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/textarea';
 import { buildWorkflowEmailPreview } from '../lib/email-template-preview';
@@ -50,13 +51,13 @@ export function EmailTemplateEditorDialog({
     );
 
     return (
-        <Dialog
+        <ResponsiveDialog
             open
             onOpenChange={(open) => {
                 if (!open) onClose();
             }}
         >
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
+            <ResponsiveDialogContent size="viewer" className="overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Editor de plantilla HTML</DialogTitle>
                     <DialogDescription>
@@ -150,7 +151,7 @@ export function EmailTemplateEditorDialog({
                         </Button>
                     </div>
                 </div>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

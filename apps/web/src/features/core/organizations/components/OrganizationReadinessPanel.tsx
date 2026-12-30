@@ -1,3 +1,4 @@
+import { statusBadgeClass } from '@/lib/tone-colors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     ORGANIZATION_READINESS_GROUPS,
@@ -62,7 +63,7 @@ export function OrganizationReadinessPanel({
                     </div>
                 </div>
                 {data && (
-                    <Badge variant={data.ready ? 'default' : 'outline'}>
+                    <Badge variant="outline" className={statusBadgeClass(data.ready)}>
                         {data.ready ? 'Lista para operar' : `${pending} pendiente${pending === 1 ? '' : 's'}`}
                     </Badge>
                 )}

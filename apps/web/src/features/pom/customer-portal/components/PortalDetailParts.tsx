@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { statusToneClasses, type StatusPresentation } from '../lib/portal-status';
 import { cn } from '../../../../lib/utils';
+import { SOFT_TINT_CLASS } from '../../../../lib/tone-colors';
 import { Button } from '../../../../components/ui/button';
 import { Card, CardContent } from '../../../../components/ui/card';
 import { DocumentViewerDialog } from '../../../../components/DocumentViewerDialogLazy';
@@ -121,7 +122,7 @@ function documentPresentation(mimeType: string, fileName: string) {
     if (mimeType === 'application/pdf') {
         return {
             Icon: FileText,
-            tone: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
+            tone: SOFT_TINT_CLASS.error,
             meta: 'PDF · Vista previa disponible',
             viewable: true,
         };
@@ -130,7 +131,7 @@ function documentPresentation(mimeType: string, fileName: string) {
     if (mimeType.startsWith('image/')) {
         return {
             Icon: ImageIcon,
-            tone: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+            tone: SOFT_TINT_CLASS.info,
             meta: `${extension} · Vista previa disponible`,
             viewable: true,
         };

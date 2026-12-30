@@ -80,6 +80,7 @@ export function CurrencyInput({
             <Input
                 type="text"
                 inputMode="decimal"
+                aria-label="Monto"
                 value={text}
                 onChange={handleChange}
                 className={cn('pl-6', className)}

@@ -70,7 +70,7 @@ export function DisposalSiteTreatmentsDialog({
                             {links.map((link) => (
                                 <div
                                     key={link.id}
-                                    className="grid items-center gap-2 rounded-lg border border-border border-l-4 border-l-primary bg-primary/5 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+                                    className="grid items-center gap-2 rounded-lg border border-border bg-primary/5 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
                                 >
                                     <div className="flex min-w-0 flex-col items-start gap-1">
                                         <Badge

@@ -1,4 +1,5 @@
 import type { VehicleDocumentStatus, VehicleDocumentView } from '@repo/shared';
+import { SOLID_BADGE_CLASS, STATUS_DOT_CLASS } from '@/lib/tone-colors';
 
 export const VEHICLE_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -55,10 +56,10 @@ export function vehicleDocumentStatusLabel(document: Pick<VehicleDocumentView, '
 }
 
 export const VEHICLE_DOCUMENT_STATUS_CLASS: Record<VehicleDocumentStatus, string> = {
-    VIGENTE: 'border-transparent bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
-    POR_VENCER: 'border-transparent bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-    VENCIDO: 'border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
-    SIN_DOCUMENTO: 'border-transparent bg-muted text-muted-foreground',
+    VIGENTE: SOLID_BADGE_CLASS.green,
+    POR_VENCER: SOLID_BADGE_CLASS.amber,
+    VENCIDO: SOLID_BADGE_CLASS.red,
+    SIN_DOCUMENTO: SOLID_BADGE_CLASS.muted,
 };
 
 export type VehicleDocumentTrafficLevel = 'green' | 'yellow' | 'red';
@@ -70,9 +71,9 @@ export const VEHICLE_DOCUMENT_TRAFFIC_CLASS: Record<VehicleDocumentTrafficLevel,
 };
 
 export const VEHICLE_DOCUMENT_TRAFFIC_DOT_CLASS: Record<VehicleDocumentTrafficLevel, string> = {
-    green: 'bg-green-500',
-    yellow: 'bg-amber-500',
-    red: 'bg-red-500',
+    green: STATUS_DOT_CLASS.green,
+    yellow: STATUS_DOT_CLASS.amber,
+    red: STATUS_DOT_CLASS.red,
 };
 
 export function summarizeVehicleDocumentsTraffic(documents: VehicleDocumentView[] | undefined): {
