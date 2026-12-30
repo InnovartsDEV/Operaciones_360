@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
 import { UsersService } from '../../application/users.service';
 import { BanUserDto } from './dto/ban-user.dto';
+import { ListUsersDto } from './dto/list-users.dto';
 import { CrossOrganization } from '../../../../../common/organization-scope/cross-organization.decorator';
 
 @Roles(['superadmin'])
@@ -11,6 +12,11 @@ import { CrossOrganization } from '../../../../../common/organization-scope/cros
 @Controller('admin/users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  @Get()
+  list(@Query() dto: ListUsersDto) {
+    return this.usersService.list(dto);
+  }
 
   @Audited('User')
   @Post(':id/ban')

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { BanUser } from '@repo/shared';
+import type { BanUser, ListUsers } from '@repo/shared';
 import { PrismaService } from '../../../platform/prisma/prisma.service';
 
 @Injectable()
@@ -47,6 +47,70 @@ export class UsersService {
       where: { id: targetUserId },
       data: { banned: false, banReason: null, banExpires: null },
     });
+  }
+
+  async list(query: ListUsers) {
+    const limit = query.limit ?? 50;
+    const offset = query.offset ?? 0;
+    const search = query.search?.trim();
+    const where = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' as const } },
+            { email: { contains: search, mode: 'insensitive' as const } },
+          ],
+        }
+      : {};
+    const [users, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: offset,
+        take: limit,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          emailVerified: true,
+          image: true,
+          username: true,
+          displayUsername: true,
+          role: true,
+          banned: true,
+          banReason: true,
+          banExpires: true,
+          twoFactorEnabled: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    const members = await this.prisma.member.findMany({
+      where: { userId: { in: users.map((user) => user.id) } },
+      select: {
+        userId: true,
+        organization: { select: { id: true, name: true } },
+      },
+    });
+    const organizationsByUser = new Map<
+      string,
+      { id: string; name: string }[]
+    >();
+    for (const member of members) {
+      const list = organizationsByUser.get(member.userId) ?? [];
+      list.push(member.organization);
+      organizationsByUser.set(member.userId, list);
+    }
+    return {
+      items: users.map((user) => ({
+        ...user,
+        organizations: organizationsByUser.get(user.id) ?? [],
+      })),
+      total,
+      limit,
+      offset,
+    };
   }
 
   async listOrganizationsByUser(): Promise<

@@ -70,17 +70,44 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
     return this.toEntity(row);
   }
 
+  private profileConditions(query: WasteTypeListQuery): Prisma.ItemTypeWhereInput[] {
+    const conditions: Prisma.ItemTypeWhereInput[] = [];
+    const profile: Prisma.ItemTypeWasteProfileWhereInput = {};
+    if (query.respelCode) {
+      profile.respelCode = { contains: query.respelCode, mode: 'insensitive' };
+    }
+    if (query.classification === 'RESPEL') {
+      profile.hazardous = true;
+    } else if (query.classification === 'ORDINARIO') {
+      profile.ordinary = true;
+    }
+    if (Object.keys(profile).length > 0) {
+      conditions.push({ wasteProfile: { is: profile } });
+    }
+    if (query.classification === 'UNCLASSIFIED') {
+      conditions.push({
+        OR: [
+          { wasteProfile: { is: null } },
+          { wasteProfile: { is: { AND: [{ hazardous: false }, { ordinary: false }] } } },
+        ],
+      });
+    }
+    return conditions;
+  }
+
   async findPage(
     organizationId: string,
     query: WasteTypeListQuery,
   ): Promise<WasteTypePage> {
-    if (query.search) {
+    if (query.search || query.respelCode || query.classification) {
       return this.searchPage(organizationId, query);
     }
+    const profileConditions = this.profileConditions(query);
     const where: Prisma.ItemTypeWhereInput = {
       organizationId,
       deletedAt: null,
       ...(query.active === undefined ? {} : { active: query.active }),
+      ...(profileConditions.length > 0 ? { AND: profileConditions } : {}),
     };
     const [items, total] = await Promise.all([
       this.prisma.itemType.findMany({
@@ -102,12 +129,35 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
     organizationId: string,
     query: WasteTypeListQuery,
   ): Promise<WasteTypePage> {
-    const pattern = `%${escapeLike(query.search!)}%`;
     const conditions = [
       Prisma.sql`organization_id = ${organizationId}::uuid`,
       Prisma.sql`deleted_at IS NULL`,
-      Prisma.sql`(f_unaccent(name) ILIKE f_unaccent(${pattern}) OR f_unaccent(code) ILIKE f_unaccent(${pattern}))`,
     ];
+    if (query.search) {
+      const pattern = `%${escapeLike(query.search)}%`;
+      conditions.push(
+        Prisma.sql`(f_unaccent(name) ILIKE f_unaccent(${pattern}) OR f_unaccent(code) ILIKE f_unaccent(${pattern}))`,
+      );
+    }
+    if (query.respelCode) {
+      const pattern = `%${escapeLike(query.respelCode)}%`;
+      conditions.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM item_type_waste_profiles p WHERE p.item_type_id = item_types.id AND f_unaccent(p.respel_code) ILIKE f_unaccent(${pattern}))`,
+      );
+    }
+    if (query.classification === 'RESPEL') {
+      conditions.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM item_type_waste_profiles p WHERE p.item_type_id = item_types.id AND p.hazardous = true)`,
+      );
+    } else if (query.classification === 'ORDINARIO') {
+      conditions.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM item_type_waste_profiles p WHERE p.item_type_id = item_types.id AND p.ordinary = true)`,
+      );
+    } else if (query.classification === 'UNCLASSIFIED') {
+      conditions.push(
+        Prisma.sql`NOT EXISTS (SELECT 1 FROM item_type_waste_profiles p WHERE p.item_type_id = item_types.id AND (p.hazardous = true OR p.ordinary = true))`,
+      );
+    }
     if (query.active !== undefined) {
       conditions.push(Prisma.sql`active = ${query.active}`);
     }
