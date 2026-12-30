@@ -159,6 +159,7 @@ import {
 } from '../../order-workflow/application/order-transitions.service';
 import { normalizeIdempotencyKey } from '../../order-workflow/infrastructure/order-status-history';
 import { isDedicatedOrderAction } from '../../order-workflow/domain/order-transition';
+import { isSiesaEnabledFor } from '../../../integrations/siesa/application/siesa-sync-health.service';
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
@@ -1375,6 +1376,8 @@ export class WasteRequestsService {
     const clientId = client.id;
     const workflowVersionId =
       await this.transitions.defaultVersionId(organizationId);
+    const siesaEnabled = await isSiesaEnabledFor(this.prisma, organizationId);
+    const clientVerified = client.siesaVerified || !siesaEnabled;
     const next = await this.transitions.resolve({
       organizationId,
       orderId: null,
@@ -1385,11 +1388,11 @@ export class WasteRequestsService {
       endpointPermission: null,
       snapshot: null,
       facts: {
-        'cliente-verificado': client.siesaVerified,
+        'cliente-verificado': clientVerified,
         'cartera-al-dia': !cartera.checkFailed && !cartera.hasOverdue,
       },
     });
-    const entry = this.resolveEntry(next, client.siesaVerified, cartera);
+    const entry = this.resolveEntry(next, clientVerified, cartera);
     const items = await this.resolveItems(organizationId, clientId, dto.items);
     const delivery = await this.resolveDelivery(
       organizationId,
@@ -1430,7 +1433,7 @@ export class WasteRequestsService {
 
     if (next.category === 'BLOCKED') {
       let notification: Promise<void> | null = null;
-      if (!client.siesaVerified) {
+      if (!clientVerified) {
         notification = this.notificationsService.notifyNewClientToVerify(
           organizationId,
           created,
